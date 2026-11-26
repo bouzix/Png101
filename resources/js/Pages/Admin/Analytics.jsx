@@ -32,6 +32,7 @@ import {
     Maximize2,
     ExternalLink,
     AlertCircle,
+    ChevronDown,
 } from 'lucide-react';
 import AdminLayout from '../../Layouts/AdminLayout';
 import { StatCard } from '../../components/ui/StatCard';
@@ -83,6 +84,55 @@ function timeAgo(dateStr) {
     return `${days}d ago`;
 }
 
+function CollapsibleCard({
+    title,
+    subtitle,
+    icon,
+    isOpen,
+    onToggle,
+    className = '',
+    bodyClassName = '',
+    children,
+}) {
+    return (
+        <GlassCard className={`p-5 sm:p-6 shadow-none flex flex-col ${className}`}>
+            <button
+                type="button"
+                onClick={onToggle}
+                aria-expanded={isOpen}
+                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer xl:cursor-default xl:pointer-events-none"
+            >
+                <div className="min-w-0">
+                    <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                        {icon}
+                        <span className="truncate">{title}</span>
+                    </h3>
+                    {subtitle && (
+                        <p className="text-xs text-foreground/45 mt-0.5">{subtitle}</p>
+                    )}
+                </div>
+                <ChevronDown
+                    className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-300 xl:hidden ${
+                        isOpen ? 'rotate-180 text-primary-glow' : ''
+                    }`}
+                />
+            </button>
+
+            <div
+                className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] xl:flex-1 ${
+                    isOpen
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                } xl:grid-rows-[1fr] xl:opacity-100 xl:pointer-events-auto`}
+            >
+                <div className="overflow-hidden flex flex-col">
+                    <div className={`pt-4 flex-1 flex flex-col ${bodyClassName}`}>{children}</div>
+                </div>
+            </div>
+        </GlassCard>
+    );
+}
+
 export default function AnalyticsPage() {
     const [chartTimeRange, setChartTimeRange] = useState('7d');
     const [popularTimeRange, setPopularTimeRange] = useState('7d');
@@ -98,6 +148,34 @@ export default function AnalyticsPage() {
     const [loadingChart, setLoadingChart] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
 
+    const [openCards, setOpenCards] = useState({
+        deviceBreakdown: false,
+        topCountries: false,
+        resolutionConversion: false,
+        topTagsCollections: false,
+        searchIntelligence: false,
+        recentDownloads: false,
+    });
+    const toggleCard = (key) =>
+        setOpenCards((prev) => {
+            const isTabletLandscape =
+                typeof window !== 'undefined' &&
+                window.innerWidth >= 1024 &&
+                window.innerWidth < 1280;
+
+            if (isTabletLandscape) {
+                if (key === 'topCountries' || key === 'resolutionConversion') {
+                    const next = !prev[key];
+                    return { ...prev, topCountries: next, resolutionConversion: next };
+                }
+                if (key === 'topTagsCollections' || key === 'searchIntelligence') {
+                    const next = !prev[key];
+                    return { ...prev, topTagsCollections: next, searchIntelligence: next };
+                }
+            }
+            return { ...prev, [key]: !prev[key] };
+        });
+
     const [isSuperAdmin, setIsSuperAdmin] = useState(true);
     const [userPermissions, setUserPermissions] = useState([]);
 
@@ -110,7 +188,7 @@ export default function AnalyticsPage() {
                     setUserPermissions(Array.isArray(data.permissions) ? data.permissions : []);
                 }
             })
-            .catch(() => {});
+            .catch(() => { });
     }, []);
 
     const hasPermission = (perm) => isSuperAdmin || userPermissions.includes(perm);
@@ -274,8 +352,8 @@ export default function AnalyticsPage() {
                     </div>
                 </div>
 
-                {/* ROW 1: KPI Cards Grid (Desktop / Laptop >= 1280px only) */}
-                <div className="hidden xl:grid xl:grid-cols-6 gap-4">
+                {/* ROW 1: KPI Cards Grid (4 cols on laptop xl, 6 cols on 2xl desktop) */}
+                <div className="hidden xl:grid xl:grid-cols-4 2xl:grid-cols-6 gap-4">
                     <StatCard
                         title="Total Downloads"
                         value={kpis ? formatNumber(kpis.totalDownloads) : '—'}
@@ -297,6 +375,7 @@ export default function AnalyticsPage() {
                         subtitle="Views -> Downloads"
                         icon={TrendingUp}
                         color="green"
+                        className="hidden 2xl:block"
                     />
                     <StatCard
                         title="Total Assets"
@@ -318,6 +397,7 @@ export default function AnalyticsPage() {
                         subtitle="Custom resized downloads"
                         icon={Maximize2}
                         color="teal"
+                        className="hidden 2xl:block"
                     />
                 </div>
 
@@ -326,14 +406,16 @@ export default function AnalyticsPage() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                         <div>
                             <div className="flex items-center gap-3">
-                                <h2 className="text-lg font-bold text-foreground">Download &amp; View Activity</h2>
+                                <h2 className="text-lg font-bold text-foreground">
+                                    <span className="lg:hidden">Activity</span>
+                                    <span className="hidden lg:inline">Download &amp; View Activity</span>
+                                </h2>
                                 {chartData && (
                                     <span
-                                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                                            chartData.growthPercent >= 0
+                                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${chartData.growthPercent >= 0
                                                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20'
                                                 : 'bg-rose-500/15 text-rose-400 border border-rose-500/20'
-                                        }`}
+                                            }`}
                                     >
                                         {chartData.growthPercent >= 0 ? (
                                             <TrendingUp className="w-3.5 h-3.5" />
@@ -357,11 +439,10 @@ export default function AnalyticsPage() {
                                 <button
                                     key={tr.key}
                                     onClick={() => setChartTimeRange(tr.key)}
-                                    className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                        chartTimeRange === tr.key
+                                    className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${chartTimeRange === tr.key
                                             ? 'bg-primary-glow text-white shadow-sm'
                                             : 'bg-card-bg text-foreground/70 hover:text-primary-glow shadow-sm'
-                                    }`}
+                                        }`}
                                 >
                                     {tr.label}
                                 </button>
@@ -443,18 +524,18 @@ export default function AnalyticsPage() {
                     </div>
                 </GlassCard>
 
-                {/* ROW 3: Audience Intelligence (3 Columns) */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* ROW 3: Audience Intelligence (1 col mobile/tablet portrait, Device Breakdown full row + 2 cols below on tablet landscape lg, 3 cols on xl) */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 items-start lg:items-stretch">
                     {/* Device Breakdown */}
-                    <GlassCard className="p-6 flex flex-col justify-between shadow-none">
-                        <div>
-                            <h3 className="text-base font-bold text-foreground flex items-center gap-2 mb-1">
-                                <Smartphone className="w-4 h-4 text-purple-400" />
-                                Device Breakdown
-                            </h3>
-                            <p className="text-xs text-foreground/45 mb-4">Downloads segmented by client device</p>
-                        </div>
-
+                    <CollapsibleCard
+                        title="Device Breakdown"
+                        subtitle="Downloads segmented by client device"
+                        icon={<Smartphone className="w-4 h-4 text-purple-400 shrink-0" />}
+                        isOpen={openCards.deviceBreakdown}
+                        onToggle={() => toggleCard('deviceBreakdown')}
+                        className="lg:col-span-2 xl:col-span-1"
+                        bodyClassName="justify-center"
+                    >
                         {stats?.deviceBreakdown && stats.deviceBreakdown.length > 0 ? (
                             <div className="flex flex-col sm:flex-row items-center gap-6 my-auto">
                                 <div className="w-40 h-40 shrink-0">
@@ -525,18 +606,16 @@ export default function AnalyticsPage() {
                         ) : (
                             <div className="py-12 text-center text-xs text-foreground/40">No device data yet</div>
                         )}
-                    </GlassCard>
+                    </CollapsibleCard>
 
                     {/* Top Countries */}
-                    <GlassCard className="p-6 flex flex-col shadow-none">
-                        <div className="mb-4">
-                            <h3 className="text-base font-bold text-foreground flex items-center gap-2 mb-1">
-                                <Globe className="w-4 h-4 text-emerald-400" />
-                                Top Countries
-                            </h3>
-                            <p className="text-xs text-foreground/45">Geographic download distribution</p>
-                        </div>
-
+                    <CollapsibleCard
+                        title="Top Countries"
+                        subtitle="Geographic download distribution"
+                        icon={<Globe className="w-4 h-4 text-emerald-400 shrink-0" />}
+                        isOpen={openCards.topCountries}
+                        onToggle={() => toggleCard('topCountries')}
+                    >
                         {stats?.topCountries && stats.topCountries.length > 0 ? (
                             <div className="space-y-3.5 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[220px]">
                                 {stats.topCountries.map((c) => {
@@ -571,18 +650,17 @@ export default function AnalyticsPage() {
                                 No geographic download data yet
                             </div>
                         )}
-                    </GlassCard>
+                    </CollapsibleCard>
 
                     {/* Custom Size & Resolution Stats */}
-                    <GlassCard className="p-6 flex flex-col justify-between shadow-none">
-                        <div>
-                            <h3 className="text-base font-bold text-foreground flex items-center gap-2 mb-1">
-                                <Maximize2 className="w-4 h-4 text-teal-400" />
-                                Resolution &amp; Conversion
-                            </h3>
-                            <p className="text-xs text-foreground/45 mb-4">Original vs dynamically resized downloads</p>
-                        </div>
-
+                    <CollapsibleCard
+                        title="Resolution & Conversion"
+                        subtitle="Original vs dynamically resized downloads"
+                        icon={<Maximize2 className="w-4 h-4 text-teal-400 shrink-0" />}
+                        isOpen={openCards.resolutionConversion}
+                        onToggle={() => toggleCard('resolutionConversion')}
+                        bodyClassName="justify-center"
+                    >
                         <div className="space-y-5 my-auto">
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="p-3.5 rounded-xl bg-background/60 border border-card-border">
@@ -630,26 +708,20 @@ export default function AnalyticsPage() {
                                 </div>
                             )}
                         </div>
-                    </GlassCard>
+                    </CollapsibleCard>
                 </div>
 
                 {/* ROW 4: Content & Search Intelligence (2 Columns) */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    {/* Top Tags & Categories */}
-                    <GlassCard className="p-6 shadow-none">
-                        <div className="flex items-center justify-between mb-5">
-                            <div>
-                                <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                                    <Tag className="w-4 h-4 text-primary-glow" />
-                                    Top Performing Tags &amp; Categories
-                                </h3>
-                                <p className="text-xs text-foreground/45 mt-0.5">
-                                    Ranked by downloads in selected period (click a tag to filter)
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start lg:items-stretch">
+                    {/* Top Tags & Collections */}
+                    <CollapsibleCard
+                        title="Top Performing Tags & Collections"
+                        subtitle="Ranked by downloads in selected period (click a tag to filter)"
+                        icon={<Tag className="w-4 h-4 text-primary-glow shrink-0" />}
+                        isOpen={openCards.topTagsCollections}
+                        onToggle={() => toggleCard('topTagsCollections')}
+                    >
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
                             {/* Tags Cloud List */}
                             <div className="space-y-2.5">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-foreground/50 block">
@@ -675,19 +747,17 @@ export default function AnalyticsPage() {
                                                             });
                                                         }
                                                     }}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${
-                                                        isSelected
+                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${isSelected
                                                             ? 'bg-primary-glow text-white border-primary-glow shadow-md shadow-primary-glow/20'
                                                             : 'bg-background/60 border-card-border text-foreground/80 hover:border-primary-glow/40'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     <span>#{t.tag}</span>
                                                     <span
-                                                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${
-                                                            isSelected
+                                                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${isSelected
                                                                 ? 'bg-white/20 text-white'
                                                                 : 'bg-foreground/10 text-foreground/60'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         {t.downloads}
                                                     </span>
@@ -700,49 +770,47 @@ export default function AnalyticsPage() {
                                 )}
                             </div>
 
-                            {/* Categories List */}
+                            {/* Collections List */}
                             <div className="space-y-2.5">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-foreground/50 block flex items-center gap-1.5">
                                     <FolderOpen className="w-3.5 h-3.5" />
-                                    Top Categories
+                                    Top Collections
                                 </span>
-                                {stats?.topCategories && stats.topCategories.length > 0 ? (
+                                {((stats?.topCollections && stats.topCollections.length > 0) || (stats?.topCategories && stats.topCategories.length > 0)) ? (
                                     <div className="space-y-2">
-                                        {stats.topCategories.slice(0, 6).map((cat) => (
+                                        {(stats.topCollections || stats.topCategories).slice(0, 6).map((col) => (
                                             <div
-                                                key={cat.name}
+                                                key={col.id || col.name}
                                                 className="flex items-center justify-between px-3 py-2 rounded-xl bg-background/50 border border-card-border text-xs"
                                             >
-                                                <span className="font-medium text-foreground/85 truncate">{cat.name}</span>
+                                                <span className="font-medium text-foreground/85 truncate" title={col.name}>
+                                                    {col.name}
+                                                </span>
                                                 <div className="flex items-center gap-2 shrink-0">
-                                                    <span className="text-foreground/40">{cat.imageCount} imgs</span>
+                                                    <span className="text-foreground/40">{col.imageCount} imgs</span>
                                                     <span className="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 font-mono font-bold">
-                                                        {cat.downloads}
+                                                        {col.downloads}
                                                     </span>
                                                 </div>
                                             </div>
                                         ))}
                                     </div>
                                 ) : (
-                                    <p className="text-xs text-foreground/40">No category data available</p>
+                                    <p className="text-xs text-foreground/40">No collection data available</p>
                                 )}
                             </div>
                         </div>
-                    </GlassCard>
+                    </CollapsibleCard>
 
                     {/* Search Intelligence */}
-                    <GlassCard className="p-6 shadow-none">
-                        <div className="mb-5">
-                            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                                <Search className="w-4 h-4 text-amber-400" />
-                                Search Intelligence
-                            </h3>
-                            <p className="text-xs text-foreground/45 mt-0.5">
-                                What users search for vs missing asset opportunities
-                            </p>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <CollapsibleCard
+                        title="Search Intelligence"
+                        subtitle="What users search for vs missing asset opportunities"
+                        icon={<Search className="w-4 h-4 text-amber-400 shrink-0" />}
+                        isOpen={openCards.searchIntelligence}
+                        onToggle={() => toggleCard('searchIntelligence')}
+                    >
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
                             {/* Top Searches */}
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-foreground/50 block mb-3">
@@ -794,26 +862,22 @@ export default function AnalyticsPage() {
                                 )}
                             </div>
                         </div>
-                    </GlassCard>
+                    </CollapsibleCard>
                 </div>
 
                 {/* ROW 5: Live Recent Downloads Stream */}
-                <GlassCard className="p-6 shadow-none">
-                    <div className="flex items-center justify-between mb-4">
-                        <div>
-                            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                                <span className="relative flex h-2.5 w-2.5">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                                </span>
-                                Recent Live Downloads
-                            </h3>
-                            <p className="text-xs text-foreground/45 mt-0.5">
-                                Latest download telemetry across the platform
-                            </p>
-                        </div>
-                    </div>
-
+                <CollapsibleCard
+                    title="Recent Live Downloads"
+                    subtitle="Latest download telemetry across the platform"
+                    icon={
+                        <span className="relative flex h-2.5 w-2.5 shrink-0">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        </span>
+                    }
+                    isOpen={openCards.recentDownloads}
+                    onToggle={() => toggleCard('recentDownloads')}
+                >
                     {stats?.recentDownloads && stats.recentDownloads.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
                             {stats.recentDownloads.map((item) => (
@@ -860,7 +924,7 @@ export default function AnalyticsPage() {
                     ) : (
                         <div className="py-8 text-center text-xs text-foreground/40">No recent downloads recorded yet.</div>
                     )}
-                </GlassCard>
+                </CollapsibleCard>
 
                 {/* ROW 6: Most Popular Images with Persistent Filter Sidebar */}
                 <div className="space-y-4">
@@ -875,7 +939,7 @@ export default function AnalyticsPage() {
                         </div>
 
                         {/* Time Range Selector for Table & Stats */}
-                        <div className="flex items-center gap-1 bg-card-header-bg border border-card-border p-1 rounded-xl w-fit">
+                        <div className="grid grid-cols-6 sm:flex items-center gap-1 bg-card-header-bg border border-card-border p-1 rounded-xl w-full sm:w-fit">
                             {TIME_RANGES.map((tr) => (
                                 <button
                                     key={tr.key}
@@ -883,11 +947,10 @@ export default function AnalyticsPage() {
                                         setPopularTimeRange(tr.key);
                                         setPage(1);
                                     }}
-                                    className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                        popularTimeRange === tr.key
+                                    className={`h-7 px-2 sm:px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${popularTimeRange === tr.key
                                             ? 'bg-primary-glow text-white shadow-sm'
                                             : 'bg-card-bg text-foreground/70 hover:text-primary-glow shadow-sm'
-                                    }`}
+                                        }`}
                                 >
                                     {tr.label}
                                 </button>
@@ -972,13 +1035,12 @@ export default function AnalyticsPage() {
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right">
                                                         <span
-                                                            className={`inline-flex px-2 py-0.5 rounded-full text-xs font-mono font-semibold ${
-                                                                img.conversionRate >= 25
+                                                            className={`inline-flex px-2 py-0.5 rounded-full text-xs font-mono font-semibold ${img.conversionRate >= 25
                                                                     ? 'bg-emerald-500/15 text-emerald-400'
                                                                     : img.conversionRate >= 10
                                                                         ? 'bg-blue-500/15 text-blue-400'
                                                                         : 'bg-foreground/10 text-foreground/60'
-                                                            }`}
+                                                                }`}
                                                         >
                                                             {img.conversionRate}%
                                                         </span>

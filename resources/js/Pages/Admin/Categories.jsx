@@ -275,7 +275,7 @@ export default function CategoriesPage() {
                 )}
 
                 {selectedIds.length > 0 && (
-                    <div className="fixed bottom-24 md:bottom-0 right-0 left-0 md:left-20 lg:left-64 bg-card-bg border-t border-card-border px-4 py-3 sm:p-4 flex justify-end items-center gap-2.5 sm:gap-4 z-40">
+                    <div className="fixed bottom-24 md:bottom-20 xl:bottom-0 right-0 left-0 xl:left-64 bg-card-bg border-t border-card-border px-4 py-3 sm:p-4 flex justify-end items-center gap-2.5 sm:gap-4 z-40">
                         <span className="text-foreground/60 font-medium mr-4">
                             {selectedIds.length} Selected
                         </span>

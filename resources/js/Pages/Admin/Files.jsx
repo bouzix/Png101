@@ -535,8 +535,8 @@ export default function AdminFiles() {
 
                 {/* Floating Circular Icon-Only Action Buttons when Bulk Edit Sidebar is Open */}
                 {isBulkEditOpen && !isBulkEditMinimized && paginatedImages.length > 0 && (
-                    <div className="fixed top-4 right-[516px] z-[52] flex items-center gap-2.5 bg-card-bg/95 backdrop-blur-xl border border-card-border rounded-full px-3 py-2 shadow-2xl animate-in fade-in slide-in-from-right-4 duration-250">
-                        <span className="text-xs font-semibold text-foreground/75 px-2 whitespace-nowrap hidden sm:inline">
+                    <div className="fixed top-4 right-[516px] z-[52] flex flex-col lg:flex-row items-center gap-2 lg:gap-2.5 bg-card-bg/95 backdrop-blur-xl border border-card-border rounded-full px-2 py-2.5 lg:px-3 lg:py-2 shadow-2xl animate-in fade-in slide-in-from-right-4 duration-250">
+                        <span className="text-xs font-semibold text-foreground/75 px-2 whitespace-nowrap hidden lg:inline">
                             <strong className="text-foreground">{selectedIds.length}</strong>/{filteredImages.length} selected
                         </span>
 
@@ -721,9 +721,16 @@ export default function AdminFiles() {
                                                     : `Select All (${filteredImages.length})`}
                                             </button>
 
-                                            <span className="h-7 px-2.5 rounded-lg bg-card-bg text-xs font-bold text-foreground/65 shadow-sm inline-flex items-center gap-1">
-                                                <strong className="text-foreground">{selectedIds.length}</strong> of{' '}
-                                                <strong className="text-foreground">{filteredImages.length}</strong> selected
+                                            <span
+                                                title={`${selectedIds.length} of ${filteredImages.length} selected`}
+                                                className="h-7 px-2 sm:px-2.5 rounded-lg bg-card-bg text-xs font-bold text-foreground/65 shadow-sm inline-flex items-center gap-1"
+                                            >
+                                                <CheckSquare className="w-3 h-3 text-foreground/60 sm:hidden shrink-0" />
+                                                <span>
+                                                    <strong className="text-foreground">{selectedIds.length}</strong> of{' '}
+                                                    <strong className="text-foreground">{filteredImages.length}</strong>
+                                                    <span className="hidden sm:inline"> selected</span>
+                                                </span>
                                             </span>
                                         </div>
                                     </div>

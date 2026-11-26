@@ -183,7 +183,7 @@ export function PersistentAdminLayout({ children }) {
         const initPath =
             typeof window !== 'undefined' ? window.location.pathname : pathname;
         return {
-            Settings: true,
+            Settings: initPath.startsWith('/admin/dashboard/settings'),
             Editor: initPath.startsWith('/admin/dashboard/editor'),
         };
     });
@@ -202,6 +202,8 @@ export function PersistentAdminLayout({ children }) {
     });
 
     const [collapsedPopoverItem, setCollapsedPopoverItem] = useState(null);
+    const [tabletMenuOpen, setTabletMenuOpen] = useState(false);
+    const [tabletSubmenuItem, setTabletSubmenuItem] = useState(null);
     const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
     const [mobileSheetTab, setMobileSheetTab] = useState('more'); // 'more' | 'settings'
     const [mobileEditorExpanded, setMobileEditorExpanded] = useState(() =>
@@ -227,7 +229,21 @@ export function PersistentAdminLayout({ children }) {
         return () => tabletMql.removeListener(handleTabletChange);
     }, []);
 
-    // Close collapsed submenu popover on outside click/tap or Escape
+    // Close collapsed submenu popover and tablet menu on outside click/tap or Escape
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setCollapsedPopoverItem(null);
+                setTabletMenuOpen(false);
+                setTabletSubmenuItem(null);
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, []);
+
     useEffect(() => {
         if (!collapsedPopoverItem) return undefined;
         const handlePointerDown = (e) => {
@@ -235,16 +251,9 @@ export function PersistentAdminLayout({ children }) {
                 setCollapsedPopoverItem(null);
             }
         };
-        const handleKeyDown = (e) => {
-            if (e.key === 'Escape') {
-                setCollapsedPopoverItem(null);
-            }
-        };
         document.addEventListener('pointerdown', handlePointerDown);
-        document.addEventListener('keydown', handleKeyDown);
         return () => {
             document.removeEventListener('pointerdown', handlePointerDown);
-            document.removeEventListener('keydown', handleKeyDown);
         };
     }, [collapsedPopoverItem]);
 
@@ -294,6 +303,8 @@ export function PersistentAdminLayout({ children }) {
         setOptimisticPath(null);
         setCollapsedPopoverItem(null);
         setMobileSheetOpen(false);
+        setTabletMenuOpen(false);
+        setTabletSubmenuItem(null);
         if (pathname.startsWith('/admin/dashboard/editor')) {
             setOpenMenus((prev) => (prev.Editor ? prev : { ...prev, Editor: true }));
         } else if (pathname.startsWith('/admin/dashboard/settings')) {
@@ -320,10 +331,6 @@ export function PersistentAdminLayout({ children }) {
     };
 
     const toggleMenu = (name) => {
-        if (isCollapsed) {
-            setCollapsedPopoverItem((prev) => (prev === name ? null : name));
-            return;
-        }
         setOpenMenus((prev) => ({
             ...prev,
             [name]: !prev[name],
@@ -719,11 +726,11 @@ export function PersistentAdminLayout({ children }) {
                         </div>
                     </div>
                 )}
-                {/* Sidebar (Tablet & Desktop only; Mobile uses dedicated bottom pill & sheet) */}
+                {/* Sidebar (Desktop >= 1280px only; Tablets use floating launcher & mobile uses bottom pill) */}
                 <aside
                     ref={sidebarRef}
                     data-testid="admin-desktop-sidebar"
-                    className={`admin-sidebar hidden md:flex ${isCollapsed ? 'w-20 overflow-visible' : 'w-64'} bg-white dark:bg-[#0f172a] border-r border-slate-200 dark:border-slate-800/80 flex-col transition-all duration-300 ease-in-out relative shadow-sm dark:shadow-xl z-20`}
+                    className={`admin-sidebar hidden xl:flex ${isCollapsed ? 'w-20 overflow-visible' : 'w-64'} bg-white dark:bg-[#0f172a] border-r border-slate-200 dark:border-slate-800/80 flex-col transition-all duration-300 ease-in-out relative shadow-sm dark:shadow-xl z-20`}
                 >
                     {/* Toggle Button */}
                     <button
@@ -810,9 +817,14 @@ export function PersistentAdminLayout({ children }) {
                                             }`}
                                             onClick={() => {
                                                 if (hasChildren) {
-                                                    toggleMenu(item.name);
+                                                    if (isCollapsed) {
+                                                        setCollapsedPopoverItem((prev) => (prev === item.name ? null : item.name));
+                                                    } else {
+                                                        toggleMenu(item.name);
+                                                    }
                                                 } else if (item.permitted) {
                                                     setOptimisticPath(item.href);
+                                                    setCollapsedPopoverItem(null);
                                                     if (pathname !== item.href) {
                                                         router.visit(item.href);
                                                     }
@@ -909,13 +921,23 @@ export function PersistentAdminLayout({ children }) {
                                             </div>
                                         )}
 
-                                        {hasChildren && isOpen && !isCollapsed && (
-                                            <SubmenuList
-                                                items={item.children}
-                                                activePath={activePath}
-                                                onSelectChild={(href) => setOptimisticPath(href)}
-                                            />
-                                        )}
+                                        <div
+                                            className={`grid transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                                                hasChildren && isOpen && !isCollapsed
+                                                    ? 'grid-rows-[1fr] opacity-100'
+                                                    : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                                            }`}
+                                        >
+                                            <div className="overflow-hidden">
+                                                {hasChildren && (
+                                                    <SubmenuList
+                                                        items={item.children}
+                                                        activePath={activePath}
+                                                        onSelectChild={(href) => setOptimisticPath(href)}
+                                                    />
+                                                )}
+                                            </div>
+                                        </div>
                                     </div>
                                 );
                             })}
@@ -968,8 +990,8 @@ export function PersistentAdminLayout({ children }) {
                     }}
                     className={`flex-1 overflow-y-auto ${
                         shouldSlideOverForBulkEdit
-                            ? 'p-3 pb-28 sm:p-4 sm:pb-28 md:p-4 lg:p-6 lg:mr-[500px]'
-                            : 'p-3 pb-28 sm:p-5 sm:pb-28 md:p-8 lg:mr-0'
+                            ? 'p-3 pb-28 sm:p-4 sm:pb-28 md:p-6 md:pb-24 xl:pb-6 lg:mr-[500px]'
+                            : 'p-3 pb-28 sm:p-5 sm:pb-28 md:p-8 md:pb-24 xl:pb-8 lg:mr-0'
                     }`}
                 >
                     {isCurrentRoutePermitted ? (
@@ -993,6 +1015,220 @@ export function PersistentAdminLayout({ children }) {
                         </div>
                     )}
                 </main>
+
+                {/* Dedicated Tablet Floating Icon Menu (Portrait & Landscape: 768px - 1279px) */}
+                <div className="hidden md:block xl:hidden" data-testid="admin-tablet-nav">
+                    {/* Floating Menu Backdrop */}
+                    <div
+                        className={`fixed inset-0 z-40 bg-slate-950/40 dark:bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300 ${
+                            tabletMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                        }`}
+                        onClick={() => {
+                            setTabletMenuOpen(false);
+                            setTabletSubmenuItem(null);
+                        }}
+                    />
+
+                    {/* Floating Sidebar Icon Bar */}
+                    <aside
+                        data-testid="admin-tablet-floating-sidebar"
+                        className={`fixed bottom-[88px] left-6 z-50 w-16 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex flex-col items-center py-3 overflow-visible transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-left ${
+                            tabletMenuOpen
+                                ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
+                                : 'opacity-0 scale-90 translate-y-4 pointer-events-none'
+                        }`}
+                    >
+                        {/* Brand Icon Header */}
+                        <div className="pb-2.5 mb-1 border-b border-slate-200/80 dark:border-slate-800/80 w-full flex justify-center shrink-0">
+                            <Link
+                                href="/"
+                                onClick={() => {
+                                    setTabletMenuOpen(false);
+                                    setTabletSubmenuItem(null);
+                                }}
+                                className="shrink-0"
+                                title={adminBrandName}
+                            >
+                                <BrandIcon
+                                    iconUrl={websiteInfo?.iconUrl}
+                                    alt={`${adminBrandName} icon`}
+                                    sizeClass="w-8 h-8"
+                                    roundedClass="rounded-lg"
+                                />
+                            </Link>
+                        </div>
+
+                        {/* Navigation List - Icon Only */}
+                        <nav className="w-full px-2 py-1 space-y-2 flex flex-col items-center overflow-visible">
+                            {navItems.map((item) => {
+                                const isParentActive = activeParentName === item.name;
+                                const hasChildren = item.children && item.children.length > 0;
+                                const isSubmenuOpen = tabletSubmenuItem === item.name;
+                                const isLocked = !item.permitted && !hasChildren;
+
+                                if (isLocked) {
+                                    return (
+                                        <div
+                                            key={item.name}
+                                            title={item.reason || item.name}
+                                            aria-disabled="true"
+                                            className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-400 dark:text-slate-500 opacity-40 cursor-not-allowed select-none relative"
+                                        >
+                                            {item.icon}
+                                            <Lock className="w-2.5 h-2.5 absolute bottom-1 right-1 text-slate-400 dark:text-slate-500" />
+                                        </div>
+                                    );
+                                }
+
+                                return (
+                                    <div key={item.name} className="relative group w-full flex justify-center">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (hasChildren) {
+                                                    setTabletSubmenuItem((prev) => (prev === item.name ? null : item.name));
+                                                } else if (item.permitted) {
+                                                    setOptimisticPath(item.href);
+                                                    setTabletMenuOpen(false);
+                                                    setTabletSubmenuItem(null);
+                                                    if (pathname !== item.href) {
+                                                        router.visit(item.href);
+                                                    }
+                                                }
+                                            }}
+                                            title={item.name}
+                                            aria-expanded={hasChildren ? isSubmenuOpen : undefined}
+                                            className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all cursor-pointer relative ${
+                                                isParentActive
+                                                    ? 'bg-blue-600 text-white shadow-md'
+                                                    : isSubmenuOpen
+                                                    ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-300'
+                                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+                                            }`}
+                                        >
+                                            <span className="shrink-0">{item.icon}</span>
+
+                                            {/* Submenu chevron indicator badge */}
+                                            {hasChildren && (
+                                                <span
+                                                    className={`absolute -right-0.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full flex items-center justify-center transition-transform duration-200 ${
+                                                        isParentActive
+                                                            ? 'text-white'
+                                                            : 'text-slate-400 dark:text-slate-400'
+                                                    } ${isSubmenuOpen ? 'rotate-90' : 'rotate-0'}`}
+                                                >
+                                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-2.5 h-2.5">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                                                    </svg>
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        {hasChildren && (
+                                            <div
+                                                data-testid={`tablet-submenu-${item.name.toLowerCase()}`}
+                                                className={`absolute left-full bottom-0 pl-3 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-left ${
+                                                    isSubmenuOpen
+                                                        ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
+                                                        : 'opacity-0 scale-95 -translate-x-2 pointer-events-none'
+                                                }`}
+                                            >
+                                                <div className="bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-700/90 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] py-2 px-1.5 min-w-[210px] max-h-[calc(100vh-6rem)] overflow-y-auto">
+                                                    <div className="px-3 py-1.5 font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800/80 mb-1 whitespace-nowrap text-xs flex items-center justify-between gap-2">
+                                                        <span>{item.name}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setTabletSubmenuItem(null);
+                                                            }}
+                                                            className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-0.5 rounded cursor-pointer"
+                                                        >
+                                                            <X className="w-3 h-3" />
+                                                        </button>
+                                                    </div>
+                                                    <div className="space-y-0.5">
+                                                        {item.children.map((child) =>
+                                                            child.permitted ? (
+                                                                <Link
+                                                                    key={child.name}
+                                                                    href={child.href}
+                                                                    onClick={() => {
+                                                                        setOptimisticPath(child.href);
+                                                                        setTabletMenuOpen(false);
+                                                                        setTabletSubmenuItem(null);
+                                                                    }}
+                                                                    className={`block px-3 py-2 text-xs rounded-lg transition-colors whitespace-nowrap ${
+                                                                        activePath === child.href
+                                                                            ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-300 font-bold'
+                                                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-white'
+                                                                    }`}
+                                                                >
+                                                                    {child.name}
+                                                                </Link>
+                                                            ) : (
+                                                                <div
+                                                                    key={child.name}
+                                                                    title={child.reason}
+                                                                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-lg text-slate-400 dark:text-slate-500 opacity-55 cursor-not-allowed whitespace-nowrap"
+                                                                >
+                                                                    <span>{child.name}</span>
+                                                                    <Lock className="w-3 h-3" />
+                                                                </div>
+                                                            )
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </nav>
+
+                        {/* Bottom Actions: Theme Toggle & Sign Out */}
+                        <div className="pt-2 mt-1 border-t border-slate-200/80 dark:border-slate-800/80 w-full flex flex-col items-center gap-2 shrink-0">
+                            <ThemeToggle
+                                size="sm"
+                                className="bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700"
+                            />
+                            <button
+                                type="button"
+                                onClick={handleSignOut}
+                                title="Sign Out"
+                                className="w-10 h-10 rounded-xl flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 transition-colors cursor-pointer"
+                            >
+                                <LogOut className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </aside>
+
+                    {/* Floating Bottom-Left Trigger Circle */}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const nextState = !tabletMenuOpen;
+                            setTabletMenuOpen(nextState);
+                            if (!nextState) setTabletSubmenuItem(null);
+                        }}
+                        aria-label={tabletMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
+                        aria-expanded={tabletMenuOpen}
+                        className="fixed bottom-6 left-6 z-50 w-12 h-12 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-[0_8px_24px_rgba(37,99,235,0.4)] hover:shadow-[0_12px_28px_rgba(37,99,235,0.5)] flex items-center justify-center transition-all duration-300 cursor-pointer active:scale-95"
+                    >
+                        <div className="relative w-5 h-5 flex items-center justify-center">
+                            <Menu
+                                className={`w-5 h-5 absolute inset-0 transition-all duration-300 ${
+                                    tabletMenuOpen ? 'opacity-0 rotate-90 scale-75' : 'opacity-100 rotate-0 scale-100'
+                                }`}
+                            />
+                            <X
+                                className={`w-5 h-5 absolute inset-0 transition-all duration-300 ${
+                                    tabletMenuOpen ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-75'
+                                }`}
+                            />
+                        </div>
+                    </button>
+                </div>
 
                 {/* Dedicated Mobile Admin Navigation (Floating Pill + Cardless Floating Pill Launcher) */}
                 <div className="md:hidden" data-testid="admin-mobile-nav">

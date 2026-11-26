@@ -43,8 +43,8 @@ export default function EditorDashboard({ initialData = {}, settings = {} }) {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
-                                <Paintbrush className="w-7 h-7 text-primary-glow shrink-0" />
+                            <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
+                                <Paintbrush className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
                                 <span>Image Editor Studio</span>
                             </h1>
                             <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${

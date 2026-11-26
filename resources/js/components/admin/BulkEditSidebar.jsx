@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
+import { resolveFloatingPosition, getSwapDirectionForSibling } from '@/lib/floatingCollision';
 import {
     Loader2,
     Wand2,
@@ -1278,6 +1279,291 @@ export function GlobalBulkEditSidebar() {
     const showExpanded = isOpen && !isMinimized;
     const showMinimized = (isOpen && isMinimized) || (!isOpen && isDraggingCandidates);
     const uploadTrackerVisible = Boolean(uploadCtx?.job?.active);
+
+    const dockRef = useRef(null);
+    const dockDragRef = useRef(null);
+    const dockHomePosRef = useRef(null);
+    const dockDragSideRef = useRef(null);
+    const suppressDockClickRef = useRef(false);
+    const [dockPos, setDockPos] = useState(null);
+    const [isDockDragging, setIsDockDragging] = useState(false);
+    const [dockMobileBottom, setDockMobileBottom] = useState(84);
+    const [isMobileViewport, setIsMobileViewport] = useState(
+        () => typeof window !== 'undefined' && window.innerWidth < 640
+    );
+
+    const getDockBounds = useCallback(() => {
+        if (typeof window === 'undefined') {
+            return { margin: 12, width: 300, height: 64, vw: 375, vh: 812, minY: 16, maxY: 660, defaultBottom: 84 };
+        }
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const margin = 12;
+        const rect = dockRef.current?.getBoundingClientRect();
+        const width = rect && rect.width > 0 ? Math.min(rect.width, vw - 24) : Math.min(300, vw - 24);
+        const height = rect && rect.height > 0 ? rect.height : 64;
+
+        let minY = 16;
+        const stickies = document.querySelectorAll('.sticky');
+        stickies.forEach((el) => {
+            const sRect = el.getBoundingClientRect();
+            if (sRect.width <= 0 || sRect.height <= 0) return;
+            if (sRect.top <= 28 && sRect.bottom > 0 && sRect.top < vh / 2) {
+                const style = window.getComputedStyle(el);
+                if (style.position === 'sticky' || style.position === '-webkit-sticky') {
+                    minY = Math.max(minY, Math.ceil(sRect.bottom) + 10);
+                }
+            }
+        });
+
+        let maxY = vh - height - margin;
+        let defaultBottom = 20;
+        const mobileNav = document.querySelector('.mobile-pill-nav');
+        if (mobileNav) {
+            const navRect = mobileNav.getBoundingClientRect();
+            if (navRect.width > 0 && navRect.height > 0 && navRect.top > vh / 2) {
+                maxY = Math.min(maxY, Math.floor(navRect.top) - 12 - height);
+                defaultBottom = Math.max(defaultBottom, Math.ceil(vh - navRect.top) + 12);
+            }
+        }
+        const mobileSheet = document.querySelector('[data-testid="admin-mobile-sheet"]');
+        if (mobileSheet) {
+            const sheetRect = mobileSheet.getBoundingClientRect();
+            if (sheetRect.width > 0 && sheetRect.height > 0) {
+                maxY = Math.min(maxY, Math.floor(sheetRect.top) - 12 - height);
+                defaultBottom = Math.max(defaultBottom, Math.ceil(vh - sheetRect.top) + 12);
+            }
+        }
+        maxY = Math.max(minY, maxY);
+
+        return { margin, width, height, vw, vh, minY, maxY, defaultBottom };
+    }, []);
+
+    useEffect(() => {
+        if (!showMinimized) {
+            dockHomePosRef.current = null;
+            setDockPos(null);
+            setIsDockDragging(false);
+        }
+    }, [showMinimized]);
+
+    // Listen for live 50%-threshold swap requests from the Floating Upload Tracker
+    useEffect(() => {
+        if (!showMinimized) return;
+
+        const handleSwap = (e) => {
+            if (e.detail?.target !== 'bulk' || isDockDragging) return;
+            if (typeof window !== 'undefined' && window.innerWidth >= 640) return;
+
+            const { side, draggedRect } = e.detail;
+            const { margin, width, height, vw, minY, maxY } = getDockBounds();
+            const maxX = Math.max(margin, vw - width - margin);
+
+            const rect = dockRef.current?.getBoundingClientRect();
+            const currentX = dockHomePosRef.current
+                ? Math.min(Math.max(dockHomePosRef.current.x, margin), maxX)
+                : rect
+                ? Math.min(Math.max(rect.left, margin), maxX)
+                : margin;
+
+            const rawTargetY =
+                side === 'above'
+                    ? Math.floor(draggedRect.top) - 10 - height
+                    : Math.ceil(draggedRect.bottom) + 10;
+            const targetY = Math.min(Math.max(rawTargetY, minY), maxY);
+
+            const nextPos = { x: currentX, y: targetY };
+            dockHomePosRef.current = nextPos;
+            setDockPos(nextPos);
+        };
+
+        window.addEventListener('floating-widget-swap', handleSwap);
+        return () => window.removeEventListener('floating-widget-swap', handleSwap);
+    }, [showMinimized, isDockDragging, getDockBounds]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        let rafId = null;
+        let settleTimer = null;
+
+        const syncDockBounds = () => {
+            const mobile = window.innerWidth < 640;
+            setIsMobileViewport(mobile);
+            if (!mobile) {
+                dockHomePosRef.current = null;
+                setDockPos(null);
+                setIsDockDragging(false);
+                return;
+            }
+            if (!showMinimized || isDockDragging) return;
+
+            const { margin, width, height, vw, minY, maxY, defaultBottom } = getDockBounds();
+            setDockMobileBottom((prev) => (prev === defaultBottom ? prev : defaultBottom));
+
+            if (!dockHomePosRef.current) return;
+
+            const maxX = Math.max(margin, vw - width - margin);
+            const anchor = dockHomePosRef.current;
+            const resolved = resolveFloatingPosition({
+                rawX: anchor.x,
+                rawY: anchor.y,
+                width,
+                height,
+                minX: margin,
+                maxX,
+                minY,
+                maxY,
+                otherSelector: '[data-upload-tracker="true"]',
+            });
+            setDockPos((prev) => {
+                if (prev && prev.x === resolved.x && prev.y === resolved.y) return prev;
+                return resolved;
+            });
+        };
+
+        const scheduleSync = () => {
+            if (rafId === null) {
+                rafId = window.requestAnimationFrame(() => {
+                    rafId = null;
+                    syncDockBounds();
+                });
+            }
+            if (settleTimer !== null) window.clearTimeout(settleTimer);
+            settleTimer = window.setTimeout(syncDockBounds, 230);
+        };
+
+        syncDockBounds();
+        window.addEventListener('scroll', scheduleSync, { passive: true, capture: true });
+        window.addEventListener('resize', scheduleSync);
+        const observer = new MutationObserver(scheduleSync);
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class'],
+        });
+
+        return () => {
+            if (rafId !== null) window.cancelAnimationFrame(rafId);
+            if (settleTimer !== null) window.clearTimeout(settleTimer);
+            window.removeEventListener('scroll', scheduleSync, { capture: true });
+            window.removeEventListener('resize', scheduleSync);
+            observer.disconnect();
+        };
+    }, [showMinimized, isDockDragging, uploadTrackerVisible, getDockBounds]);
+
+    const handleDockPointerDown = (e) => {
+        if (typeof window === 'undefined' || window.innerWidth >= 640) return;
+        if (e.button !== undefined && e.button !== 0) return;
+        if (e.target.closest('button[data-no-drag="true"]')) return;
+        if (!dockRef.current) return;
+
+        const rect = dockRef.current.getBoundingClientRect();
+        const otherEl = document.querySelector('[data-upload-tracker="true"]');
+        if (otherEl) {
+            const otherRect = otherEl.getBoundingClientRect();
+            dockDragSideRef.current =
+                rect.top + rect.height / 2 <= otherRect.top + otherRect.height / 2
+                    ? 'above'
+                    : 'below';
+        } else {
+            dockDragSideRef.current = null;
+        }
+
+        dockDragRef.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: rect.left,
+            origY: rect.top,
+            hasMoved: false,
+        };
+        suppressDockClickRef.current = false;
+    };
+
+    useEffect(() => {
+        const handlePointerMove = (e) => {
+            const d = dockDragRef.current;
+            if (!d || e.pointerId !== d.pointerId) return;
+
+            const dx = e.clientX - d.startX;
+            const dy = e.clientY - d.startY;
+            if (!d.hasMoved && Math.hypot(dx, dy) > 5) {
+                d.hasMoved = true;
+                suppressDockClickRef.current = true;
+                setIsDockDragging(true);
+            }
+            if (!d.hasMoved) return;
+
+            const { margin, width, height, vw, minY, maxY } = getDockBounds();
+            const maxX = Math.max(margin, vw - width - margin);
+            const nextX = Math.min(Math.max(d.origX + dx, margin), maxX);
+            const nextY = Math.min(Math.max(d.origY + dy, minY), maxY);
+            setDockPos({ x: nextX, y: nextY });
+
+            const otherEl = document.querySelector('[data-upload-tracker="true"]');
+            const draggedRect = { left: nextX, right: nextX + width, top: nextY, bottom: nextY + height, width, height };
+            if (otherEl && !dockDragSideRef.current) {
+                const otherRect = otherEl.getBoundingClientRect();
+                dockDragSideRef.current =
+                    nextY + height / 2 <= otherRect.top + otherRect.height / 2 ? 'above' : 'below';
+            }
+            const swapDir = getSwapDirectionForSibling({
+                draggedRect,
+                otherEl,
+                currentDragSide: dockDragSideRef.current,
+            });
+            if (swapDir) {
+                dockDragSideRef.current = swapDir === 'above' ? 'below' : 'above';
+                window.dispatchEvent(
+                    new CustomEvent('floating-widget-swap', {
+                        detail: { target: 'upload', side: swapDir, draggedRect },
+                    })
+                );
+            }
+        };
+
+        const handlePointerUp = (e) => {
+            const d = dockDragRef.current;
+            if (!d || e.pointerId !== d.pointerId) return;
+            dockDragRef.current = null;
+            dockDragSideRef.current = null;
+            setIsDockDragging(false);
+
+            if (d.hasMoved) {
+                const { margin, width, height, vw, minY, maxY } = getDockBounds();
+                const dx = e.clientX - d.startX;
+                const dy = e.clientY - d.startY;
+                const maxX = Math.max(margin, vw - width - margin);
+                const finalPos = resolveFloatingPosition({
+                    rawX: d.origX + dx,
+                    rawY: d.origY + dy,
+                    width,
+                    height,
+                    minX: margin,
+                    maxX,
+                    minY,
+                    maxY,
+                    otherSelector: '[data-upload-tracker="true"]',
+                });
+                dockHomePosRef.current = finalPos;
+                setDockPos(finalPos);
+
+                setTimeout(() => {
+                    suppressDockClickRef.current = false;
+                }, 80);
+            }
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handlePointerUp);
+        window.addEventListener('pointercancel', handlePointerUp);
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('pointerup', handlePointerUp);
+            window.removeEventListener('pointercancel', handlePointerUp);
+        };
+    }, [getDockBounds]);
 
     return (
         <>
@@ -2853,8 +3139,11 @@ export function GlobalBulkEditSidebar() {
 
             {/* Minimized Persistent Dock (also acts as Drag-and-Drop target when minimized or closed) */}
             <div
+                ref={dockRef}
+                data-bulk-dock="true"
                 data-bulk-dropzone="dock"
                 aria-hidden={!showMinimized}
+                onPointerDown={handleDockPointerDown}
                 onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'copy';
@@ -2871,18 +3160,26 @@ export function GlobalBulkEditSidebar() {
                 }}
                 onDrop={(e) => handleDropItems(e, { keepMinimized: isMinimized })}
                 style={{
-                    bottom: uploadTrackerVisible ? '116px' : '20px',
-                    transition:
-                        'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, bottom 300ms ease',
+                    ...(isMobileViewport
+                        ? dockPos
+                            ? { left: `${dockPos.x}px`, top: `${dockPos.y}px`, width: 'calc(100vw - 24px)' }
+                            : { bottom: `${dockMobileBottom}px`, left: '12px', right: '12px' }
+                        : { bottom: uploadTrackerVisible ? '116px' : '20px' }),
+                    transition: isDockDragging
+                        ? 'none'
+                        : 'transform 360ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease, bottom 300ms ease, top 280ms cubic-bezier(0.22, 1, 0.36, 1), left 280ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
-                className={`fixed right-5 z-[55] select-none ${
+                className={`fixed sm:right-5 z-[55] select-none touch-none sm:touch-auto sm:w-auto ${
                     showMinimized
                         ? 'translate-y-0 scale-100 opacity-100 pointer-events-auto'
                         : 'translate-y-8 scale-90 opacity-0 pointer-events-none'
                 }`}
             >
                 <div
-                    onClick={maximizeBulkEdit}
+                    onClick={() => {
+                        if (suppressDockClickRef.current) return;
+                        maximizeBulkEdit();
+                    }}
                     role="button"
                     tabIndex={showMinimized ? 0 : -1}
                     onKeyDown={(e) => {
@@ -2892,7 +3189,7 @@ export function GlobalBulkEditSidebar() {
                         }
                     }}
                     title="Click to maximize Bulk Editor, or drag & drop items here"
-                    className={`group flex flex-col gap-2 pl-3 pr-2.5 py-2.5 rounded-2xl bg-card-bg/95 hover:bg-card-bg border shadow-2xl shadow-black/40 backdrop-blur-xl cursor-pointer transition-all hover:scale-[1.02] ${
+                    className={`w-full sm:w-auto group flex flex-col gap-2 pl-2.5 pr-2 py-2 sm:pl-3 sm:pr-2.5 sm:py-2.5 rounded-2xl bg-card-bg/95 hover:bg-card-bg border shadow-2xl shadow-black/40 backdrop-blur-xl cursor-grab active:cursor-grabbing sm:cursor-pointer transition-all hover:scale-[1.02] ${
                         isDragOverDock
                             ? 'border-primary-glow ring-4 ring-primary-glow/30 scale-105 bg-primary-glow/10'
                             : isDraggingCandidates
@@ -2900,15 +3197,15 @@ export function GlobalBulkEditSidebar() {
                             : 'border-card-border hover:border-primary-glow/50'
                     }`}
                 >
-                    <div className="flex items-center gap-3.5">
+                    <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 min-w-0 w-full">
                         {/* Stacked Thumbnails or Plus Drop Icon */}
-                        <div className="relative flex items-center -space-x-2.5 shrink-0">
+                        <div className="relative flex items-center -space-x-5 sm:-space-x-2.5 shrink-0">
                             {formsData.length > 0 ? (
                                 formsData.slice(0, 3).map((item, idx) => (
                                     <div
                                         key={item.id}
                                         style={{ zIndex: 10 - idx }}
-                                        className="w-10 h-10 rounded-xl bg-slate-900 border border-card-border overflow-hidden flex items-center justify-center p-1 shadow-sm"
+                                        className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-slate-900 border border-card-border overflow-hidden flex items-center justify-center p-1 shadow-sm"
                                     >
                                         {item.preview ? (
                                             <img
@@ -2917,13 +3214,13 @@ export function GlobalBulkEditSidebar() {
                                                 className="max-w-full max-h-full object-contain"
                                             />
                                         ) : (
-                                            <Pencil className="w-4 h-4 text-primary-glow" />
+                                            <Pencil className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary-glow" />
                                         )}
                                     </div>
                                 ))
                             ) : (
-                                <div className="w-10 h-10 rounded-xl bg-primary-glow/15 border border-primary-glow/30 flex items-center justify-center text-primary-glow shadow-sm">
-                                    <Plus className="w-5 h-5" />
+                                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-primary-glow/15 border border-primary-glow/30 flex items-center justify-center text-primary-glow shadow-sm">
+                                    <Plus className="w-4 h-4 sm:w-5 sm:h-5" />
                                 </div>
                             )}
                             {(anyGenerating || isSaving) && (
@@ -2934,16 +3231,16 @@ export function GlobalBulkEditSidebar() {
                         </div>
 
                         {/* Text Summary */}
-                        <div className="min-w-0 pr-1">
+                        <div className="flex-1 min-w-0 pr-1">
                             <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-bold text-foreground whitespace-nowrap">
+                                <span className="text-xs font-bold text-foreground whitespace-nowrap truncate">
                                     {isDragOverDock || isDraggingCandidates
                                         ? `Drop to Add${draggedCount > 0 ? ` (${draggedCount})` : ''} to Bulk Editor`
                                         : `Bulk Editor (${formsData.length})`}
                                 </span>
-                                <span className="w-2 h-2 rounded-full bg-primary-glow animate-pulse" />
+                                <span className="w-2 h-2 rounded-full bg-primary-glow animate-pulse shrink-0" />
                             </div>
-                            <p className="text-[11px] text-foreground/60 whitespace-nowrap">
+                            <p className="text-[11px] text-foreground/60 whitespace-nowrap truncate">
                                 {isDragOverDock || isDraggingCandidates
                                     ? formsData.length > 0
                                         ? `Adds to ${formsData.length} existing ${formsData.length === 1 ? 'item' : 'items'}`
@@ -2953,17 +3250,23 @@ export function GlobalBulkEditSidebar() {
                                     : anyGenerating
                                     ? 'Generating AI metadata...'
                                     : formsData.length === 0
-                                    ? 'Empty · Drag & drop or click Edit to add'
-                                    : `${readyCount} done · ${needsMetaCount} need metadata`}
+                                    ? 'Empty · Drag & drop or Edit'
+                                    : (
+                                        <>
+                                            <span className="sm:hidden">{readyCount}/{formsData.length} ready</span>
+                                            <span className="hidden sm:inline">{`${readyCount} done · ${needsMetaCount} need metadata`}</span>
+                                        </>
+                                    )}
                             </p>
                         </div>
 
                         {/* Clear, Maximize & Close Controls */}
                         {isOpen && (
-                            <div className="flex items-center gap-1 pl-1 border-l border-card-border">
+                            <div className="flex items-center gap-0.5 sm:gap-1 pl-1 border-l border-card-border shrink-0">
                                 {formsData.length > 0 && (
                                     <button
                                         type="button"
+                                        data-no-drag="true"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             clearBulkEditItems({ animate: true });
@@ -2971,34 +3274,36 @@ export function GlobalBulkEditSidebar() {
                                         }}
                                         title="Clear all items without closing"
                                         aria-label="Clear all items"
-                                        className="p-1.5 rounded-lg text-foreground/55 hover:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
+                                        className="p-1 sm:p-1.5 rounded-lg text-foreground/55 hover:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
                                     >
-                                        <Trash2 className="w-4 h-4" />
+                                        <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                     </button>
                                 )}
                                 <button
                                     type="button"
+                                    data-no-drag="true"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         maximizeBulkEdit();
                                     }}
                                     title="Maximize Bulk Editor"
                                     aria-label="Maximize Bulk Editor"
-                                    className="p-1.5 rounded-lg text-primary-glow hover:bg-primary-glow/15 transition-colors cursor-pointer"
+                                    className="p-1 sm:p-1.5 rounded-lg text-primary-glow hover:bg-primary-glow/15 transition-colors cursor-pointer"
                                 >
-                                    <Maximize2 className="w-4 h-4" />
+                                    <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                 </button>
                                 <button
                                     type="button"
+                                    data-no-drag="true"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         closeBulkEdit();
                                     }}
                                     title="Close Bulk Editor"
                                     aria-label="Close Bulk Editor"
-                                    className="p-1.5 rounded-lg text-foreground/55 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                                    className="p-1 sm:p-1.5 rounded-lg text-foreground/55 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
                                 >
-                                    <X className="w-4 h-4" />
+                                    <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                 </button>
                             </div>
                         )}

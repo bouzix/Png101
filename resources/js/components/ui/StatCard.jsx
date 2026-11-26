@@ -10,7 +10,7 @@ const COLOR_MAP = {
     teal: 'bg-teal-500/10 text-teal-400',
 };
 
-export function StatCard({ title, value, icon, trend, subtitle, color }) {
+export function StatCard({ title, value, icon, trend, subtitle, color, className = '' }) {
     const renderIcon = () => {
         if (!icon) return null;
         if (isValidElement(icon)) return icon;
@@ -26,7 +26,7 @@ export function StatCard({ title, value, icon, trend, subtitle, color }) {
     const iconClass = COLOR_MAP[color] || 'bg-primary-glow/10 text-primary-glow';
 
     return (
-        <GlassCard>
+        <GlassCard className={className}>
             <div className="flex items-start justify-between">
                 <div className="flex-1 min-w-0">
                     <p className="text-foreground/60 text-sm font-medium mb-2">{title}</p>

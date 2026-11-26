@@ -39,7 +39,7 @@ const DropZone = ({ onFilesDropped }) => {
 
     return (
         <div
-            className={`border-2 border-dashed rounded-2xl p-10 flex flex-col items-center justify-center transition-all duration-300 ${
+            className={`border-2 border-dashed rounded-2xl p-6 sm:p-10 flex flex-col items-center justify-center transition-all duration-300 ${
                 isDragging
                     ? 'border-primary-glow bg-primary-glow/10'
                     : 'border-card-border bg-card-bg/50 hover:border-primary-glow/50'
@@ -48,15 +48,15 @@ const DropZone = ({ onFilesDropped }) => {
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
         >
-            <div className="w-16 h-16 mb-4 text-foreground/50">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 mb-3 sm:mb-4 text-foreground/50">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-full h-full">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z" />
                 </svg>
             </div>
-            <p className="text-foreground/60 font-bold text-lg mb-2 text-center">
+            <p className="hidden sm:block text-foreground/60 font-bold text-lg mb-2 text-center">
                 Drag and Drop Your File Here to Start Uploading
             </p>
-            <div className="flex items-center gap-4 w-full max-w-xs my-4">
+            <div className="hidden sm:flex items-center gap-4 w-full max-w-xs my-4">
                 <div className="h-px bg-card-border flex-1"></div>
                 <span className="text-foreground/40 text-sm font-bold">OR</span>
                 <div className="h-px bg-card-border flex-1"></div>

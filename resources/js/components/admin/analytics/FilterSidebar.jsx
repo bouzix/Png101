@@ -30,6 +30,7 @@ export function FilterSidebar({
     const [countryDropdownOpen, setCountryDropdownOpen] = useState(false);
     const [tagInput, setTagInput] = useState('');
     const [tagSuggestionsOpen, setTagSuggestionsOpen] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
 
     const countryRef = useRef(null);
     const tagRef = useRef(null);
@@ -87,9 +88,25 @@ export function FilterSidebar({
         (filters.sortBy !== 'downloads_desc' ? 1 : 0);
 
     return (
-        <aside className="w-full lg:w-[280px] shrink-0 bg-card-bg border border-card-border rounded-2xl p-5 flex flex-col gap-6 h-fit">
+        <aside className="w-full lg:w-[280px] shrink-0 bg-card-bg border border-card-border rounded-2xl p-5 flex flex-col h-fit">
             {/* Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-card-border">
+            <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setIsOpen((prev) => !prev)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setIsOpen((prev) => !prev);
+                    }
+                }}
+                aria-expanded={isOpen}
+                className={`flex items-center justify-between cursor-pointer lg:cursor-default lg:pointer-events-none transition-all ${
+                    isOpen
+                        ? 'pb-4 border-b border-card-border'
+                        : 'pb-0 border-b border-transparent lg:pb-4 lg:border-card-border'
+                }`}
+            >
                 <div className="flex items-center gap-2.5">
                     <div className="p-2 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
                         <SlidersHorizontal className="w-4 h-4" />
@@ -101,18 +118,39 @@ export function FilterSidebar({
                         </p>
                     </div>
                 </div>
-                {activeFiltersCount > 0 && (
-                    <button
-                        onClick={onReset}
-                        disabled={isLoading}
-                        className="flex items-center gap-1.5 text-xs font-medium text-foreground/50 hover:text-primary-glow transition-colors cursor-pointer disabled:opacity-50"
-                        title="Reset all filters"
-                    >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        Reset
-                    </button>
-                )}
+                <div className="flex items-center gap-2">
+                    {activeFiltersCount > 0 && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onReset();
+                            }}
+                            disabled={isLoading}
+                            className="lg:pointer-events-auto flex items-center gap-1.5 text-xs font-medium text-foreground/50 hover:text-primary-glow transition-colors cursor-pointer disabled:opacity-50"
+                            title="Reset all filters"
+                        >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Reset
+                        </button>
+                    )}
+                    <ChevronDown
+                        className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-300 lg:hidden ${
+                            isOpen ? 'rotate-180 text-primary-glow' : ''
+                        }`}
+                    />
+                </div>
             </div>
+
+            <div
+                className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    isOpen
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                } lg:grid-rows-[1fr] lg:opacity-100 lg:pointer-events-auto`}
+            >
+                <div className={isOpen ? 'overflow-visible' : 'overflow-hidden lg:overflow-visible'}>
+                    <div className="pt-6 flex flex-col gap-6">
 
             {/* 1. Device Type */}
             <div className="flex flex-col gap-2.5">
@@ -363,6 +401,9 @@ export function FilterSidebar({
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset All Filters
             </button>
+                    </div>
+                </div>
+            </div>
         </aside>
     );
 }

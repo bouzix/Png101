@@ -275,23 +275,23 @@ export default function BgRemoverSettingsCard({
     };
 
     const engines = { ...DEFAULT_BG_REMOVER_CONFIG.engines, ...(cfg.engines || {}) };
-    const enabledCount = ['browser_ai', 'server_ai', 'solid'].filter((k) => Boolean(engines[k])).length;
 
     return (
-        <div id="bg-remover-engines" className="bg-card-bg border border-card-border rounded-2xl overflow-hidden shadow-xl">
+        <div id="bg-remover-engines" className="bg-card-bg border border-card-border rounded-2xl overflow-hidden">
             <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
                         <Sparkles className="w-5 h-5 text-blue-500 shrink-0" />
                         <h2 className="text-lg font-bold text-foreground">
-                            Background Remover Cutout Engines
+                            <span className="sm:hidden">Cutout Engines</span>
+                            <span className="hidden sm:inline">Background Remover Cutout Engines</span>
                         </h2>
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 border border-blue-500/25 text-blue-500">
-                            {enabledCount} Active on /tools/remove-background
-                        </span>
                     </div>
-                    <p className="text-xs text-foreground/60 mt-1">
-                        Choose which background removal engines visitors can use on <code className="font-mono">/tools/remove-background</code> and set your default engine.
+                    <p className="hidden sm:block text-xs text-foreground/60 mt-1">
+                        <span className="lg:hidden">Choose active background removal engines &amp; default.</span>
+                        <span className="hidden lg:inline">
+                            Choose which background removal engines visitors can use on <code className="font-mono">/tools/remove-background</code> and set your default engine.
+                        </span>
                     </p>
                 </div>
 
@@ -308,7 +308,7 @@ export default function BgRemoverSettingsCard({
                 )}
             </div>
 
-            <div className="p-6 space-y-5">
+            <div className="p-6">
                 {/* 3 Engine Option Cards */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Option 1: Browser AI */}
@@ -474,8 +474,18 @@ export default function BgRemoverSettingsCard({
                     </div>
                 </div>
 
-                {/* Server Python AI Advanced Configuration */}
-                <div className="rounded-xl border border-card-border bg-background/70 p-4 space-y-4">
+                {/* Server Python AI Advanced Configuration (only visible when Option 2: Server AI is enabled) */}
+                <div
+                    className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        engines.server_ai
+                            ? 'grid-rows-[1fr] opacity-100'
+                            : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                    }`}
+                    aria-hidden={!engines.server_ai}
+                >
+                    <div className="overflow-hidden">
+                        <div className="pt-5">
+                            <div className="rounded-xl border border-card-border bg-background/70 p-4 space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -711,6 +721,9 @@ export default function BgRemoverSettingsCard({
                             </div>
                         </div>
                     )}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 

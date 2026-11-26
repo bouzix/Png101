@@ -5,10 +5,101 @@ import { Toaster } from 'sonner';
 import Footer from './components/Footer';
 import MobileBottomNav from './components/MobileBottomNav';
 import ScrollToTopButton from './components/ScrollToTopButton';
-import { UploadManagerProvider, FloatingUploadTracker } from './components/admin/UploadManager';
+import { UploadManagerProvider, FloatingUploadTracker, useUploadManager } from './components/admin/UploadManager';
 import { BulkEditProvider, GlobalBulkEditSidebar } from './components/admin/BulkEditSidebar';
 import { PersistentAdminLayout } from './Layouts/AdminLayout';
 import { GlobalColorPickerDefaultsProvider, sanitizeColorPickerDefaults } from './lib/colorPickerConfig';
+
+function SmartToaster() {
+    const { job, isMinimized } = useUploadManager();
+    const [mobileTopOffset, setMobileTopOffset] = useState(16);
+
+    useEffect(() => {
+        let rafId = null;
+
+        const computeMobileTop = () => {
+            if (typeof window === 'undefined' || window.innerWidth >= 640) {
+                setMobileTopOffset((prev) => (prev === 16 ? prev : 16));
+                return;
+            }
+
+            const vh = window.innerHeight;
+            let topOffset = 16;
+
+            // Avoid any sticky bar pinned near the top of the viewport
+            const stickies = document.querySelectorAll('.sticky');
+            stickies.forEach((el) => {
+                const rect = el.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return;
+                if (rect.top <= 28 && rect.bottom > 0 && rect.top < vh / 2) {
+                    const style = window.getComputedStyle(el);
+                    if (style.position === 'sticky' || style.position === '-webkit-sticky') {
+                        topOffset = Math.max(topOffset, Math.ceil(rect.bottom) + 10);
+                    }
+                }
+            });
+
+            // Avoid the floating upload tracker when it sits in the upper half on mobile
+            const tracker = document.querySelector('[data-upload-tracker="true"]');
+            if (tracker) {
+                const rect = tracker.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0 && rect.top < vh / 2) {
+                    topOffset = Math.max(topOffset, Math.ceil(rect.bottom) + 10);
+                }
+            }
+
+            // Avoid the minimized bulk edit dock when it sits in the upper half on mobile
+            const bulkDock = document.querySelector('[data-bulk-dock="true"][aria-hidden="false"]');
+            if (bulkDock) {
+                const rect = bulkDock.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0 && rect.top < vh / 2) {
+                    topOffset = Math.max(topOffset, Math.ceil(rect.bottom) + 10);
+                }
+            }
+
+            topOffset = Math.min(topOffset, Math.max(16, vh - 160));
+            setMobileTopOffset((prev) => (prev === topOffset ? prev : topOffset));
+        };
+
+        const scheduleCompute = () => {
+            if (rafId !== null) return;
+            rafId = window.requestAnimationFrame(() => {
+                rafId = null;
+                computeMobileTop();
+            });
+        };
+
+        computeMobileTop();
+        // Re-check after upload tracker CSS transition settles (e.g. minimize/expand/snap)
+        const settleTimer = window.setTimeout(computeMobileTop, 360);
+
+        window.addEventListener('scroll', scheduleCompute, { passive: true, capture: true });
+        window.addEventListener('resize', scheduleCompute);
+        const observer = new MutationObserver(scheduleCompute);
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class'],
+        });
+
+        return () => {
+            if (rafId !== null) window.cancelAnimationFrame(rafId);
+            window.clearTimeout(settleTimer);
+            window.removeEventListener('scroll', scheduleCompute, { capture: true });
+            window.removeEventListener('resize', scheduleCompute);
+            observer.disconnect();
+        };
+    }, [job.active, isMinimized]);
+
+    return (
+        <Toaster
+            position="top-right"
+            richColors
+            mobileOffset={{ top: mobileTopOffset }}
+        />
+    );
+}
 
 const renderPersistentAdminLayout = (pageNode) => (
     <PersistentAdminLayout>{pageNode}</PersistentAdminLayout>
@@ -190,7 +281,7 @@ createInertiaApp({
                                 {isPublicFrontend && <MobileBottomNav currentPath={currentUrl} />}
                                 <GlobalBulkEditSidebar />
                                 <FloatingUploadTracker />
-                                {!isEditorRoute && <Toaster position="top-right" richColors />}
+                                {!isEditorRoute && <SmartToaster />}
                             </div>
                         </BulkEditProvider>
                     </UploadManagerProvider>

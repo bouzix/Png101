@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Head } from '@inertiajs/react';
 import {
     Wrench,
@@ -17,6 +17,9 @@ import {
     Sparkles,
     Eye,
     Zap,
+    Info,
+    Check,
+    X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminLayout from '@/Layouts/AdminLayout';
@@ -78,6 +81,14 @@ export default function AdminToolsPage() {
 
     const [filterCategory, setFilterCategory] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
+    const [expandedToolKeys, setExpandedToolKeys] = useState({});
+    const [openInfoKey, setOpenInfoKey] = useState(null);
+    const [showMobileStatusText, setShowMobileStatusText] = useState(false);
+    const prevToolsActiveRef = useRef(null);
+
+    const toggleToolExpand = (key) => {
+        setExpandedToolKeys((prev) => ({ ...prev, [key]: !prev[key] }));
+    };
 
     const applyPayload = (data) => {
         if (data?.settings) setSettings(data.settings);
@@ -175,6 +186,24 @@ export default function AdminToolsPage() {
         [groups, settings.globalEnabled, settings.pairStates]
     );
 
+    const isToolsActive = settings.globalEnabled && activeGroupCount > 0;
+
+    useEffect(() => {
+        if (loading) return;
+        if (prevToolsActiveRef.current === null) {
+            prevToolsActiveRef.current = isToolsActive;
+            return;
+        }
+        if (prevToolsActiveRef.current !== isToolsActive) {
+            prevToolsActiveRef.current = isToolsActive;
+            setShowMobileStatusText(true);
+            const timer = setTimeout(() => {
+                setShowMobileStatusText(false);
+            }, 1800);
+            return () => clearTimeout(timer);
+        }
+    }, [isToolsActive, loading]);
+
     return (
         <AdminLayout>
             <Head title="Bonus Tools & Converters - Png101 Admin" />
@@ -187,21 +216,47 @@ export default function AdminToolsPage() {
             ) : (
                 <div className="space-y-6 pb-24">
                     {/* Top Page Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div>
-                            <div className="flex items-center gap-3 mb-1 flex-wrap">
-                                <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center gap-3">
-                                    <Wrench className="w-7 h-7 text-primary-glow shrink-0" />
-                                    <span>Bonus Tools &amp; Converters</span>
+                    <div className="flex flex-row items-center justify-between gap-2 sm:gap-4">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-2 sm:gap-3 mb-1">
+                                <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-foreground flex items-center gap-2 sm:gap-3 truncate">
+                                    <Wrench className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
+                                    <span className="sm:hidden">Tools</span>
+                                    <span className="hidden sm:inline lg:hidden">Tools &amp; Converters</span>
+                                    <span className="hidden lg:inline">Bonus Tools &amp; Converters</span>
                                 </h1>
                                 <span
-                                    className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                                        settings.globalEnabled && activeGroupCount > 0
+                                    title={isToolsActive ? 'Active' : 'Deactivated'}
+                                    aria-label={isToolsActive ? 'Active' : 'Deactivated'}
+                                    className={`inline-flex items-center justify-center rounded-full text-xs font-bold border transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${
+                                        showMobileStatusText
+                                            ? 'px-2 py-0.5 sm:px-2.5'
+                                            : 'p-0.5 sm:px-2.5 sm:py-0.5'
+                                    } ${
+                                        isToolsActive
                                             ? 'bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border-emerald-500/30'
                                             : 'bg-rose-500/15 text-rose-500 dark:text-rose-400 border-rose-500/30'
                                     }`}
                                 >
-                                    {settings.globalEnabled && activeGroupCount > 0 ? 'Active' : 'Deactivated'}
+                                    <span className="sm:hidden inline-flex items-center">
+                                        {isToolsActive ? (
+                                            <Check className="w-3 h-3 shrink-0" />
+                                        ) : (
+                                            <X className="w-3 h-3 shrink-0" />
+                                        )}
+                                        <span
+                                            className={`overflow-hidden whitespace-nowrap transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] text-[11px] leading-none ${
+                                                showMobileStatusText
+                                                    ? 'max-w-[90px] opacity-100 ml-1'
+                                                    : 'max-w-0 opacity-0 ml-0'
+                                            }`}
+                                        >
+                                            {isToolsActive ? 'Active' : 'Deactivated'}
+                                        </span>
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        {isToolsActive ? 'Active' : 'Deactivated'}
+                                    </span>
                                 </span>
                             </div>
                             <p className="hidden xl:block text-foreground/60 text-sm">
@@ -209,7 +264,7 @@ export default function AdminToolsPage() {
                             </p>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                        <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                             {settings.globalEnabled && activeGroupCount > 0 && (
                                 <a
                                     href="/tools"
@@ -226,10 +281,11 @@ export default function AdminToolsPage() {
                                 type="button"
                                 onClick={() => persistSettings(settings)}
                                 disabled={saving}
-                                className="h-8 px-3 xl:px-3.5 rounded-lg bg-primary-glow hover:bg-blue-500 text-white text-xs font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all"
+                                title={saving ? 'Saving...' : 'Save Changes'}
+                                aria-label={saving ? 'Saving...' : 'Save Changes'}
+                                className="h-8 w-8 px-0 sm:w-auto sm:px-3 xl:px-3.5 rounded-lg bg-primary-glow hover:bg-blue-500 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center sm:gap-1.5 cursor-pointer disabled:opacity-50 transition-all"
                             >
-                                <Save className="w-3.5 h-3.5" />
-                                <span className="sm:hidden">{saving ? '...' : 'Save'}</span>
+                                <Save className={`w-3.5 h-3.5 shrink-0 ${saving ? 'animate-pulse' : ''}`} />
                                 <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save Changes'}</span>
                             </button>
                         </div>
@@ -272,13 +328,15 @@ export default function AdminToolsPage() {
                         <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div>
                                 <h2 className="text-lg font-bold text-foreground">
-                                    Global Master Switch &amp; Site Integration
+                                    <span className="sm:hidden">Global Switch</span>
+                                    <span className="hidden sm:inline lg:hidden">Master Switch &amp; Integration</span>
+                                    <span className="hidden lg:inline">Global Master Switch &amp; Site Integration</span>
                                 </h2>
-                                <p className="text-xs text-foreground/60">
+                                <p className="hidden lg:block text-xs text-foreground/60">
                                     Keep bonus tools completely standalone or selectively surface them across your sitemap and public pages.
                                 </p>
                             </div>
-                            <div className="flex flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                            <div className="hidden sm:flex flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
                                 <button
                                     type="button"
                                     onClick={() => handleSetAllGroups(true)}
@@ -301,8 +359,9 @@ export default function AdminToolsPage() {
                             <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-background border border-card-border">
                                 <div className="space-y-1">
                                     <div className="text-sm font-bold text-foreground flex items-center gap-2">
-                                        <Power className="w-4 h-4 text-blue-500" />
-                                        <span>Activate Bonus Tools Globally</span>
+                                        <Power className="w-4 h-4 text-blue-500 shrink-0" />
+                                        <span className="lg:hidden">Global Tools Switch</span>
+                                        <span className="hidden lg:inline">Activate Bonus Tools Globally</span>
                                     </div>
                                     <p className="text-xs text-foreground/60">
                                         Turn OFF to deactivate <code>/tools</code> and all <code>/tools/*</code> routes instantly without losing your per-tool selections.
@@ -319,8 +378,9 @@ export default function AdminToolsPage() {
                             <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-background border border-card-border">
                                 <div className="space-y-1">
                                     <div className="text-sm font-bold text-foreground flex items-center gap-2">
-                                        <Map className="w-4 h-4 text-emerald-500" />
-                                        <span>Include Active Tools in SEO Sitemap</span>
+                                        <Map className="w-4 h-4 text-emerald-500 shrink-0" />
+                                        <span className="lg:hidden">Include in SEO Sitemap</span>
+                                        <span className="hidden lg:inline">Include Active Tools in SEO Sitemap</span>
                                     </div>
                                     <p className="text-xs text-foreground/60">
                                         Automatically updates <code>sitemap-pages.xml</code> with enabled converter URLs whenever you save.
@@ -337,8 +397,9 @@ export default function AdminToolsPage() {
                             <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-background border border-card-border">
                                 <div className="space-y-1">
                                     <div className="text-sm font-bold text-foreground flex items-center gap-2">
-                                        <Globe className="w-4 h-4 text-purple-500" />
-                                        <span>Show &ldquo;Tools&rdquo; Mega-Menu in Desktop Header</span>
+                                        <Globe className="w-4 h-4 text-purple-500 shrink-0" />
+                                        <span className="lg:hidden">Desktop Header Mega-Menu</span>
+                                        <span className="hidden lg:inline">Show &ldquo;Tools&rdquo; Mega-Menu in Desktop Header</span>
                                     </div>
                                     <p className="text-xs text-foreground/60">
                                         Controls whether the desktop sticky navbar displays the hover &ldquo;Tools&rdquo; super-menu dropdown.
@@ -355,8 +416,9 @@ export default function AdminToolsPage() {
                             <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-background border border-card-border">
                                 <div className="space-y-1">
                                     <div className="text-sm font-bold text-foreground flex items-center gap-2">
-                                        <ImageIcon className="w-4 h-4 text-amber-500" />
-                                        <span>Show &ldquo;Open in Tools&rdquo; on PNG Asset Pages</span>
+                                        <ImageIcon className="w-4 h-4 text-amber-500 shrink-0" />
+                                        <span className="lg:hidden">&ldquo;Open in Tools&rdquo; Shortcut</span>
+                                        <span className="hidden lg:inline">Show &ldquo;Open in Tools&rdquo; on PNG Asset Pages</span>
                                     </div>
                                     <p className="text-xs text-foreground/60">
                                         Leave OFF for standalone mode. Turn ON to add a shortcut on image pages that preloads the PNG into Resizer / ICO tools.
@@ -379,19 +441,16 @@ export default function AdminToolsPage() {
                     />
 
                     {/* Bidirectional Pair & Individual Tool Toggles */}
-                    <div className="bg-card-bg border border-card-border rounded-2xl overflow-hidden">
-                        <div className="p-6 border-b border-card-border flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div>
-                                <h2 className="text-lg font-bold text-foreground">
-                                    Tool &amp; Bidirectional Pair Controls
+                    <div className="bg-card-bg border border-card-border rounded-2xl">
+                        <div className="p-6 border-b border-card-border flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
+                            <div className="shrink-0">
+                                <h2 className="text-lg font-bold text-foreground whitespace-nowrap">
+                                    Tool Controls
                                 </h2>
-                                <p className="text-xs text-foreground/60">
-                                    Extension pairs (like PNG &harr; WebP) share one toggle that enables or disables both SEO pages together.
-                                </p>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                                <div className="w-full sm:w-56 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                            <div className="flex flex-col md:flex-row md:items-center gap-2 w-full md:w-auto min-w-0">
+                                <div className="w-full md:w-44 lg:w-56 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                                     <div className="relative h-7 rounded-lg bg-card-bg shadow-sm flex items-center px-2.5 gap-2 focus-within:ring-1 focus-within:ring-primary-glow/60 transition-all">
                                         <Search className="w-3.5 h-3.5 text-foreground/45 shrink-0 pointer-events-none" />
                                         <input
@@ -404,13 +463,13 @@ export default function AdminToolsPage() {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                                <div className="w-full md:w-auto flex items-center justify-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                                     {['all', 'converters', 'utilities', 'developer'].map((cat) => (
                                         <button
                                             key={cat}
                                             type="button"
                                             onClick={() => setFilterCategory(cat)}
-                                            className={`h-7 px-2.5 rounded-lg text-xs font-bold capitalize cursor-pointer transition-all ${
+                                            className={`h-7 flex-auto md:flex-initial px-2.5 lg:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold capitalize cursor-pointer transition-all flex items-center justify-center whitespace-nowrap ${
                                                 filterCategory === cat
                                                     ? 'bg-primary-glow text-white shadow-sm'
                                                     : 'bg-card-bg text-foreground/70 hover:text-primary-glow shadow-sm'
@@ -423,97 +482,155 @@ export default function AdminToolsPage() {
                             </div>
                         </div>
 
-                        <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
                             {filteredGroups.map((group) => {
                                 const groupEnabled = Boolean(settings.pairStates?.[group.key]);
                                 const isLive = settings.globalEnabled && groupEnabled;
+                                const isExpanded = Boolean(expandedToolKeys[group.key]);
+                                const isInfoOpen = openInfoKey === group.key;
 
                                 return (
                                     <div
                                         key={group.key}
-                                        className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-4 ${
+                                        className={`p-4 rounded-xl border transition-all flex flex-col justify-between ${
                                             isLive
                                                 ? 'bg-background border-card-border'
                                                 : 'bg-background/40 border-card-border/60 opacity-75'
                                         }`}
                                     >
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div className="space-y-1 min-w-0">
-                                                <div className="flex items-center gap-2 flex-wrap">
-                                                    <span className="font-bold text-sm text-foreground">
-                                                        {group.label}
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                                <span className="font-bold text-sm text-foreground">
+                                                    {group.label}
+                                                </span>
+                                                {group.description && (
+                                                    <div className="relative group shrink-0 inline-flex items-center">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setOpenInfoKey((prev) =>
+                                                                    prev === group.key ? null : group.key
+                                                                )
+                                                            }
+                                                            onBlur={() =>
+                                                                setOpenInfoKey((prev) =>
+                                                                    prev === group.key ? null : prev
+                                                                )
+                                                            }
+                                                            className="p-1 rounded-md text-foreground/45 hover:text-primary-glow hover:bg-card-header-bg focus:outline-none focus:text-primary-glow transition-colors cursor-pointer"
+                                                            aria-label={`Description for ${group.label}`}
+                                                        >
+                                                            <Info className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        <div
+                                                            className={`absolute left-0 top-full mt-1.5 z-50 w-64 sm:w-72 p-2.5 text-[11px] leading-relaxed font-normal text-foreground bg-card-bg/95 backdrop-blur-md border border-card-border rounded-lg shadow-2xl pointer-events-none ${
+                                                                isInfoOpen
+                                                                    ? 'block'
+                                                                    : 'hidden group-hover:block group-focus-within:block'
+                                                            }`}
+                                                        >
+                                                            {group.description}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                {group.isPair && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-blue-500 dark:text-blue-400 text-[10px] font-bold">
+                                                        Paired (2 Pages)
                                                     </span>
-                                                    {group.isPair && (
-                                                        <span className="px-2 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-blue-500 dark:text-blue-400 text-[10px] font-bold">
-                                                            Paired (2 Pages)
-                                                        </span>
+                                                )}
+                                                <span
+                                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                        isLive
+                                                            ? 'bg-emerald-500/10 text-emerald-500'
+                                                            : 'bg-slate-500/15 text-foreground/50'
+                                                    }`}
+                                                >
+                                                    {isLive ? (
+                                                        <CheckCircle2 className="w-3 h-3" />
+                                                    ) : (
+                                                        <XCircle className="w-3 h-3" />
                                                     )}
-                                                    <span
-                                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                                            isLive
-                                                                ? 'bg-emerald-500/10 text-emerald-500'
-                                                                : 'bg-slate-500/15 text-foreground/50'
-                                                        }`}
-                                                    >
-                                                        {isLive ? (
-                                                            <CheckCircle2 className="w-3 h-3" />
-                                                        ) : (
-                                                            <XCircle className="w-3 h-3" />
-                                                        )}
-                                                        {isLive ? 'Live' : settings.globalEnabled ? 'Disabled' : 'Global Off'}
-                                                    </span>
-                                                </div>
-                                                <p className="text-xs text-foreground/60 leading-relaxed">
-                                                    {group.description}
-                                                </p>
+                                                    {isLive ? 'Live' : settings.globalEnabled ? 'Disabled' : 'Global Off'}
+                                                </span>
                                             </div>
 
-                                            <ToggleSwitch
-                                                checked={groupEnabled}
-                                                onChange={(val) => handleToggleGroup(group.key, val)}
-                                                label={`Toggle ${group.label}`}
-                                            />
+                                            <div className="flex items-center gap-2.5 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleToolExpand(group.key)}
+                                                    aria-expanded={isExpanded}
+                                                    title={isExpanded ? 'Hide tool stats' : 'Show tool stats'}
+                                                    aria-label={
+                                                        isExpanded
+                                                            ? `Hide stats for ${group.label}`
+                                                            : `Show stats for ${group.label}`
+                                                    }
+                                                    className={`h-7 w-7 rounded-lg border inline-flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                                                        isExpanded
+                                                            ? 'bg-blue-600 border-blue-600 text-white shadow-sm shadow-blue-600/30'
+                                                            : 'bg-card-bg border-card-border text-foreground/60 hover:text-primary-glow hover:border-primary-glow/40'
+                                                    }`}
+                                                >
+                                                    <BarChart3 className="w-3.5 h-3.5" />
+                                                </button>
+
+                                                <ToggleSwitch
+                                                    checked={groupEnabled}
+                                                    onChange={(val) => handleToggleGroup(group.key, val)}
+                                                    label={`Toggle ${group.label}`}
+                                                />
+                                            </div>
                                         </div>
 
-                                        {/* Linked SEO Pages controlled by this toggle */}
-                                        <div className="space-y-1.5 pt-2 border-t border-card-border/60">
-                                            {group.pages.map((page) => (
-                                                <div
-                                                    key={page.slug}
-                                                    className="flex items-center justify-between gap-2 text-xs bg-card-bg/60 border border-card-border/60 rounded-lg px-3 py-1.5"
-                                                >
-                                                    <div className="flex items-center gap-2 min-w-0">
-                                                        <span className="font-mono text-[11px] font-bold text-blue-500 shrink-0">
-                                                            {page.fromFormat} &rarr; {page.toFormat}
-                                                        </span>
-                                                        <code className="text-[11px] text-foreground/65 truncate">
-                                                            {page.url}
-                                                        </code>
-                                                    </div>
+                                        {/* Collapsible Linked SEO Pages & Stats */}
+                                        <div
+                                            className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                                                isExpanded
+                                                    ? 'grid-rows-[1fr] opacity-100'
+                                                    : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                                            }`}
+                                        >
+                                            <div className="overflow-hidden">
+                                                <div className="space-y-1.5 pt-3 mt-3 border-t border-card-border/60">
+                                                    {group.pages.map((page) => (
+                                                        <div
+                                                            key={page.slug}
+                                                            className="flex items-center justify-between gap-2 text-xs bg-card-bg/60 border border-card-border/60 rounded-lg px-3 py-1.5"
+                                                        >
+                                                            <div className="flex items-center gap-2 min-w-0">
+                                                                <span className="font-mono text-[11px] font-bold text-blue-500 shrink-0">
+                                                                    {page.fromFormat} &rarr; {page.toFormat}
+                                                                </span>
+                                                                <code className="text-[11px] text-foreground/65 truncate">
+                                                                    {page.url}
+                                                                </code>
+                                                            </div>
 
-                                                    <div className="flex items-center gap-3 shrink-0 text-[11px] text-foreground/55">
-                                                        <span className="inline-flex items-center gap-1" title="30-day page views">
-                                                            <Eye className="w-3 h-3" />
-                                                            {page.views}
-                                                        </span>
-                                                        <span className="inline-flex items-center gap-1 font-bold text-foreground/80" title="30-day conversions">
-                                                            <Zap className="w-3 h-3 text-blue-500" />
-                                                            {page.conversions}
-                                                        </span>
-                                                        {isLive && (
-                                                            <a
-                                                                href={page.url}
-                                                                target="_blank"
-                                                                rel="noopener noreferrer"
-                                                                className="text-blue-500 hover:text-blue-400"
-                                                                title={`Open ${page.url}`}
-                                                            >
-                                                                <ExternalLink className="w-3.5 h-3.5" />
-                                                            </a>
-                                                        )}
-                                                    </div>
+                                                            <div className="flex items-center gap-3 shrink-0 text-[11px] text-foreground/55">
+                                                                <span className="inline-flex items-center gap-1" title="30-day page views">
+                                                                    <Eye className="w-3 h-3" />
+                                                                    {page.views}
+                                                                </span>
+                                                                <span className="inline-flex items-center gap-1 font-bold text-foreground/80" title="30-day conversions">
+                                                                    <Zap className="w-3 h-3 text-blue-500" />
+                                                                    {page.conversions}
+                                                                </span>
+                                                                {isLive && (
+                                                                    <a
+                                                                        href={page.url}
+                                                                        target="_blank"
+                                                                        rel="noopener noreferrer"
+                                                                        className="text-blue-500 hover:text-blue-400"
+                                                                        title={`Open ${page.url}`}
+                                                                    >
+                                                                        <ExternalLink className="w-3.5 h-3.5" />
+                                                                    </a>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    ))}
                                                 </div>
-                                            ))}
+                                            </div>
                                         </div>
                                     </div>
                                 );
@@ -526,10 +643,11 @@ export default function AdminToolsPage() {
                         <div className="p-6 border-b border-card-border flex items-center justify-between">
                             <div>
                                 <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                                    <BarChart3 className="w-5 h-5 text-primary-glow" />
-                                    <span>Tool Usage Intelligence (Last 30 Days)</span>
+                                    <BarChart3 className="w-5 h-5 text-primary-glow shrink-0" />
+                                    <span className="sm:hidden">Tool Usage (30d)</span>
+                                    <span className="hidden sm:inline">Tool Usage Intelligence (Last 30 Days)</span>
                                 </h2>
-                                <p className="text-xs text-foreground/60">
+                                <p className="hidden sm:block text-xs text-foreground/60">
                                     Anonymous per-page view and conversion telemetry (no user images ever touch the server).
                                 </p>
                             </div>

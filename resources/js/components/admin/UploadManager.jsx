@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
+import { resolveFloatingPosition, getSwapDirectionForSibling } from '@/lib/floatingCollision';
 import {
     Loader2,
     CheckCircle2,
@@ -861,6 +862,296 @@ export function FloatingUploadTracker() {
         setStopConfirmOpen,
     } = useUploadManager();
 
+    const containerRef = useRef(null);
+    const dragRef = useRef(null);
+    const homePosRef = useRef(null);
+    const dragSideRef = useRef(null);
+    const suppressClickRef = useRef(false);
+    const [pos, setPos] = useState(null);
+    const [isDragging, setIsDragging] = useState(false);
+    const [safeMinY, setSafeMinY] = useState(16);
+
+    const getBounds = useCallback((minimized) => {
+        if (typeof window === 'undefined') {
+            return {
+                margin: 12,
+                width: minimized ? 64 : 344,
+                height: minimized ? 64 : 88,
+                vw: 1024,
+                vh: 768,
+                minY: 16,
+                maxY: 680,
+            };
+        }
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const margin = vw < 640 ? 12 : 20;
+        const width = minimized ? 64 : Math.min(344, vw - 24);
+        const height = minimized ? 64 : 88;
+
+        let minY = vw < 640 ? 16 : 20;
+        const stickies = document.querySelectorAll('.sticky');
+        stickies.forEach((el) => {
+            const rect = el.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            if (rect.top <= 28 && rect.bottom > 0 && rect.top < vh / 2) {
+                const style = window.getComputedStyle(el);
+                if (style.position === 'sticky' || style.position === '-webkit-sticky') {
+                    minY = Math.max(minY, Math.ceil(rect.bottom) + 10);
+                }
+            }
+        });
+
+        let maxY = vh - height - margin;
+        const mobileNav = document.querySelector('.mobile-pill-nav');
+        if (mobileNav) {
+            const navRect = mobileNav.getBoundingClientRect();
+            if (navRect.width > 0 && navRect.height > 0 && navRect.top > vh / 2) {
+                maxY = Math.min(maxY, Math.floor(navRect.top) - 12 - height);
+            }
+        }
+        const mobileSheet = document.querySelector('[data-testid="admin-mobile-sheet"]');
+        if (mobileSheet) {
+            const sheetRect = mobileSheet.getBoundingClientRect();
+            if (sheetRect.width > 0 && sheetRect.height > 0) {
+                maxY = Math.min(maxY, Math.floor(sheetRect.top) - 12 - height);
+            }
+        }
+        maxY = Math.max(minY, maxY);
+
+        return { margin, width, height, vw, vh, minY, maxY };
+    }, []);
+
+    // Reset custom position when job is dismissed/inactive
+    useEffect(() => {
+        if (!job.active) {
+            homePosRef.current = null;
+            setPos(null);
+            setIsDragging(false);
+        }
+    }, [job.active]);
+
+    // Listen for live 50%-threshold swap requests from the Minimized Bulk Edit Dock
+    useEffect(() => {
+        if (!job.active) return;
+
+        const handleSwap = (e) => {
+            if (e.detail?.target !== 'upload' || isDragging) return;
+            const { side, draggedRect } = e.detail;
+            const { margin, width, height, vw, minY, maxY } = getBounds(isMinimized);
+            const maxX = Math.max(margin, vw - width - margin);
+
+            const rect = containerRef.current?.getBoundingClientRect();
+            const currentX = homePosRef.current
+                ? Math.min(Math.max(homePosRef.current.x, margin), maxX)
+                : rect
+                ? Math.min(Math.max(rect.left, margin), maxX)
+                : maxX;
+
+            const rawTargetY =
+                side === 'above'
+                    ? Math.floor(draggedRect.top) - 10 - height
+                    : Math.ceil(draggedRect.bottom) + 10;
+            const targetY = Math.min(Math.max(rawTargetY, minY), maxY);
+
+            const nextPos = { x: currentX, y: targetY };
+            homePosRef.current = nextPos;
+            setPos(nextPos);
+        };
+
+        window.addEventListener('floating-widget-swap', handleSwap);
+        return () => window.removeEventListener('floating-widget-swap', handleSwap);
+    }, [job.active, isMinimized, isDragging, getBounds]);
+
+    // Track sticky bars, mobile nav & open submenus on scroll, resize, DOM changes, or minimize/expand
+    useEffect(() => {
+        if (!job.active) return;
+
+        let rafId = null;
+        let settleTimer = null;
+        const syncBounds = () => {
+            const { margin, width, height, vw, minY, maxY } = getBounds(isMinimized);
+            setSafeMinY((prev) => (prev === minY ? prev : minY));
+
+            if (isDragging || !homePosRef.current) return;
+
+            const maxX = Math.max(margin, vw - width - margin);
+            const anchor = homePosRef.current;
+            const resolved = resolveFloatingPosition({
+                rawX: anchor.x,
+                rawY: anchor.y,
+                width,
+                height,
+                minX: margin,
+                maxX,
+                minY,
+                maxY,
+                otherSelector: '[data-bulk-dock="true"][aria-hidden="false"]',
+            });
+            const nextX = isMinimized
+                ? resolved.x + width / 2 < vw / 2
+                    ? margin
+                    : maxX
+                : resolved.x;
+            setPos((prev) => {
+                if (prev && prev.x === nextX && prev.y === resolved.y) return prev;
+                return { x: nextX, y: resolved.y };
+            });
+        };
+
+        const scheduleSync = () => {
+            if (rafId === null) {
+                rafId = window.requestAnimationFrame(() => {
+                    rafId = null;
+                    syncBounds();
+                });
+            }
+            if (settleTimer !== null) window.clearTimeout(settleTimer);
+            settleTimer = window.setTimeout(syncBounds, 230);
+        };
+
+        syncBounds();
+        window.addEventListener('scroll', scheduleSync, { passive: true, capture: true });
+        window.addEventListener('resize', scheduleSync);
+        const observer = new MutationObserver(scheduleSync);
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['style', 'class'],
+        });
+
+        return () => {
+            if (rafId !== null) window.cancelAnimationFrame(rafId);
+            if (settleTimer !== null) window.clearTimeout(settleTimer);
+            window.removeEventListener('scroll', scheduleSync, { capture: true });
+            window.removeEventListener('resize', scheduleSync);
+            observer.disconnect();
+        };
+    }, [job.active, isMinimized, isDragging, getBounds]);
+
+    const handlePointerDown = (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        // Do not hijack clicks on action buttons (Stop, Minimize, Close)
+        if (e.target.closest('button[data-no-drag="true"]')) return;
+        if (!containerRef.current) return;
+
+        const rect = containerRef.current.getBoundingClientRect();
+        const otherEl = document.querySelector('[data-bulk-dock="true"][aria-hidden="false"]');
+        if (otherEl) {
+            const otherRect = otherEl.getBoundingClientRect();
+            dragSideRef.current =
+                rect.top + rect.height / 2 <= otherRect.top + otherRect.height / 2
+                    ? 'above'
+                    : 'below';
+        } else {
+            dragSideRef.current = null;
+        }
+
+        dragRef.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: rect.left,
+            origY: rect.top,
+            hasMoved: false,
+        };
+        suppressClickRef.current = false;
+    };
+
+    useEffect(() => {
+        const handlePointerMove = (e) => {
+            const d = dragRef.current;
+            if (!d || e.pointerId !== d.pointerId) return;
+
+            const dx = e.clientX - d.startX;
+            const dy = e.clientY - d.startY;
+            if (!d.hasMoved && Math.hypot(dx, dy) > 5) {
+                d.hasMoved = true;
+                suppressClickRef.current = true;
+                setIsDragging(true);
+            }
+            if (!d.hasMoved) return;
+
+            const { margin, width, height, vw, minY, maxY } = getBounds(isMinimized);
+            const maxX = Math.max(margin, vw - width - margin);
+            const nextX = Math.min(Math.max(d.origX + dx, margin), maxX);
+            const nextY = Math.min(Math.max(d.origY + dy, minY), maxY);
+            setPos({ x: nextX, y: nextY });
+
+            const otherEl = document.querySelector('[data-bulk-dock="true"][aria-hidden="false"]');
+            const draggedRect = { left: nextX, right: nextX + width, top: nextY, bottom: nextY + height, width, height };
+            if (otherEl && !dragSideRef.current) {
+                const otherRect = otherEl.getBoundingClientRect();
+                dragSideRef.current =
+                    nextY + height / 2 <= otherRect.top + otherRect.height / 2 ? 'above' : 'below';
+            }
+            const swapDir = getSwapDirectionForSibling({
+                draggedRect,
+                otherEl,
+                currentDragSide: dragSideRef.current,
+            });
+            if (swapDir) {
+                dragSideRef.current = swapDir === 'above' ? 'below' : 'above';
+                window.dispatchEvent(
+                    new CustomEvent('floating-widget-swap', {
+                        detail: { target: 'bulk', side: swapDir, draggedRect },
+                    })
+                );
+            }
+        };
+
+        const handlePointerUp = (e) => {
+            const d = dragRef.current;
+            if (!d || e.pointerId !== d.pointerId) return;
+            dragRef.current = null;
+            dragSideRef.current = null;
+            setIsDragging(false);
+
+            if (d.hasMoved) {
+                const { margin, width, height, vw, minY, maxY } = getBounds(isMinimized);
+                const dx = e.clientX - d.startX;
+                const dy = e.clientY - d.startY;
+                const maxX = Math.max(margin, vw - width - margin);
+                const rawX = d.origX + dx;
+                const rawY = d.origY + dy;
+                const targetX = isMinimized
+                    ? Math.min(Math.max(rawX, margin), maxX) + width / 2 < vw / 2
+                        ? margin
+                        : maxX
+                    : rawX;
+
+                const finalPos = resolveFloatingPosition({
+                    rawX: targetX,
+                    rawY,
+                    width,
+                    height,
+                    minX: margin,
+                    maxX,
+                    minY,
+                    maxY,
+                    otherSelector: '[data-bulk-dock="true"][aria-hidden="false"]',
+                });
+                homePosRef.current = finalPos;
+                setPos(finalPos);
+
+                // Prevent click event on minimized button right after drag release
+                setTimeout(() => {
+                    suppressClickRef.current = false;
+                }, 80);
+            }
+        };
+
+        window.addEventListener('pointermove', handlePointerMove);
+        window.addEventListener('pointerup', handlePointerUp);
+        window.addEventListener('pointercancel', handlePointerUp);
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('pointerup', handlePointerUp);
+            window.removeEventListener('pointercancel', handlePointerUp);
+        };
+    }, [isMinimized, getBounds]);
+
     const confirmModal = stopConfirmOpen ? (
         <div
             className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
@@ -915,194 +1206,212 @@ export function FloatingUploadTracker() {
     const ringColor = isRunning
         ? '#3b82f6'
         : hasErrors
-        ? '#f59e0b'
-        : '#10b981';
+            ? '#f59e0b'
+            : '#10b981';
 
     const titleText = isRunning
         ? job.currentFileName || (job.mode === 'staging' ? 'Uploading...' : 'Publishing...')
         : job.mode === 'staging'
-        ? 'Upload complete'
-        : 'Publishing complete';
+            ? 'Upload complete'
+            : 'Publishing complete';
 
     const countSummary = isRunning
-        ? `${job.completed} / ${job.total} ${job.mode === 'staging' ? 'uploading' : 'publishing'}${
-              job.failed > 0 ? ` · ${job.failed} failed` : ''
-          }`
+        ? `${job.completed} / ${job.total} ${job.mode === 'staging' ? 'uploading' : 'publishing'}${job.failed > 0 ? ` · ${job.failed} failed` : ''
+        }`
         : `${job.succeeded} uploaded${job.failed > 0 ? ` · ${job.failed} failed` : ''}`;
+
+    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 640;
 
     return (
         <>
-        {confirmModal}
-        <div
-            className="fixed bottom-5 right-5 z-[60] select-none"
-            style={{
-                width: isMinimized ? '64px' : 'min(344px, calc(100vw - 24px))',
-                height: isMinimized ? '64px' : '88px',
-                borderRadius: isMinimized ? '9999px' : '16px',
-                transformOrigin: 'bottom right',
-                transition:
-                    'width 340ms cubic-bezier(0.22, 1, 0.36, 1), height 340ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease',
-            }}
-        >
-            {isMinimized && isRunning && (
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        requestStopUpload();
-                    }}
-                    title="Stop upload"
-                    aria-label="Stop upload"
-                    className="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white border border-white/25 shadow-md flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
-                >
-                    <Square className="w-2.5 h-2.5 fill-current" />
-                </button>
-            )}
+            {confirmModal}
             <div
-                className={`relative w-full h-full overflow-hidden border backdrop-blur-xl shadow-2xl ${
-                    isMinimized
-                        ? 'rounded-full bg-slate-900/95 border-white/15 shadow-blue-500/20 hover:scale-105 active:scale-95 cursor-pointer'
-                        : 'rounded-2xl bg-card-bg/95 border-card-border shadow-black/45'
-                }`}
+                ref={containerRef}
+                data-upload-tracker="true"
+                onPointerDown={handlePointerDown}
+                className={`fixed z-[60] select-none touch-none ${pos ? '' : 'right-3 sm:top-auto sm:bottom-5 sm:right-5'
+                    }`}
                 style={{
-                    transition:
-                        'transform 200ms ease, border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1), background-color 250ms ease',
+                    ...(pos
+                        ? { left: `${pos.x}px`, top: `${pos.y}px` }
+                        : isMobileViewport
+                            ? { top: `${safeMinY}px` }
+                            : {}),
+                    width: isMinimized ? '64px' : 'min(344px, calc(100vw - 24px))',
+                    height: isMinimized ? '64px' : '88px',
+                    borderRadius: isMinimized ? '9999px' : '16px',
+                    transformOrigin: 'center center',
+                    transition: isDragging
+                        ? 'none'
+                        : 'left 280ms cubic-bezier(0.22, 1, 0.36, 1), top 280ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), height 340ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease',
                 }}
-                onClick={isMinimized ? () => setIsMinimized(false) : undefined}
-                title={isMinimized ? `Click to expand (${percent}% · ${job.completed}/${job.total})` : undefined}
-                role={isMinimized ? 'button' : undefined}
-                aria-label={isMinimized ? `Expand upload progress (${percent}%)` : undefined}
             >
-                {/* Minimized Circular Progress Ring */}
+                {isMinimized && isRunning && (
+                    <button
+                        type="button"
+                        data-no-drag="true"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            requestStopUpload();
+                        }}
+                        title="Stop upload"
+                        aria-label="Stop upload"
+                        className="absolute -top-1.5 -right-1.5 z-20 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white border border-white/25 shadow-md flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
+                    >
+                        <Square className="w-2.5 h-2.5 fill-current" />
+                    </button>
+                )}
                 <div
-                    className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${
+                    className={`relative w-full h-full overflow-hidden border backdrop-blur-xl shadow-2xl ${isMinimized
+                            ? 'rounded-full bg-slate-900/95 border-white/15 shadow-blue-500/20 hover:scale-105 active:scale-95 cursor-grab active:cursor-grabbing'
+                            : 'rounded-2xl bg-card-bg/95 border-card-border shadow-black/45 cursor-grab active:cursor-grabbing'
+                        }`}
+                    style={{
+                        transition:
+                            'transform 200ms ease, border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1), background-color 250ms ease',
+                    }}
+                    onClick={
                         isMinimized
-                            ? 'opacity-100 scale-100 delay-75'
-                            : 'opacity-0 scale-50 pointer-events-none'
-                    }`}
+                            ? () => {
+                                if (suppressClickRef.current) return;
+                                setIsMinimized(false);
+                            }
+                            : undefined
+                    }
+                    title={isMinimized ? `Click to expand (${percent}% · ${job.completed}/${job.total})` : undefined}
+                    role={isMinimized ? 'button' : undefined}
+                    aria-label={isMinimized ? `Expand upload progress (${percent}%)` : undefined}
                 >
-                    <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
-                        <circle
-                            cx="32"
-                            cy="32"
-                            r={radius}
-                            fill="none"
-                            stroke="rgba(148, 163, 184, 0.22)"
-                            strokeWidth="4.5"
-                        />
-                        <circle
-                            cx="32"
-                            cy="32"
-                            r={radius}
-                            fill="none"
-                            stroke={ringColor}
-                            strokeWidth="4.5"
-                            strokeLinecap="round"
-                            strokeDasharray={circumference}
-                            strokeDashoffset={strokeDashoffset}
-                            style={{
-                                transition: 'stroke-dashoffset 280ms ease-out, stroke 250ms ease',
-                            }}
-                        />
-                    </svg>
-                    <span className="absolute text-xs font-extrabold text-white tabular-nums">
-                        {percent}%
-                    </span>
-                </div>
-
-                {/* Compact Rectangular Popup View */}
-                <div
-                    className={`w-full h-full px-3 py-2.5 flex items-center gap-3 transition-all duration-300 ${
-                        isMinimized
-                            ? 'opacity-0 scale-90 pointer-events-none'
-                            : 'opacity-100 scale-100 delay-75'
-                    }`}
-                >
-                    {/* Small Image Thumbnail */}
-                    <div className="relative w-14 h-14 rounded-xl bg-background/80 border border-card-border flex items-center justify-center overflow-hidden flex-shrink-0">
-                        {job.currentPreview ? (
-                            <img
-                                src={job.currentPreview}
-                                alt={job.currentFileName || 'Uploading preview'}
-                                className="w-full h-full object-contain p-1"
+                    {/* Minimized Circular Progress Ring */}
+                    <div
+                        className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ${isMinimized
+                                ? 'opacity-100 scale-100 delay-75'
+                                : 'opacity-0 scale-50 pointer-events-none'
+                            }`}
+                    >
+                        <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                            <circle
+                                cx="32"
+                                cy="32"
+                                r={radius}
+                                fill="none"
+                                stroke="rgba(148, 163, 184, 0.22)"
+                                strokeWidth="4.5"
                             />
-                        ) : (
-                            <ImageIcon className="w-6 h-6 text-foreground/35" />
-                        )}
-                        <div className="absolute bottom-0.5 right-0.5 rounded-full bg-background/90 p-0.5 border border-card-border">
-                            {isRunning ? (
-                                <Loader2 className="w-3 h-3 text-primary-glow animate-spin" />
-                            ) : hasErrors ? (
-                                <AlertTriangle className="w-3 h-3 text-amber-400" />
-                            ) : (
-                                <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                            )}
-                        </div>
+                            <circle
+                                cx="32"
+                                cy="32"
+                                r={radius}
+                                fill="none"
+                                stroke={ringColor}
+                                strokeWidth="4.5"
+                                strokeLinecap="round"
+                                strokeDasharray={circumference}
+                                strokeDashoffset={strokeDashoffset}
+                                style={{
+                                    transition: 'stroke-dashoffset 280ms ease-out, stroke 250ms ease',
+                                }}
+                            />
+                        </svg>
+                        <span className="absolute text-xs font-extrabold text-white tabular-nums">
+                            {percent}%
+                        </span>
                     </div>
 
-                    {/* Right Column: Name + Progress Bar + Counts */}
-                    <div className="flex-1 min-w-0 h-14 flex flex-col justify-between">
-                        <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-foreground truncate">
-                                {titleText}
-                            </span>
-
-                            <div className="flex items-center gap-0.5 flex-shrink-0">
-                                {isRunning && (
-                                    <button
-                                        type="button"
-                                        onClick={requestStopUpload}
-                                        className="p-1 rounded-md text-rose-500/80 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer transition-colors"
-                                        title="Stop upload"
-                                        aria-label="Stop upload"
-                                    >
-                                        <Square className="w-3 h-3 fill-current" />
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={() => setIsMinimized(true)}
-                                    className="p-1 rounded-md text-foreground/60 hover:text-foreground hover:bg-foreground/10 cursor-pointer transition-colors"
-                                    title="Minimize"
-                                >
-                                    <Minimize2 className="w-3.5 h-3.5" />
-                                </button>
-                                {!isRunning && (
-                                    <button
-                                        type="button"
-                                        onClick={dismissJob}
-                                        className="p-1 rounded-md text-foreground/60 hover:text-foreground hover:bg-foreground/10 cursor-pointer transition-colors"
-                                        title="Close"
-                                    >
-                                        <X className="w-3.5 h-3.5" />
-                                    </button>
+                    {/* Compact Rectangular Popup View */}
+                    <div
+                        className={`w-full h-full px-3 py-2.5 flex items-center gap-3 transition-all duration-300 ${isMinimized
+                                ? 'opacity-0 scale-90 pointer-events-none'
+                                : 'opacity-100 scale-100 delay-75'
+                            }`}
+                    >
+                        {/* Small Image Thumbnail */}
+                        <div className="relative w-14 h-14 rounded-xl bg-background/80 border border-card-border flex items-center justify-center overflow-hidden flex-shrink-0">
+                            {job.currentPreview ? (
+                                <img
+                                    src={job.currentPreview}
+                                    alt={job.currentFileName || 'Uploading preview'}
+                                    className="w-full h-full object-contain p-1"
+                                />
+                            ) : (
+                                <ImageIcon className="w-6 h-6 text-foreground/35" />
+                            )}
+                            <div className="absolute bottom-0.5 right-0.5 rounded-full bg-background/90 p-0.5 border border-card-border">
+                                {isRunning ? (
+                                    <Loader2 className="w-3 h-3 text-primary-glow animate-spin" />
+                                ) : hasErrors ? (
+                                    <AlertTriangle className="w-3 h-3 text-amber-400" />
+                                ) : (
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
                                 )}
                             </div>
                         </div>
 
-                        <div className="w-full h-2 bg-background border border-card-border rounded-full overflow-hidden">
-                            <div
-                                className={`h-full rounded-full transition-all duration-300 ease-out ${
-                                    isRunning
-                                        ? 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500'
-                                        : hasErrors
-                                        ? 'bg-amber-500'
-                                        : 'bg-emerald-500'
-                                }`}
-                                style={{ width: `${percent}%` }}
-                            />
-                        </div>
+                        {/* Right Column: Name + Progress Bar + Counts */}
+                        <div className="flex-1 min-w-0 h-14 flex flex-col justify-between">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-foreground truncate">
+                                    {titleText}
+                                </span>
 
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-foreground/65 tabular-nums">
-                            <span className="truncate">{countSummary}</span>
-                            <span className="font-mono font-bold text-primary-glow flex-shrink-0">
-                                {percent}%
-                            </span>
+                                <div className="flex items-center gap-0.5 flex-shrink-0">
+                                    {isRunning && (
+                                        <button
+                                            type="button"
+                                            data-no-drag="true"
+                                            onClick={requestStopUpload}
+                                            className="p-1 rounded-md text-rose-500/80 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                                            title="Stop upload"
+                                            aria-label="Stop upload"
+                                        >
+                                            <Square className="w-3 h-3 fill-current" />
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        data-no-drag="true"
+                                        onClick={() => setIsMinimized(true)}
+                                        className="p-1 rounded-md text-foreground/60 hover:text-foreground hover:bg-foreground/10 cursor-pointer transition-colors"
+                                        title="Minimize"
+                                    >
+                                        <Minimize2 className="w-3.5 h-3.5" />
+                                    </button>
+                                    {!isRunning && (
+                                        <button
+                                            type="button"
+                                            data-no-drag="true"
+                                            onClick={dismissJob}
+                                            className="p-1 rounded-md text-foreground/60 hover:text-foreground hover:bg-foreground/10 cursor-pointer transition-colors"
+                                            title="Close"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="w-full h-2 bg-background border border-card-border rounded-full overflow-hidden">
+                                <div
+                                    className={`h-full rounded-full transition-all duration-300 ease-out ${isRunning
+                                            ? 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500'
+                                            : hasErrors
+                                                ? 'bg-amber-500'
+                                                : 'bg-emerald-500'
+                                        }`}
+                                    style={{ width: `${percent}%` }}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-foreground/65 tabular-nums">
+                                <span className="truncate">{countSummary}</span>
+                                <span className="font-mono font-bold text-primary-glow flex-shrink-0">
+                                    {percent}%
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
         </>
     );
 }

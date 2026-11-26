@@ -23,11 +23,23 @@ import {
     Clock,
     UserCheck,
     ShieldCheck,
+    Info,
+    UploadCloud,
+    Image as ImageIcon,
+    CheckSquare,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AdminLayout from '../../Layouts/AdminLayout';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import { StatCard } from '../../components/ui/StatCard';
+
+const DEFAULT_MEMBER_PERMISSIONS = [
+    'upload_images',
+    'edit_images',
+    'delete_images',
+    'view_analytics',
+    'export_analytics',
+];
 
 export default function TeamPage() {
     const [members, setMembers] = useState([]);
@@ -39,13 +51,9 @@ export default function TeamPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(true);
-    const [selectedPermissions, setSelectedPermissions] = useState([
-        'upload_images',
-        'edit_images',
-        'delete_images',
-        'view_analytics',
-        'export_analytics',
-    ]);
+    const [selectedPermissions, setSelectedPermissions] = useState(DEFAULT_MEMBER_PERMISSIONS);
+    const [hasPickedPreset, setHasPickedPreset] = useState(true);
+    const [activePreset, setActivePreset] = useState('uploader');
     const [submitting, setSubmitting] = useState(false);
 
     // Invite Result Banner/Modal
@@ -173,6 +181,9 @@ export default function TeamPage() {
             setName('');
             setEmail('');
             setPassword('');
+            setSelectedPermissions(DEFAULT_MEMBER_PERMISSIONS);
+            setHasPickedPreset(true);
+            setActivePreset('uploader');
             toast.success(`Team member ${data.member.email} created & invited!`);
         } catch (error) {
             console.error('Create member error:', error);
@@ -411,31 +422,30 @@ export default function TeamPage() {
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                    <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
                         <a
                             href="/team/login"
                             target="_blank"
                             rel="noopener noreferrer"
                             title="Team Login Page"
-                            className="h-8 px-2.5 sm:px-3 rounded-lg bg-card-bg hover:text-primary-glow text-xs font-bold text-foreground/80 shadow-sm inline-flex items-center gap-1.5 transition-all"
+                            className="h-8 px-2.5 sm:px-3 rounded-lg bg-card-bg hover:text-primary-glow text-xs font-bold text-foreground/80 shadow-sm inline-flex items-center justify-center gap-1.5 transition-all"
                         >
-                            <ExternalLink className="w-3.5 h-3.5 text-primary-glow" />
-                            <span className="sm:hidden">Login</span>
-                            <span className="hidden sm:inline">Team Login Page</span>
+                            <ExternalLink className="w-3.5 h-3.5 text-primary-glow shrink-0" />
+                            <span className="lg:hidden">Login</span>
+                            <span className="hidden lg:inline">Team Login Page</span>
                         </a>
                         <button
                             type="button"
                             onClick={() => setShowSmtp(!showSmtp)}
-                            className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                                showSmtp
+                            className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${showSmtp
                                     ? 'bg-primary-glow text-white'
                                     : 'bg-card-bg text-foreground/80 hover:text-primary-glow'
-                            }`}
+                                }`}
                         >
-                            <Server className="w-3.5 h-3.5" />
-                            <span className="sm:hidden">SMTP</span>
-                            <span className="hidden sm:inline">SMTP Email Settings</span>
-                            {showSmtp ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            <Server className="w-3.5 h-3.5 shrink-0" />
+                            <span className="lg:hidden">SMTP</span>
+                            <span className="hidden lg:inline">SMTP Email Settings</span>
+                            {showSmtp ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
                         </button>
                     </div>
                 </div>
@@ -477,8 +487,13 @@ export default function TeamPage() {
                 </div>
 
                 {/* Collapsible SMTP Email Configuration Card */}
-                {showSmtp && (
-                    <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden animate-in fade-in duration-200">
+                <div
+                    className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        showSmtp ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                    }`}
+                >
+                    <div className="overflow-hidden">
+                        <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden shadow-sm">
                         <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                                 <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">
@@ -611,37 +626,40 @@ export default function TeamPage() {
                             </div>
 
                             <div className="pt-2 border-t border-card-border/60 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                <div className="flex flex-1 items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl max-w-md">
+                                <div className="flex flex-1 items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl w-full max-w-md">
                                     <input
                                         type="email"
                                         value={testEmailTo}
                                         onChange={(e) => setTestEmailTo(e.target.value)}
                                         placeholder="test@png101.local (Send Test Email)"
-                                        className="flex-1 h-7 rounded-lg bg-card-bg px-2.5 text-xs font-medium text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-primary-glow/60"
+                                        className="flex-1 min-w-0 h-7 rounded-lg bg-card-bg px-2.5 text-xs font-medium text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-primary-glow/60"
                                     />
                                     <button
                                         type="button"
                                         onClick={handleSendTestEmail}
                                         disabled={sendingTestEmail || !smtp.host}
-                                        className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all whitespace-nowrap"
+                                        title={sendingTestEmail ? 'Sending...' : 'Send Test'}
+                                        className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-all whitespace-nowrap shrink-0"
                                     >
-                                        <Send className="w-3.5 h-3.5" />
-                                        {sendingTestEmail ? 'Sending...' : 'Send Test'}
+                                        <Send className="w-3.5 h-3.5 shrink-0" />
+                                        <span className="hidden sm:inline">
+                                            {sendingTestEmail ? 'Sending...' : 'Send Test'}
+                                        </span>
                                     </button>
                                 </div>
 
-                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-end md:self-auto">
+                                <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl w-full sm:w-auto">
                                     <button
                                         type="button"
                                         onClick={() => setShowSmtp(false)}
-                                        className="h-7 px-3 rounded-lg bg-card-bg text-xs font-bold text-foreground/70 hover:text-foreground shadow-sm cursor-pointer transition-colors"
+                                        className="h-7 px-3 rounded-lg bg-card-bg text-xs font-bold text-foreground/70 hover:text-foreground shadow-sm cursor-pointer transition-colors text-center inline-flex items-center justify-center"
                                     >
                                         Cancel
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={savingSmtp}
-                                        className="h-7 px-3.5 rounded-lg bg-primary-glow hover:bg-primary-glow/90 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50 transition-all"
+                                        className="h-7 px-3.5 rounded-lg bg-primary-glow hover:bg-primary-glow/90 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50 transition-all text-center inline-flex items-center justify-center whitespace-nowrap"
                                     >
                                         {savingSmtp ? 'Saving...' : 'Save SMTP Settings'}
                                     </button>
@@ -649,7 +667,8 @@ export default function TeamPage() {
                             </div>
                         </form>
                     </div>
-                )}
+                </div>
+            </div>
 
                 {/* Invite Summary Banner */}
                 {inviteSummary && (
@@ -732,10 +751,15 @@ export default function TeamPage() {
                         <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
                             <UserPlus className="w-5 h-5" />
                         </div>
-                        <div>
-                            <h2 className="text-lg font-bold text-foreground">Add &amp; Invite Team Member</h2>
+                        <div className="min-w-0">
+                            <h2 className="text-base sm:text-lg font-bold text-foreground">
+                                <span className="sm:hidden">Add Team Member</span>
+                                <span className="hidden sm:inline">Add &amp; Invite Team Member</span>
+                            </h2>
                             <p className="text-xs text-foreground/60">
-                                Create credentials for a new team member, choose what they can access, and send their invite email.
+                                <span className="sm:hidden">Create account &amp; send invite.</span>
+                                <span className="hidden sm:inline lg:hidden">Create credentials, set permissions, and send invite email.</span>
+                                <span className="hidden lg:inline">Create credentials for a new team member, choose what they can access, and send their invite email.</span>
                             </p>
                         </div>
                     </div>
@@ -813,123 +837,222 @@ export default function TeamPage() {
                             </div>
                         </div>
 
-                        {/* Permissions Selector */}
-                        <div className="space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border pb-3">
-                                <div className="flex items-center gap-2">
-                                    <Shield className="w-4 h-4 text-primary-glow" />
-                                    <span className="text-sm font-bold text-foreground">
-                                        Assign Permissions ({selectedPermissions.length} selected)
-                                    </span>
+                        {/* Progressive Step 2: Assign Permissions & Presets (Appears when Name, Email & Password are provided) */}
+                        <div
+                            className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                                name.trim() && email.trim() && password.trim()
+                                    ? 'grid-rows-[1fr] opacity-100'
+                                    : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                            }`}
+                        >
+                            <div className="overflow-hidden space-y-5">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-card-border pb-3">
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Shield className="w-4 h-4 text-primary-glow" />
+                                        <span className="text-sm font-bold text-foreground">
+                                            Permissions ({selectedPermissions.length} selected)
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 p-1 bg-card-header-bg rounded-xl border border-card-border w-full sm:w-auto">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedPermissions([
+                                                    'upload_images',
+                                                    'edit_images',
+                                                    'delete_images',
+                                                    'view_analytics',
+                                                    'export_analytics',
+                                                ]);
+                                                setHasPickedPreset(true);
+                                                setActivePreset('uploader');
+                                            }}
+                                            title="Uploader + Analytics"
+                                            className={`h-7 rounded-lg text-xs font-bold shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap overflow-hidden flex items-center justify-center gap-1.5 px-2 sm:px-2.5 ${
+                                                activePreset === 'uploader'
+                                                    ? 'flex-1 sm:flex-initial bg-primary-glow text-white shadow-md'
+                                                    : 'w-8 sm:w-auto sm:flex-initial bg-card-bg text-foreground/75 hover:text-primary-glow shrink-0 sm:shrink'
+                                            }`}
+                                        >
+                                            <UploadCloud className="w-3.5 h-3.5 shrink-0" />
+                                            <span className="sm:inline hidden">Uploader + Analytics</span>
+                                            {activePreset === 'uploader' && (
+                                                <span className="sm:hidden inline text-[11px] truncate">
+                                                    Uploader + Analytics
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedPermissions(['upload_images', 'edit_images', 'delete_images']);
+                                                setHasPickedPreset(true);
+                                                setActivePreset('images');
+                                            }}
+                                            title="Images Only"
+                                            className={`h-7 rounded-lg text-xs font-bold shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap overflow-hidden flex items-center justify-center gap-1.5 px-2 sm:px-2.5 ${
+                                                activePreset === 'images'
+                                                    ? 'flex-1 sm:flex-initial bg-primary-glow text-white shadow-md'
+                                                    : 'w-8 sm:w-auto sm:flex-initial bg-card-bg text-foreground/75 hover:text-primary-glow shrink-0 sm:shrink'
+                                            }`}
+                                        >
+                                            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                                            <span className="sm:inline hidden">Images Only</span>
+                                            {activePreset === 'images' && (
+                                                <span className="sm:hidden inline text-[11px] truncate">
+                                                    Images Only
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedPermissions(availablePermissions.map((p) => p.key));
+                                                setHasPickedPreset(true);
+                                                setActivePreset('all');
+                                            }}
+                                            title="Select All"
+                                            className={`h-7 rounded-lg text-xs font-bold shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer whitespace-nowrap overflow-hidden flex items-center justify-center gap-1.5 px-2 sm:px-2.5 ${
+                                                activePreset === 'all'
+                                                    ? 'flex-1 sm:flex-initial bg-primary-glow text-white shadow-md'
+                                                    : 'w-8 sm:w-auto sm:flex-initial bg-card-bg text-foreground/75 hover:text-primary-glow shrink-0 sm:shrink'
+                                            }`}
+                                        >
+                                            <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+                                            <span className="sm:inline hidden">Select All</span>
+                                            {activePreset === 'all' && (
+                                                <span className="sm:hidden inline text-[11px] truncate">
+                                                    Select All
+                                                </span>
+                                            )}
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedPermissions([]);
+                                                setHasPickedPreset(true);
+                                                setActivePreset('clear');
+                                            }}
+                                            title="Clear All"
+                                            className={`h-7 rounded-lg text-xs font-bold shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex items-center justify-center gap-1.5 px-2 shrink-0 ${
+                                                activePreset === 'clear'
+                                                    ? 'flex-1 sm:flex-initial bg-red-500 text-white shadow-md'
+                                                    : 'w-8 sm:w-7 bg-card-bg text-foreground/55 hover:text-red-500 hover:bg-red-500/10'
+                                            }`}
+                                        >
+                                            <X className="w-3.5 h-3.5 shrink-0" />
+                                            {activePreset === 'clear' && (
+                                                <span className="sm:hidden inline text-[11px] truncate">
+                                                    Clear All
+                                                </span>
+                                            )}
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-1 p-1 bg-card-header-bg rounded-xl border border-card-border">
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setSelectedPermissions([
-                                                'upload_images',
-                                                'edit_images',
-                                                'delete_images',
-                                                'view_analytics',
-                                                'export_analytics',
-                                            ])
-                                        }
-                                        className="h-7 px-2.5 rounded-lg bg-card-bg text-xs font-bold shadow-sm transition-all text-foreground/75 hover:text-primary-glow cursor-pointer"
-                                    >
-                                        Uploader + Analytics
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setSelectedPermissions(['upload_images', 'edit_images', 'delete_images'])
-                                        }
-                                        className="h-7 px-2.5 rounded-lg bg-card-bg text-xs font-bold shadow-sm transition-all text-foreground/75 hover:text-primary-glow cursor-pointer"
-                                    >
-                                        Images Only
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setSelectedPermissions(availablePermissions.map((p) => p.key))
-                                        }
-                                        className="h-7 px-2.5 rounded-lg bg-card-bg text-xs font-bold shadow-sm transition-all text-primary-glow hover:bg-primary-glow hover:text-white cursor-pointer"
-                                    >
-                                        Select All
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelectedPermissions([])}
-                                        className="h-7 px-2.5 rounded-lg bg-card-bg text-xs font-bold shadow-sm transition-all text-foreground/55 hover:text-foreground cursor-pointer"
-                                    >
-                                        Clear
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                {['Assets & Catalog', 'Analytics', 'Settings'].map((groupName) => (
-                                    <div key={groupName} className="space-y-2.5">
-                                        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/50">
-                                            {groupName}
-                                        </h3>
-                                        <div className="space-y-2">
-                                            {groupedPermissions[groupName].map((perm) => {
-                                                const checked = selectedPermissions.includes(perm.key);
-                                                return (
-                                                    <div
-                                                        key={perm.key}
-                                                        onClick={() =>
-                                                            togglePermission(
-                                                                perm.key,
-                                                                selectedPermissions,
-                                                                setSelectedPermissions
-                                                            )
-                                                        }
-                                                        className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-                                                            checked
-                                                                ? 'bg-primary-glow/10 border-primary-glow/40 shadow-sm'
-                                                                : 'bg-background/50 border-card-border hover:border-white/20'
-                                                        }`}
-                                                    >
-                                                        <div
-                                                            className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${
-                                                                checked
-                                                                    ? 'bg-primary-glow border-primary-glow text-white'
-                                                                    : 'border-foreground/30 bg-transparent'
-                                                            }`}
-                                                        >
-                                                            {checked && <Check className="w-3 h-3" />}
-                                                        </div>
-                                                        <div>
-                                                            <p className="text-xs font-bold text-foreground">
-                                                                {perm.label}
-                                                            </p>
-                                                            <p className="text-[11px] text-foreground/50 leading-snug mt-0.5">
-                                                                {perm.description}
-                                                            </p>
-                                                        </div>
+                                {/* Progressive Step 3: Granular Checkmarks Grid (Appears once a preset is clicked) */}
+                                <div
+                                    className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                                        hasPickedPreset
+                                            ? 'grid-rows-[1fr] opacity-100'
+                                            : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                                    }`}
+                                >
+                                    <div className="overflow-hidden">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pt-1">
+                                            {['Assets & Catalog', 'Analytics', 'Settings'].map((groupName) => (
+                                                <div key={groupName} className="space-y-2.5">
+                                                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/50">
+                                                        {groupName}
+                                                    </h3>
+                                                    <div className="space-y-2">
+                                                        {groupedPermissions[groupName].map((perm, permIdx) => {
+                                                            const checked = selectedPermissions.includes(perm.key);
+                                                            const isTopRow = permIdx === 0;
+                                                            return (
+                                                                <div
+                                                                    key={perm.key}
+                                                                    onClick={() =>
+                                                                        togglePermission(
+                                                                            perm.key,
+                                                                            selectedPermissions,
+                                                                            setSelectedPermissions
+                                                                        )
+                                                                    }
+                                                                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 relative ${
+                                                                        checked
+                                                                            ? 'bg-primary-glow/10 border-primary-glow/40 shadow-sm'
+                                                                            : 'bg-background/50 border-card-border hover:border-white/20'
+                                                                    }`}
+                                                                >
+                                                                    <div
+                                                                        className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border transition-colors ${checked
+                                                                                ? 'bg-primary-glow border-primary-glow text-white'
+                                                                                : 'border-foreground/30 bg-transparent'
+                                                                            }`}
+                                                                    >
+                                                                        {checked && <Check className="w-3 h-3" />}
+                                                                    </div>
+                                                                    <div className="flex-1 min-w-0 flex items-start justify-between gap-1.5">
+                                                                        <p className="text-xs font-bold text-foreground leading-snug" title={perm.label}>
+                                                                            {perm.label}
+                                                                        </p>
+                                                                        {perm.description && (
+                                                                            <div
+                                                                                className="relative group shrink-0 inline-flex items-center -mr-1 -mt-0.5"
+                                                                                onClick={(e) => e.stopPropagation()}
+                                                                            >
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className="p-1 rounded-md text-foreground/40 hover:text-primary-glow hover:bg-card-header-bg focus:outline-none focus:text-primary-glow transition-colors cursor-pointer"
+                                                                                    aria-label={`Description for ${perm.label}`}
+                                                                                >
+                                                                                    <Info className="w-3.5 h-3.5" />
+                                                                                </button>
+                                                                                <div
+                                                                                    className={`absolute right-0 ${
+                                                                                        isTopRow ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                                                                                    } hidden group-hover:block group-focus-within:block z-50 w-52 sm:w-60 p-2 text-[11px] leading-snug font-normal text-foreground bg-card-bg/95 backdrop-blur-md border border-card-border rounded-lg shadow-2xl pointer-events-none`}
+                                                                                >
+                                                                                    {perm.description}
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            );
+                                                        })}
                                                     </div>
-                                                );
-                                            })}
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
-                                ))}
+                                </div>
                             </div>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-card-border">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-4 border-t border-card-border">
                             <p className="text-xs text-foreground/50">
                                 Note: Team members cannot access this Team Management page or modify administrator privileges.
                             </p>
-                            <div className="p-1 bg-card-header-bg border border-card-border rounded-xl self-end sm:self-auto">
+                            <div className="p-1 bg-card-header-bg border border-card-border rounded-xl w-full sm:w-auto shrink-0">
                                 <button
                                     type="submit"
-                                    disabled={submitting}
-                                    className="h-8 px-4 rounded-lg bg-primary-glow hover:bg-blue-600 text-white font-bold text-xs shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                                    disabled={
+                                        submitting ||
+                                        !name.trim() ||
+                                        !email.trim() ||
+                                        !password.trim() ||
+                                        selectedPermissions.length === 0
+                                    }
+                                    className="w-full sm:w-auto h-8 px-4 sm:px-6 md:px-5 lg:px-6 rounded-lg bg-primary-glow hover:bg-blue-600 text-white font-bold text-xs shadow-sm inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                                 >
-                                    <Send className="w-3.5 h-3.5" />
-                                    <span>{submitting ? 'Creating & Sending Invite...' : 'Create Member & Send Invite'}</span>
+                                    <Send className="w-3.5 h-3.5 shrink-0" />
+                                    <span className="whitespace-nowrap">{submitting ? 'Creating & Sending Invite...' : 'Create Member & Send Invite'}</span>
                                 </button>
                             </div>
                         </div>
@@ -997,16 +1120,14 @@ export default function TeamPage() {
                                                         {member.email}
                                                     </span>
                                                     <span
-                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                                                            member.isActive
+                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${member.isActive
                                                                 ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                                                 : 'bg-red-500/15 text-red-400 border-red-500/30'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         <span
-                                                            className={`w-1.5 h-1.5 rounded-full ${
-                                                                member.isActive ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'
-                                                            }`}
+                                                            className={`w-1.5 h-1.5 rounded-full ${member.isActive ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'
+                                                                }`}
                                                         />
                                                         {member.isActive ? 'Active' : 'Deactivated'}
                                                     </span>
@@ -1039,11 +1160,11 @@ export default function TeamPage() {
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-end lg:self-center shrink-0">
+                                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl w-full sm:w-auto self-stretch sm:self-end lg:self-center shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => openEditModal(member)}
-                                                className="h-7 px-2.5 rounded-lg bg-card-bg hover:text-primary-glow text-foreground/80 shadow-sm text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                                                className="h-7 px-2.5 rounded-lg bg-card-bg hover:text-primary-glow text-foreground/80 shadow-sm text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                                             >
                                                 <Edit3 className="w-3.5 h-3.5 text-primary-glow" />
                                                 <span>Edit</span>
@@ -1051,7 +1172,7 @@ export default function TeamPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => setDeleteTarget(member)}
-                                                className="h-7 px-2.5 rounded-lg bg-card-bg hover:bg-red-500/20 text-red-400 shadow-sm text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                                                className="h-7 px-2.5 rounded-lg bg-card-bg hover:bg-red-500/20 text-red-400 shadow-sm text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
                                                 <span>Remove</span>
@@ -1163,32 +1284,54 @@ export default function TeamPage() {
                                         Permissions ({editPermissions.length} selected)
                                     </h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                                        {availablePermissions.map((perm) => {
+                                        {availablePermissions.map((perm, permIdx) => {
                                             const checked = editPermissions.includes(perm.key);
+                                            const isTopRow = permIdx < 2;
                                             return (
                                                 <div
                                                     key={perm.key}
                                                     onClick={() =>
                                                         togglePermission(perm.key, editPermissions, setEditPermissions)
                                                     }
-                                                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                                                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 relative ${
                                                         checked
                                                             ? 'bg-primary-glow/10 border-primary-glow/40 shadow-sm'
                                                             : 'bg-background/50 border-card-border hover:border-white/20'
                                                     }`}
                                                 >
                                                     <div
-                                                        className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border ${
-                                                            checked
+                                                        className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center shrink-0 border transition-colors ${checked
                                                                 ? 'bg-primary-glow border-primary-glow text-white'
                                                                 : 'border-foreground/30 bg-transparent'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         {checked && <Check className="w-3 h-3" />}
                                                     </div>
-                                                    <div>
-                                                        <p className="text-xs font-bold text-foreground">{perm.label}</p>
-                                                        <p className="text-[11px] text-foreground/50">{perm.description}</p>
+                                                    <div className="flex-1 min-w-0 flex items-start justify-between gap-1.5">
+                                                        <p className="text-xs font-bold text-foreground leading-snug" title={perm.label}>
+                                                            {perm.label}
+                                                        </p>
+                                                        {perm.description && (
+                                                            <div
+                                                                className="relative group shrink-0 inline-flex items-center"
+                                                                onClick={(e) => e.stopPropagation()}
+                                                            >
+                                                                <button
+                                                                    type="button"
+                                                                    className="p-1 rounded-md text-foreground/40 hover:text-primary-glow hover:bg-card-header-bg focus:outline-none focus:text-primary-glow transition-colors cursor-pointer"
+                                                                    aria-label={`Description for ${perm.label}`}
+                                                                >
+                                                                    <Info className="w-3.5 h-3.5" />
+                                                                </button>
+                                                                <div
+                                                                    className={`absolute right-0 ${
+                                                                        isTopRow ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+                                                                    } hidden group-hover:block group-focus-within:block z-50 w-52 sm:w-60 p-2 text-[11px] leading-snug font-normal text-foreground bg-card-bg/95 backdrop-blur-md border border-card-border rounded-lg shadow-2xl pointer-events-none`}
+                                                                >
+                                                                    {perm.description}
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             );

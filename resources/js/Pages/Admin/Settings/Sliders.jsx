@@ -500,8 +500,8 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                 {/* Page Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2.5">
-                            <SlidersHorizontal className="w-7 h-7 text-primary-glow" />
+                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
+                            <SlidersHorizontal className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
                             <span>Sliders &amp; Carousels</span>
                         </h1>
                         <p className="hidden xl:block text-sm text-foreground/60 mt-1">

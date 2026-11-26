@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Collection;
 use App\Models\Download;
 use App\Models\Image;
 use App\Models\ImageView;
 use App\Models\SearchLog;
 use App\Services\AnalyticsService;
+use App\Services\CollectionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -78,8 +80,7 @@ class AnalyticsController extends Controller
             $publishedImages = Image::where('status', 'published')->count();
             $draftImages = Image::where('status', 'draft')->count();
 
-            $allPublished = Image::with(['categories.category'])
-                ->withCount('downloads')
+            $allPublished = Image::withCount('downloads')
                 ->where('status', 'published')
                 ->get();
 
@@ -217,7 +218,6 @@ class AnalyticsController extends Controller
             }
 
             $tagStats = [];
-            $catStats = [];
             $availableTagsMap = [];
 
             foreach ($allPublished as $img) {
@@ -234,30 +234,73 @@ class AnalyticsController extends Controller
                         $tagStats[$clean]['imageCount']++;
                     }
                 }
-                foreach ($img->categories as $ic) {
-                    if (!$ic->category) {
-                        continue;
-                    }
-                    $cid = $ic->category->id;
-                    if (!isset($catStats[$cid])) {
-                        $catStats[$cid] = [
-                            'id' => $cid,
-                            'name' => $ic->category->name,
-                            'slug' => $ic->category->slug,
-                            'downloads' => 0,
-                            'imageCount' => 0,
-                        ];
-                    }
-                    $catStats[$cid]['downloads'] += $imgDl;
-                    $catStats[$cid]['imageCount']++;
-                }
             }
 
             usort($tagStats, fn($a, $b) => $b['downloads'] <=> $a['downloads'] ?: $b['imageCount'] <=> $a['imageCount']);
-            $catValues = array_values($catStats);
-            usort($catValues, fn($a, $b) => $b['downloads'] <=> $a['downloads'] ?: $b['imageCount'] <=> $a['imageCount']);
             arsort($availableTagsMap);
             $availableTags = array_keys(array_slice($availableTagsMap, 0, 100, true));
+
+            // Top Performing Collections for the selected period
+            $collections = Collection::with(['images'])->get();
+            $publishedMap = [];
+            $publishedNormTags = [];
+            foreach ($allPublished as $img) {
+                $publishedMap[$img->id] = $img;
+                $publishedNormTags[$img->id] = CollectionService::normalizeTags($img->tags ?? []);
+            }
+
+            $colStats = [];
+            foreach ($collections as $col) {
+                $matchedImageIds = [];
+
+                if ($col->type === 'smart_dynamic') {
+                    $tagRules = CollectionService::normalizeTags($col->tagRules ?? []);
+                    $excludedIds = [];
+                    $explicitIds = [];
+
+                    foreach ($col->images as $ci) {
+                        if ($ci->isExcluded) {
+                            $excludedIds[$ci->imageId] = true;
+                        } elseif (isset($publishedMap[$ci->imageId])) {
+                            $explicitIds[$ci->imageId] = true;
+                        }
+                    }
+
+                    $matchedImageIds = $explicitIds;
+
+                    if (!empty($tagRules)) {
+                        foreach ($allPublished as $img) {
+                            if (isset($excludedIds[$img->id]) || isset($explicitIds[$img->id])) {
+                                continue;
+                            }
+                            if (CollectionService::matchesTagRules($publishedNormTags[$img->id], $tagRules, $col->ruleMatchMode ?: 'any')) {
+                                $matchedImageIds[$img->id] = true;
+                            }
+                        }
+                    }
+                } else {
+                    foreach ($col->images as $ci) {
+                        if (!$ci->isExcluded && isset($publishedMap[$ci->imageId])) {
+                            $matchedImageIds[$ci->imageId] = true;
+                        }
+                    }
+                }
+
+                $colDownloads = 0;
+                foreach (array_keys($matchedImageIds) as $imgId) {
+                    $colDownloads += ($downloadsByImage[$imgId] ?? 0);
+                }
+
+                $colStats[] = [
+                    'id' => $col->id,
+                    'name' => $col->name,
+                    'slug' => $col->slug,
+                    'downloads' => $colDownloads,
+                    'imageCount' => count($matchedImageIds),
+                ];
+            }
+
+            usort($colStats, fn($a, $b) => $b['downloads'] <=> $a['downloads'] ?: $b['imageCount'] <=> $a['imageCount']);
 
             $popularItems = [];
             foreach ($allPublished as $img) {
@@ -353,7 +396,8 @@ class AnalyticsController extends Controller
                 'topCountries' => $topCountries,
                 'topCustomResolutions' => $topCustomResolutions,
                 'topTags' => array_slice($tagStats, 0, 12),
-                'topCategories' => array_slice($catValues, 0, 8),
+                'topCollections' => array_slice($colStats, 0, 8),
+                'topCategories' => array_slice($colStats, 0, 8),
                 'recentDownloads' => $recentDownloads,
                 'topSearches' => $topSearches,
                 'zeroResultQueries' => $zeroResultQueries,
@@ -386,6 +430,7 @@ class AnalyticsController extends Controller
                 'topCountries' => [],
                 'topCustomResolutions' => [],
                 'topTags' => [],
+                'topCollections' => [],
                 'topCategories' => [],
                 'recentDownloads' => [],
                 'topSearches' => [],

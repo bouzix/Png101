@@ -704,8 +704,8 @@ export default function Dashboard() {
 
                 {/* Floating Circular Icon-Only Action Buttons when Bulk Edit Sidebar is Open */}
                 {isBulkEditOpen && !isBulkEditMinimized && stagedFiles.length > 0 && (
-                    <div className="fixed top-4 right-[516px] z-[52] flex items-center gap-2.5 bg-card-bg/95 backdrop-blur-xl border border-card-border rounded-full px-3 py-2 shadow-2xl animate-in fade-in slide-in-from-right-4 duration-250">
-                        <span className="text-xs font-semibold text-foreground/75 px-2 whitespace-nowrap hidden sm:inline">
+                    <div className="fixed top-4 right-[516px] z-[52] flex flex-col lg:flex-row items-center gap-2 lg:gap-2.5 bg-card-bg/95 backdrop-blur-xl border border-card-border rounded-full px-2 py-2.5 lg:px-3 lg:py-2 shadow-2xl animate-in fade-in slide-in-from-right-4 duration-250">
+                        <span className="text-xs font-semibold text-foreground/75 px-2 whitespace-nowrap hidden lg:inline">
                             <strong className="text-foreground">{selectedFiles.length}</strong>/{stagedFiles.length} selected
                             <span className="mx-1.5 text-foreground/30">&bull;</span>
                             <strong className="text-emerald-400">{readyToUploadCount}</strong> ready
@@ -792,12 +792,12 @@ export default function Dashboard() {
                     <div className="space-y-4">
                         <div
                             ref={stickyBarRef}
-                            className={`sticky top-4 z-30 flex flex-wrap items-center justify-between gap-3 bg-card-bg/95 backdrop-blur-md border border-card-border rounded-xl px-3.5 py-2.5 transition-shadow duration-200 ${
+                            className={`sticky top-4 z-30 flex items-center justify-between gap-1.5 sm:gap-3 bg-card-bg/95 backdrop-blur-md border border-card-border rounded-xl px-2 sm:px-3.5 py-2 sm:py-2.5 transition-shadow duration-200 ${
                                 isBarSticky ? 'shadow-xl shadow-black/25' : 'shadow-none'
                             }`}
                         >
-                            <div className="flex flex-wrap items-center gap-2">
-                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                            <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl min-w-0">
                                     <button
                                         type="button"
                                         onClick={handleToggleSelectAll}
@@ -812,21 +812,29 @@ export default function Dashboard() {
                                         )}
                                     </button>
 
-                                    <div className="h-7 px-2.5 rounded-lg bg-card-bg text-xs font-bold text-foreground/70 shadow-sm inline-flex items-center gap-1.5">
-                                        <span>
-                                            <strong className="text-foreground">{selectedFiles.length}</strong> of{' '}
-                                            <strong className="text-foreground">{stagedFiles.length}</strong> selected
+                                    <div className="h-7 px-1.5 sm:px-2.5 rounded-lg bg-card-bg text-[11px] sm:text-xs font-bold text-foreground/70 shadow-sm inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap min-w-0">
+                                        <span className="inline-flex items-center gap-1" title="Selected files">
+                                            <CheckSquare className="w-3 h-3 text-foreground/60 sm:hidden shrink-0" />
+                                            <span>
+                                                <strong className="text-foreground">{selectedFiles.length}</strong> of{' '}
+                                                <strong className="text-foreground">{stagedFiles.length}</strong>
+                                                <span className="hidden sm:inline"> selected</span>
+                                            </span>
                                         </span>
                                         <span className="text-foreground/30">&bull;</span>
-                                        <span>
-                                            <strong className="text-primary-glow">{readyToUploadCount}</strong>/{stagedFiles.length} ready to upload
+                                        <span className="inline-flex items-center gap-1" title="Ready to upload">
+                                            <Upload className="w-3 h-3 text-primary-glow sm:hidden shrink-0" />
+                                            <span>
+                                                <strong className="text-primary-glow">{readyToUploadCount}</strong>/{stagedFiles.length}
+                                                <span className="hidden sm:inline"> ready to upload</span>
+                                            </span>
                                         </span>
                                     </div>
                                 </div>
                             </div>
 
                             {selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized) && (
-                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl animate-in fade-in duration-200">
+                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0 animate-in fade-in duration-200">
                                     <button
                                         type="button"
                                         onClick={handleDeleteSelected}

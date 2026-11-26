@@ -187,8 +187,8 @@ export default function TeamWorkspace() {
                 {/* Welcome Header */}
                 <div className="bg-card-bg border border-card-border rounded-2xl p-6">
                     <div className="space-y-2">
-                        <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
-                            <LayoutGrid className="w-7 h-7 text-primary-glow shrink-0" />
+                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
+                            <LayoutGrid className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
                             <span>Welcome back{session?.name ? `, ${session.name}` : ''}</span>
                         </h1>
 
