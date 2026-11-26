@@ -58,9 +58,9 @@ const FIXED_LIGHT_PRESETS = [
 ];
 
 const MODELS = [
-    { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
-    { id: 'gemini-3.0-pro', name: 'Gemini 3.0 Pro' },
+    { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', shortName: '2.5' },
+    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', shortName: '3.8' },
+    { id: 'gemini-3.0-pro', name: 'Gemini 3.0 Pro', shortName: '3.0' },
 ];
 
 const INITIAL_SAVE_PROGRESS = {
@@ -1639,27 +1639,31 @@ export function GlobalBulkEditSidebar() {
                                 <h3 className="text-lg sm:text-xl font-bold text-foreground truncate">
                                     Edit Details
                                 </h3>
-                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-foreground/10 text-foreground/80">
-                                    {totalCount} {totalCount === 1 ? 'item' : 'items'}
+                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-foreground/10 text-foreground/80 shrink-0">
+                                    {totalCount}
+                                    <span className="hidden sm:inline"> {totalCount === 1 ? 'item' : 'items'}</span>
                                 </span>
                             </div>
 
                             {/* Done vs Needs Metadata Badges */}
-                            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                            <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-1.5 mt-1.5">
                                 {totalCount === 0 ? (
                                     <span className="text-[11px] font-medium text-foreground/55">
                                         Select or drag & drop items to edit
                                     </span>
                                 ) : (
                                     <>
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                                            <CheckCircle2 className="w-3 h-3" />
+                                        <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap shrink-0">
+                                            <CheckCircle2 className="w-3 h-3 shrink-0" />
                                             {readyCount} Done
                                         </span>
                                         {needsMetaCount > 0 ? (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25">
-                                                <Clock className="w-3 h-3" />
-                                                {needsMetaCount} {needsMetaCount === 1 ? 'Needs' : 'Need'} Metadata
+                                            <span className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25 whitespace-nowrap shrink-0">
+                                                <Clock className="w-3 h-3 shrink-0" />
+                                                <span className="sm:hidden">{needsMetaCount} Pending</span>
+                                                <span className="hidden sm:inline">
+                                                    {needsMetaCount} {needsMetaCount === 1 ? 'Needs' : 'Need'} Metadata
+                                                </span>
                                             </span>
                                         ) : (
                                             <span className="text-[11px] font-semibold text-emerald-400">
@@ -1680,7 +1684,7 @@ export function GlobalBulkEditSidebar() {
                             >
                                 {MODELS.map((model) => (
                                     <option key={model.id} value={model.id}>
-                                        {model.name}
+                                        {isMobileViewport ? model.shortName : model.name}
                                     </option>
                                 ))}
                             </StudioSelect>
