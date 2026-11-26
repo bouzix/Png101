@@ -886,7 +886,7 @@ export function FloatingUploadTracker() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const margin = vw < 640 ? 12 : 20;
-        const width = minimized ? 64 : Math.min(344, vw - 24);
+        const width = minimized ? 64 : vw < 640 ? vw - 24 : Math.min(344, vw - 24);
         const height = minimized ? 64 : 88;
 
         let minY = vw < 640 ? 16 : 20;
@@ -1237,7 +1237,11 @@ export function FloatingUploadTracker() {
                         : isMobileViewport
                             ? { top: `${safeMinY}px` }
                             : {}),
-                    width: isMinimized ? '64px' : 'min(344px, calc(100vw - 24px))',
+                    width: isMinimized
+                        ? '64px'
+                        : isMobileViewport
+                        ? 'calc(100vw - 24px)'
+                        : '344px',
                     height: isMinimized ? '64px' : '88px',
                     borderRadius: isMinimized ? '9999px' : '16px',
                     transformOrigin: 'center center',
