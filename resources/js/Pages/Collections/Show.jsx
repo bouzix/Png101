@@ -3,15 +3,14 @@ import { Head, Link } from '@inertiajs/react';
 import Header from '@/components/Header';
 import ImageCard from '@/components/ImageCard';
 import CollectionCarouselSlider from '@/components/collections/CollectionCarouselSlider';
+import ShareModal from '@/components/ShareModal';
 import { slugify } from '@/lib/utils';
 import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 import {
     Layers,
     Share2,
-    Check,
     ChevronRight,
 } from 'lucide-react';
-import { toast } from 'sonner';
 
 export default function CollectionShow({
     collection,
@@ -24,16 +23,7 @@ export default function CollectionShow({
     const siteName = websiteInfo?.websiteName || 'Png101';
     const cols = useGridColumns();
     const [images] = useState(initialImages);
-    const [copied, setCopied] = useState(false);
-
-    const handleShare = () => {
-        if (typeof window !== 'undefined') {
-            navigator.clipboard.writeText(window.location.href);
-            setCopied(true);
-            toast.success('Collection URL copied to clipboard!');
-            setTimeout(() => setCopied(false), 2500);
-        }
-    };
+    const [shareOpen, setShareOpen] = useState(false);
 
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
@@ -99,22 +89,13 @@ export default function CollectionShow({
 
                             <button
                                 type="button"
-                                onClick={handleShare}
-                                aria-label={copied ? 'Link Copied!' : 'Share Collection'}
-                                title={copied ? 'Link Copied!' : 'Share Collection'}
+                                onClick={() => setShareOpen(true)}
+                                aria-label="Share Collection"
+                                title="Share Collection"
                                 className="p-2.5 sm:px-4 sm:py-2.5 rounded-xl bg-white/95 hover:bg-white backdrop-blur-md border border-blue-500 hover:border-blue-600 text-slate-900 text-xs font-bold transition-all inline-flex items-center justify-center sm:gap-2 cursor-pointer shadow-md shrink-0 w-fit"
                             >
-                                {copied ? (
-                                    <>
-                                        <Check className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-600" />
-                                        <span className="hidden sm:inline">Link Copied!</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Share2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-600" />
-                                        <span className="hidden sm:inline">Share Collection</span>
-                                    </>
-                                )}
+                                <Share2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-blue-600" />
+                                <span className="hidden sm:inline">Share Collection</span>
                             </button>
                         </div>
                     </div>
@@ -165,6 +146,22 @@ export default function CollectionShow({
                     )}
                 </div>
             </main>
+
+            <ShareModal
+                isOpen={shareOpen}
+                onClose={() => setShareOpen(false)}
+                title={`${collection?.name || 'Collection'} PNG Collection - ${siteName}`}
+                description={`Explore the ${collection?.name || ''} transparent PNG collection on ${siteName}`}
+                mediaUrl={
+                    collection?.trendingCardImagePath ||
+                    collection?.coverImagePath ||
+                    collection?.heroImagePath ||
+                    images?.[0]?.thumbPath ||
+                    images?.[0]?.path ||
+                    ''
+                }
+                heading="Share Collection"
+            />
         </div>
     );
 }

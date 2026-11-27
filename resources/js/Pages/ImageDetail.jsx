@@ -2,12 +2,13 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { HexColorPicker } from 'react-colorful';
-import { GripHorizontal, Lock, Pipette, RotateCcw, ShieldCheck, SlidersHorizontal, Clock, Download, Unlock, X, ThumbsUp, ThumbsDown, Image as ImageIcon } from 'lucide-react';
+import { GripHorizontal, Lock, Pencil, Pipette, RotateCcw, Share2, ShieldCheck, SlidersHorizontal, Clock, Download, Unlock, X, ThumbsUp, ThumbsDown, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
 import ImageDetails from '@/components/ImageDetails';
 import RelatedImages from '@/components/RelatedImages';
 import CaptchaWidget from '@/components/CaptchaWidget';
+import ShareModal from '@/components/ShareModal';
 import EditorEyedropperOverlay from '@/components/editor/EditorEyedropperOverlay';
 import { getSiteDomainTag } from '@/lib/utils';
 import {
@@ -265,6 +266,7 @@ export default function ImageDetail({
     const previewImgRef = useRef(null);
     const [imgLoaded, setImgLoaded] = useState(false);
     const [imgError, setImgError] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
 
     // Download countdown + captcha gate state
     const [gateOpen, setGateOpen] = useState(false);
@@ -702,6 +704,33 @@ export default function ImageDetail({
                     {/* Left Column */}
                     <div className="flex-1 w-full flex flex-col gap-6">
                         <div className="bg-card-bg border border-slate-300/40 rounded-2xl p-6 sm:p-10 flex items-center justify-center relative overflow-hidden shadow-2xl min-h-[300px] sm:min-h-[500px]">
+                            <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-30 flex flex-col items-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShareOpen(true)}
+                                    aria-label="Share image"
+                                    title="Share image"
+                                    className="group/share h-9 rounded-full bg-card-bg/85 hover:bg-card-bg backdrop-blur-md border border-card-border hover:border-primary-glow text-foreground/75 hover:text-primary-glow shadow-md inline-flex items-center justify-end overflow-hidden transition-all duration-300 px-2.5 hover:px-3.5 cursor-pointer"
+                                >
+                                    <span className="max-w-0 opacity-0 group-hover/share:max-w-[80px] group-hover/share:opacity-100 group-hover/share:mr-2 overflow-hidden whitespace-nowrap text-xs font-bold transition-all duration-300">
+                                        Share
+                                    </span>
+                                    <Share2 className="w-4 h-4 shrink-0" />
+                                </button>
+                                {props?.editorNav?.showEditInStudioButton && (
+                                    <Link
+                                        href={`/image-editor?asset=${encodeURIComponent(image.id)}`}
+                                        aria-label="Edit in Studio"
+                                        title="Edit in Studio"
+                                        className="group/studio h-9 rounded-full bg-card-bg/85 hover:bg-card-bg backdrop-blur-md border border-card-border hover:border-primary-glow text-foreground/75 hover:text-primary-glow shadow-md inline-flex items-center justify-end overflow-hidden transition-all duration-300 px-2.5 hover:px-3.5 cursor-pointer"
+                                    >
+                                        <span className="max-w-0 opacity-0 group-hover/studio:max-w-[120px] group-hover/studio:opacity-100 group-hover/studio:mr-2 overflow-hidden whitespace-nowrap text-xs font-bold transition-all duration-300">
+                                            Edit in Studio
+                                        </span>
+                                        <Pencil className="w-4 h-4 shrink-0" />
+                                    </Link>
+                                )}
+                            </div>
                             {imgLoaded && bgMode === 'checker' && (
                                 <div className="absolute inset-0 bg-white z-0 pointer-events-none" />
                             )}
@@ -1804,6 +1833,14 @@ export default function ImageDetail({
                     </form>
                 </div>
             )}
+            <ShareModal
+                isOpen={shareOpen}
+                onClose={() => setShareOpen(false)}
+                title={`${imageTitle} - ${siteName}`}
+                description={image?.description || `Download ${imageTitle} transparent PNG image on ${siteName}.`}
+                mediaUrl={image?.previewPath || image?.path || ''}
+                heading="Share Image"
+            />
         </div>
     );
 }

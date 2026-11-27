@@ -8,6 +8,7 @@ use App\Models\Setting;
 use App\Services\AnalyticsService;
 use App\Services\CollectionService;
 use App\Services\ErrorPagesService;
+use App\Services\ImageProcessingService;
 use App\Services\LegalPagesService;
 use App\Services\RelatedImagesService;
 use App\Services\SliderSettingsService;
@@ -182,6 +183,11 @@ class PublicController extends Controller
             fn($c) => $c['id'] !== $data['collection']['id']
         ), 0, $maxItems));
 
+        $ogTitle = "{$data['collection']['name']} PNG Collection - {$info['websiteName']}";
+        $ogDesc = $data['collection']['description'] ?: "Download free transparent PNG graphics from the {$data['collection']['name']} collection.";
+        $ogCardPath = $data['collection']['trendingCardImagePath']
+            ?: ImageProcessingService::ensureCollectionShareCard($data['collection'], $data['images']);
+
         return Inertia::render('Collections/Show', [
             'collection' => $data['collection'],
             'initialImages' => $data['images'],
@@ -189,8 +195,11 @@ class PublicController extends Controller
             'relatedCollections' => $relatedCollections,
             'sliderConfig' => $sliderConfig,
             'seo' => [
-                'title' => "{$data['collection']['name']} PNG Collection - {$info['websiteName']}",
-                'description' => $data['collection']['description'] ?: "Download free transparent PNG graphics from the {$data['collection']['name']} collection.",
+                'title' => $ogTitle,
+                'description' => $ogDesc,
+                'ogTitle' => $ogTitle,
+                'ogDescription' => $ogDesc,
+                'ogImage' => $ogCardPath,
             ],
         ]);
     }

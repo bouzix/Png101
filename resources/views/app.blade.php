@@ -11,6 +11,12 @@
         $siteTitle = $websiteInfo['websiteName'] ?? 'Png101';
         $pageTitle = $seo['title'] ?? $siteTitle;
         $pageDesc = $seo['description'] ?? ($websiteInfo['tagline'] ?? 'Discover and download free, high-resolution transparent PNG images.');
+        $ogTitle = $seo['ogTitle'] ?? $pageTitle;
+        $ogDesc = $seo['ogDescription'] ?? $pageDesc;
+        $rawOgImage = $seo['ogImage'] ?? '';
+        $ogImage = $rawOgImage !== ''
+            ? (str_starts_with($rawOgImage, 'http://') || str_starts_with($rawOgImage, 'https://') ? $rawOgImage : url($rawOgImage))
+            : '';
         $faviconHref = !empty($websiteInfo['faviconUrl'])
             ? $websiteInfo['faviconUrl']
             : (!empty($websiteInfo['iconUrl']) ? $websiteInfo['iconUrl'] : '/favicon.svg');
@@ -25,14 +31,19 @@
 
     <title inertia>{{ $pageTitle }}</title>
     <meta name="description" content="{{ $pageDesc }}" />
-    @if(!empty($seo['ogTitle']))
-        <meta property="og:title" content="{{ $seo['ogTitle'] }}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="{{ $siteTitle }}" />
+    <meta property="og:url" content="{{ url()->current() }}" />
+    <meta property="og:title" content="{{ $ogTitle }}" />
+    <meta property="og:description" content="{{ $ogDesc }}" />
+    @if($ogImage !== '')
+        <meta property="og:image" content="{{ $ogImage }}" />
     @endif
-    @if(!empty($seo['ogDescription']))
-        <meta property="og:description" content="{{ $seo['ogDescription'] }}" />
-    @endif
-    @if(!empty($seo['ogImage']))
-        <meta property="og:image" content="{{ $seo['ogImage'] }}" />
+    <meta name="twitter:card" content="{{ $ogImage !== '' ? 'summary_large_image' : 'summary' }}" />
+    <meta name="twitter:title" content="{{ $ogTitle }}" />
+    <meta name="twitter:description" content="{{ $ogDesc }}" />
+    @if($ogImage !== '')
+        <meta name="twitter:image" content="{{ $ogImage }}" />
     @endif
     @if(!empty($seo['jsonLd']))
         <script type="application/ld+json">{!! json_encode($seo['jsonLd'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>

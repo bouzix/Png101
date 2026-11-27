@@ -467,5 +467,92 @@ class ImageProcessingService
             'effectiveMaxLabel' => $effectiveMaxLabel,
         ];
     }
+
+    /**
+     * Generate and cache an automatic 800x800 Square Collection Card JPG for social sharing
+     * when a collection does not have a custom trendingCardImagePath.
+     */
+    public static function ensureCollectionShareCard(array $collection, array $images = []): ?string
+    {
+        if (!function_exists('imagecreatetruecolor')) {
+            return $collection['coverImagePath'] ?? ($images[0]['thumbPath'] ?? $images[0]['path'] ?? null);
+        }
+
+        $colId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($collection['id'] ?? ''));
+        if ($colId === '') {
+            return null;
+        }
+
+        $relDir = '/uploads/og-collections';
+        $absDir = public_path($relDir);
+        if (!is_dir($absDir)) {
+            @mkdir($absDir, 0755, true);
+        }
+
+        $fileName = "card-{$colId}.jpg";
+        $destPath = $absDir . '/' . $fileName;
+        $relPath = "{$relDir}/{$fileName}";
+
+        // Reuse cached card if fresh (< 24h)
+        if (is_file($destPath) && (time() - (@filemtime($destPath) ?: 0)) < 86400) {
+            return $relPath;
+        }
+
+        $size = 800;
+        $canvas = imagecreatetruecolor($size, $size);
+        if (!$canvas) {
+            return null;
+        }
+
+        $bg = imagecolorallocate($canvas, 15, 23, 42); // #0f172a
+        $tileBg = imagecolorallocate($canvas, 30, 41, 59); // #1e293b
+        $border = imagecolorallocate($canvas, 51, 65, 85); // #334155
+        imagefill($canvas, 0, 0, $bg);
+
+        $sampleImages = array_slice($images, 0, 4);
+        $pad = 40;
+        $gap = 24;
+        $tileSize = (int) (($size - ($pad * 2) - $gap) / 2);
+
+        for ($i = 0; $i < 4; $i++) {
+            $row = intdiv($i, 2);
+            $col = $i % 2;
+            $tx = $pad + $col * ($tileSize + $gap);
+            $ty = $pad + $row * ($tileSize + $gap);
+
+            imagefilledrectangle($canvas, $tx, $ty, $tx + $tileSize, $ty + $tileSize, $tileBg);
+            imagerectangle($canvas, $tx, $ty, $tx + $tileSize, $ty + $tileSize, $border);
+
+            $imgItem = $sampleImages[$i] ?? null;
+            $rawImgPath = $imgItem['thumbPath'] ?? $imgItem['path'] ?? null;
+            if (!$rawImgPath) continue;
+
+            $srcFile = public_path('/' . ltrim((string) $rawImgPath, '/'));
+            if (!is_file($srcFile)) continue;
+
+            $raw = @file_get_contents($srcFile);
+            $src = $raw !== false ? @imagecreatefromstring($raw) : false;
+            if (!$src) continue;
+
+            $sw = imagesx($src);
+            $sh = imagesy($src);
+            $innerPad = 28;
+            $avail = max(1, $tileSize - ($innerPad * 2));
+            $scale = min($avail / max(1, $sw), $avail / max(1, $sh));
+            $dw = max(1, (int) round($sw * $scale));
+            $dh = max(1, (int) round($sh * $scale));
+            $dx = $tx + (int) round(($tileSize - $dw) / 2);
+            $dy = $ty + (int) round(($tileSize - $dh) / 2);
+
+            imagealphablending($canvas, true);
+            imagecopyresampled($canvas, $src, $dx, $dy, 0, 0, $dw, $dh, $sw, $sh);
+            imagedestroy($src);
+        }
+
+        $ok = @imagejpeg($canvas, $destPath, 88);
+        imagedestroy($canvas);
+
+        return ($ok && is_file($destPath)) ? $relPath : null;
+    }
 }
 
