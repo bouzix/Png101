@@ -3,10 +3,13 @@ import ImageCard from './ImageCard';
 import { Link } from '@inertiajs/react';
 import { slugify } from '@/lib/utils';
 import { useIsDesktopXl } from '@/hooks/useIsDesktopXl';
+import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 
 const RelatedImages = ({ images: initialImages = [], currentId, totalCount }) => {
     const isDesktopXl = useIsDesktopXl();
+    const cols = useGridColumns();
     const initialLimit = isDesktopXl ? 14 : 12;
+    const initialMaxRows = Math.max(1, Math.round(initialLimit / cols));
     const batchSize = isDesktopXl ? 28 : 24;
     const loadMoreSkeletonCount = isDesktopXl ? 7 : 6;
     const batchSizeRef = useRef(batchSize);
@@ -180,19 +183,29 @@ const RelatedImages = ({ images: initialImages = [], currentId, totalCount }) =>
             )}
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
-                {displayedImages.map((image) => (
-                    <Link
-                        key={image.id}
-                        href={`/images/${image.id}-${slugify(image.name || image.filename || '')}`}
-                    >
-                        <ImageCard
-                            src={image.thumbPath || image.path}
-                            luminance={image.luminance}
-                            contrastBgDark={image.contrastBgDark}
-                            contrastBgLight={image.contrastBgLight}
-                        />
-                    </Link>
-                ))}
+                {packBentoItems(displayedImages, {
+                    cols,
+                    maxRows: expanded ? null : initialMaxRows,
+                }).placed.map((entry) => {
+                    const image = entry.item;
+                    return (
+                        <Link
+                            key={image.id}
+                            href={`/images/${image.id}-${slugify(image.name || image.filename || '')}`}
+                            style={getBentoGridStyle(entry)}
+                            className="block h-full min-h-0"
+                        >
+                            <ImageCard
+                                src={image.thumbPath || image.path}
+                                luminance={image.luminance}
+                                contrastBgDark={image.contrastBgDark}
+                                contrastBgLight={image.contrastBgLight}
+                                span={entry.shape}
+                                needsAspect={entry.needsAspect}
+                            />
+                        </Link>
+                    );
+                })}
             </div>
 
             {!expanded && hasMore && (

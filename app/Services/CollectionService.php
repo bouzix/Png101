@@ -146,7 +146,7 @@ class CollectionService
         $collections = $query->get();
 
         $publishedImages = Image::where('status', 'published')
-            ->select(['id', 'filename', 'path', 'thumbPath', 'previewPath', 'name', 'tags', 'luminance', 'contrastBgDark', 'contrastBgLight', 'createdAt'])
+            ->select(['id', 'filename', 'path', 'thumbPath', 'previewPath', 'width', 'height', 'name', 'tags', 'luminance', 'contrastBgDark', 'contrastBgLight', 'createdAt'])
             ->orderByDesc('createdAt')
             ->get();
 
@@ -206,6 +206,8 @@ class CollectionService
                 'path' => $img->path,
                 'thumbPath' => ImageProcessingService::ensureWebpThumbnail($img),
                 'previewPath' => $img->previewPath,
+                'width' => $img->width,
+                'height' => $img->height,
                 'name' => $img->name,
                 'luminance' => $img->luminance,
                 'contrastBgDark' => $img->contrastBgDark,

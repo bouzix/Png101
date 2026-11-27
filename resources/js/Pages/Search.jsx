@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import ImageCard from '@/components/ImageCard';
 import { slugify } from '@/lib/utils';
 import { useIsDesktopXl } from '@/hooks/useIsDesktopXl';
+import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 
 export default function Search({
     query = '',
@@ -14,6 +15,7 @@ export default function Search({
 }) {
     const siteName = websiteInfo?.websiteName || 'Png101';
     const isDesktopXl = useIsDesktopXl();
+    const cols = useGridColumns();
     const batchSize = isDesktopXl ? 28 : 24;
     const initialSkeletonCount = isDesktopXl ? 14 : 12;
     const loadMoreSkeletonCount = isDesktopXl ? 7 : 6;
@@ -158,19 +160,26 @@ export default function Search({
                     ) : images.length > 0 ? (
                         <>
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
-                                {images.map((image) => (
-                                    <Link
-                                        key={image.id}
-                                        href={`/images/${image.id}-${slugify(image.name || image.filename || '')}`}
-                                    >
-                                        <ImageCard
-                                            src={image.thumbPath || image.path}
-                                            luminance={image.luminance}
-                                            contrastBgDark={image.contrastBgDark}
-                                            contrastBgLight={image.contrastBgLight}
-                                        />
-                                    </Link>
-                                ))}
+                                {packBentoItems(images, { cols }).placed.map((entry) => {
+                                    const image = entry.item;
+                                    return (
+                                        <Link
+                                            key={image.id}
+                                            href={`/images/${image.id}-${slugify(image.name || image.filename || '')}`}
+                                            style={getBentoGridStyle(entry)}
+                                            className="block h-full min-h-0"
+                                        >
+                                            <ImageCard
+                                                src={image.thumbPath || image.path}
+                                                luminance={image.luminance}
+                                                contrastBgDark={image.contrastBgDark}
+                                                contrastBgLight={image.contrastBgLight}
+                                                span={entry.shape}
+                                                needsAspect={entry.needsAspect}
+                                            />
+                                        </Link>
+                                    );
+                                })}
                             </div>
 
                             {loadingMore && (

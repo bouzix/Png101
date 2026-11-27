@@ -4,11 +4,15 @@ import { Link } from '@inertiajs/react';
 import { slugify } from '@/lib/utils';
 import TrendingCollections from './TrendingCollections';
 import { useIsDesktopXl } from '@/hooks/useIsDesktopXl';
+import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 
 const ImageGrid = () => {
     const isDesktopXl = useIsDesktopXl();
+    const cols = useGridColumns();
     const popularLimit = isDesktopXl ? 14 : 12;
     const latestLimit = isDesktopXl ? 28 : 24;
+    const popularMaxRows = Math.max(1, Math.round(popularLimit / cols));
+    const latestMaxRows = Math.max(1, Math.round(latestLimit / cols));
     const [popularImages, setPopularImages] = useState([]);
     const [latestImages, setLatestImages] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -55,19 +59,26 @@ const ImageGrid = () => {
                     {loading ? (
                         Array.from({ length: popularLimit }).map((_, i) => <ImageCard key={`pop-skel-${i}`} />)
                     ) : popularImages.length > 0 ? (
-                        popularImages.slice(0, popularLimit).map((img) => (
-                            <Link
-                                key={img.id}
-                                href={`/images/${img.id}-${slugify(img.name || img.filename || '')}`}
-                            >
-                                <ImageCard
-                                    src={img.thumbPath || img.path}
-                                    luminance={img.luminance}
-                                    contrastBgDark={img.contrastBgDark}
-                                    contrastBgLight={img.contrastBgLight}
-                                />
-                            </Link>
-                        ))
+                        packBentoItems(popularImages, { cols, maxRows: popularMaxRows }).placed.map((entry) => {
+                            const img = entry.item;
+                            return (
+                                <Link
+                                    key={img.id}
+                                    href={`/images/${img.id}-${slugify(img.name || img.filename || '')}`}
+                                    style={getBentoGridStyle(entry)}
+                                    className="block h-full min-h-0"
+                                >
+                                    <ImageCard
+                                        src={img.thumbPath || img.path}
+                                        luminance={img.luminance}
+                                        contrastBgDark={img.contrastBgDark}
+                                        contrastBgLight={img.contrastBgLight}
+                                        span={entry.shape}
+                                        needsAspect={entry.needsAspect}
+                                    />
+                                </Link>
+                            );
+                        })
                     ) : (
                         <div className="col-span-full text-center text-foreground/40 py-10">
                             No images found.
@@ -112,19 +123,26 @@ const ImageGrid = () => {
                     {loading ? (
                         Array.from({ length: popularLimit }).map((_, i) => <ImageCard key={`lat-skel-${i}`} />)
                     ) : latestImages.length > 0 ? (
-                        latestImages.slice(0, latestLimit).map((img) => (
-                            <Link
-                                key={img.id}
-                                href={`/images/${img.id}-${slugify(img.name || img.filename || '')}`}
-                            >
-                                <ImageCard
-                                    src={img.thumbPath || img.path}
-                                    luminance={img.luminance}
-                                    contrastBgDark={img.contrastBgDark}
-                                    contrastBgLight={img.contrastBgLight}
-                                />
-                            </Link>
-                        ))
+                        packBentoItems(latestImages, { cols, maxRows: latestMaxRows }).placed.map((entry) => {
+                            const img = entry.item;
+                            return (
+                                <Link
+                                    key={img.id}
+                                    href={`/images/${img.id}-${slugify(img.name || img.filename || '')}`}
+                                    style={getBentoGridStyle(entry)}
+                                    className="block h-full min-h-0"
+                                >
+                                    <ImageCard
+                                        src={img.thumbPath || img.path}
+                                        luminance={img.luminance}
+                                        contrastBgDark={img.contrastBgDark}
+                                        contrastBgLight={img.contrastBgLight}
+                                        span={entry.shape}
+                                        needsAspect={entry.needsAspect}
+                                    />
+                                </Link>
+                            );
+                        })
                     ) : (
                         <div className="col-span-full text-center text-foreground/40 py-10">
                             No images found.

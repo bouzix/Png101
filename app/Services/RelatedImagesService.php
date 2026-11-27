@@ -257,6 +257,8 @@ class RelatedImagesService
                     'path' => $img->path,
                     'thumbPath' => $img->thumbPath,
                     'previewPath' => $img->previewPath,
+                    'width' => $img->width,
+                    'height' => $img->height,
                     'luminance' => $img->luminance,
                     'contrastBgDark' => $img->contrastBgDark,
                     'contrastBgLight' => $img->contrastBgLight,

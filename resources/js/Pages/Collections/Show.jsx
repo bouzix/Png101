@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import ImageCard from '@/components/ImageCard';
 import CollectionCarouselSlider from '@/components/collections/CollectionCarouselSlider';
 import { slugify } from '@/lib/utils';
+import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 import {
     Layers,
     Share2,
@@ -21,6 +22,7 @@ export default function CollectionShow({
     websiteInfo = {},
 }) {
     const siteName = websiteInfo?.websiteName || 'Png101';
+    const cols = useGridColumns();
     const [images] = useState(initialImages);
     const [copied, setCopied] = useState(false);
 
@@ -128,20 +130,26 @@ export default function CollectionShow({
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-6">
-                                {images.map((img) => (
-                                    <Link
-                                        key={img.id}
-                                        href={`/images/${img.id}-${slugify(img.name || img.filename || '')}`}
-                                        className="group block"
-                                    >
-                                        <ImageCard
-                                            src={img.thumbPath || img.path}
-                                            luminance={img.luminance}
-                                            contrastBgDark={img.contrastBgDark}
-                                            contrastBgLight={img.contrastBgLight}
-                                        />
-                                    </Link>
-                                ))}
+                                {packBentoItems(images, { cols }).placed.map((entry) => {
+                                    const img = entry.item;
+                                    return (
+                                        <Link
+                                            key={img.id}
+                                            href={`/images/${img.id}-${slugify(img.name || img.filename || '')}`}
+                                            style={getBentoGridStyle(entry)}
+                                            className="group block h-full min-h-0"
+                                        >
+                                            <ImageCard
+                                                src={img.thumbPath || img.path}
+                                                luminance={img.luminance}
+                                                contrastBgDark={img.contrastBgDark}
+                                                contrastBgLight={img.contrastBgLight}
+                                                span={entry.shape}
+                                                needsAspect={entry.needsAspect}
+                                            />
+                                        </Link>
+                                    );
+                                })}
                             </div>
                         )}
                     </section>

@@ -30,7 +30,7 @@ class ImageApiController extends Controller
             $latestImages = Image::where('status', 'published')
                 ->orderByDesc('createdAt')
                 ->limit($latestLimit)
-                ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
             $totalPublishedCount = Image::where('status', 'published')->count();
             $targetPopularCount = min($popularLimit, $totalPublishedCount);
@@ -45,7 +45,7 @@ class ImageApiController extends Controller
                     if ($ageSeconds < $cacheTtlSeconds) {
                         $cachedRecords = Image::whereIn('id', $parsed['imageIds'])
                             ->where('status', 'published')
-                            ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'luminance', 'contrastBgDark', 'contrastBgLight'])
+                            ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
                             ->keyBy('id');
 
                         $ordered = [];
@@ -79,7 +79,7 @@ class ImageApiController extends Controller
                 $topIds = $topRows->pluck('imageId')->all();
                 $topImages = !empty($topIds)
                     ? Image::whereIn('id', $topIds)->where('status', 'published')
-                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'luminance', 'contrastBgDark', 'contrastBgLight'])
+                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
                         ->keyBy('id')
                     : collect();
 
@@ -97,7 +97,7 @@ class ImageApiController extends Controller
                     if (!empty($orderedTop)) {
                         $q->whereNotIn('id', array_map(fn($img) => $img->id, $orderedTop));
                     }
-                    $pool = $q->get(['id', 'name', 'filename', 'path', 'thumbPath', 'luminance', 'contrastBgDark', 'contrastBgLight'])->all();
+                    $pool = $q->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])->all();
                     shuffle($pool);
                     $filler = array_slice($pool, 0, $remaining);
                 }
@@ -159,7 +159,7 @@ class ImageApiController extends Controller
                 if ($qParam !== '') {
                     $qLower = strtolower($qParam);
                     $allMatching = $query->orderByDesc('createdAt')
-                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'tags', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
                     $filtered = $allMatching->filter(function ($img) use ($qLower) {
                         if ($img->name && str_contains(strtolower($img->name), $qLower)) {
@@ -197,7 +197,7 @@ class ImageApiController extends Controller
                 $images = $query->orderByDesc('createdAt')
                     ->offset($offset)
                     ->limit($pageSize)
-                    ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                    ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
                 ImageProcessingService::attachWebpThumbnails($images);
 
