@@ -17,6 +17,143 @@ class ImageProcessingService
     }
 
     /**
+     * Trim empty transparent margins from a PNG file on disk using PHP GD.
+     * Returns ['trimmed' => bool, 'width' => int, 'height' => int, 'size' => int].
+     */
+    public static function trimTransparentMargins(string $sourcePath, int $alphaThreshold = 125, int $padding = 1): array
+    {
+        if (!function_exists('imagecreatefromstring') || !is_file($sourcePath)) {
+            return ['trimmed' => false];
+        }
+
+        if (str_ends_with(strtolower($sourcePath), '.svg')) {
+            return ['trimmed' => false];
+        }
+
+        $raw = @file_get_contents($sourcePath);
+        if ($raw === false) {
+            return ['trimmed' => false];
+        }
+
+        $src = @imagecreatefromstring($raw);
+        if (!$src) {
+            return ['trimmed' => false];
+        }
+
+        if (!imageistruecolor($src)) {
+            imagepalettetotruecolor($src);
+        }
+
+        $w = imagesx($src);
+        $h = imagesy($src);
+        if ($w <= 1 || $h <= 1) {
+            imagedestroy($src);
+            return ['trimmed' => false];
+        }
+
+        // Scan inward from each edge to find the tightest non-transparent bounding box
+        $minY = $h;
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                $alpha = (imagecolorat($src, $x, $y) >> 24) & 0x7F;
+                if ($alpha < $alphaThreshold) {
+                    $minY = $y;
+                    break 2;
+                }
+            }
+        }
+
+        if ($minY >= $h) {
+            imagedestroy($src);
+            return ['trimmed' => false];
+        }
+
+        $maxY = $minY;
+        for ($y = $h - 1; $y >= $minY; $y--) {
+            for ($x = 0; $x < $w; $x++) {
+                $alpha = (imagecolorat($src, $x, $y) >> 24) & 0x7F;
+                if ($alpha < $alphaThreshold) {
+                    $maxY = $y;
+                    break 2;
+                }
+            }
+        }
+
+        $minX = $w;
+        for ($x = 0; $x < $w; $x++) {
+            for ($y = $minY; $y <= $maxY; $y++) {
+                $alpha = (imagecolorat($src, $x, $y) >> 24) & 0x7F;
+                if ($alpha < $alphaThreshold) {
+                    $minX = $x;
+                    break 2;
+                }
+            }
+        }
+
+        $maxX = $minX;
+        for ($x = $w - 1; $x >= $minX; $x--) {
+            for ($y = $minY; $y <= $maxY; $y++) {
+                $alpha = (imagecolorat($src, $x, $y) >> 24) & 0x7F;
+                if ($alpha < $alphaThreshold) {
+                    $maxX = $x;
+                    break 2;
+                }
+            }
+        }
+
+        if ($padding > 0) {
+            $minX = max(0, $minX - $padding);
+            $minY = max(0, $minY - $padding);
+            $maxX = min($w - 1, $maxX + $padding);
+            $maxY = min($h - 1, $maxY + $padding);
+        }
+
+        $cropW = $maxX - $minX + 1;
+        $cropH = $maxY - $minY + 1;
+
+        if ($minX === 0 && $minY === 0 && $cropW === $w && $cropH === $h) {
+            imagedestroy($src);
+            return ['trimmed' => false];
+        }
+
+        $cropped = imagecreatetruecolor($cropW, $cropH);
+        if (!$cropped) {
+            imagedestroy($src);
+            return ['trimmed' => false];
+        }
+
+        imagealphablending($cropped, false);
+        imagesavealpha($cropped, true);
+        $transparent = imagecolorallocatealpha($cropped, 0, 0, 0, 127);
+        imagefilledrectangle($cropped, 0, 0, $cropW, $cropH, $transparent);
+        imagecopy($cropped, $src, 0, 0, $minX, $minY, $cropW, $cropH);
+
+        $tmpPath = $sourcePath . '.trim.tmp.png';
+        $saved = @imagepng($cropped, $tmpPath, 6);
+
+        imagedestroy($src);
+        imagedestroy($cropped);
+
+        if (!$saved || !is_file($tmpPath) || (@filesize($tmpPath) ?: 0) === 0) {
+            @unlink($tmpPath);
+            return ['trimmed' => false];
+        }
+
+        if (!@rename($tmpPath, $sourcePath)) {
+            @unlink($tmpPath);
+            return ['trimmed' => false];
+        }
+
+        clearstatcache(true, $sourcePath);
+        return [
+            'trimmed' => true,
+            'width' => $cropW,
+            'height' => $cropH,
+            'size' => @filesize($sourcePath) ?: 0,
+        ];
+    }
+
+    /**
      * Generate a flattened checkerboard JPG preview using PHP GD.
      */
     public static function generateCheckerboardPreview(string $sourcePath, string $destPath, int $width, int $height): bool

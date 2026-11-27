@@ -878,6 +878,44 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
         }));
     }, []);
 
+    const startDeleteBatch = useCallback((total, firstName = 'Deleting...', firstPreview = null) => {
+        if (processingRef.current) return;
+        modeRef.current = 'deleting';
+        setJob({
+            active: true,
+            status: 'running',
+            mode: 'deleting',
+            total: Math.max(1, Number(total) || 1),
+            completed: 0,
+            succeeded: 0,
+            failed: 0,
+            currentFileName: firstName,
+            currentPreview: firstPreview,
+        });
+        setIsMinimized(false);
+    }, []);
+
+    const stepDeleteBatch = useCallback(({ completed, succeeded, failed, currentFileName, currentPreview }) => {
+        setJob((prev) => ({
+            ...prev,
+            completed,
+            succeeded,
+            failed,
+            ...(currentFileName !== undefined ? { currentFileName } : {}),
+            ...(currentPreview !== undefined ? { currentPreview } : {}),
+        }));
+    }, []);
+
+    const completeDeleteBatch = useCallback(({ succeeded, failed }) => {
+        setJob((prev) => ({
+            ...prev,
+            status: 'completed',
+            completed: prev.total,
+            succeeded,
+            failed,
+        }));
+    }, []);
+
     return (
         <UploadManagerContext.Provider
             value={{
@@ -893,6 +931,9 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                 startUpdateBatch,
                 stepUpdateBatch,
                 completeUpdateBatch,
+                startDeleteBatch,
+                stepDeleteBatch,
+                completeDeleteBatch,
                 retryFailedUpload,
                 replaceFailedUpload,
                 retryAllFailedUploads,
@@ -1359,7 +1400,9 @@ export function FloatingUploadTracker() {
     const strokeDashoffset = circumference - (displayRingPercent / 100) * circumference;
 
     const ringColor = isRunning
-        ? '#3b82f6'
+        ? job.mode === 'deleting'
+            ? '#f43f5e'
+            : '#3b82f6'
         : hasErrors
             ? '#f59e0b'
             : '#10b981';
@@ -1370,11 +1413,15 @@ export function FloatingUploadTracker() {
               ? 'Uploading...'
               : job.mode === 'updating'
               ? 'Updating...'
+              : job.mode === 'deleting'
+              ? 'Deleting...'
               : 'Publishing...')
         : job.mode === 'staging'
             ? 'Upload complete'
             : job.mode === 'updating'
             ? 'Updates saved'
+            : job.mode === 'deleting'
+            ? 'Deletion complete'
             : 'Publishing complete';
 
     const countSummary = isRunning
@@ -1383,10 +1430,14 @@ export function FloatingUploadTracker() {
                   ? 'uploading'
                   : job.mode === 'updating'
                   ? 'updating'
+                  : job.mode === 'deleting'
+                  ? 'deleting'
                   : 'publishing'
           }${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'updating'
         ? `${job.succeeded} updated${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
+        : job.mode === 'deleting'
+        ? `${job.succeeded} deleted${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'publishing'
         ? `${job.succeeded} published${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : `${job.succeeded} uploaded${job.failed > 0 ? ` · ${job.failed} failed` : ''}`;
@@ -1567,7 +1618,7 @@ export function FloatingUploadTracker() {
                                 </span>
 
                                 <div className="flex items-center gap-0.5 flex-shrink-0">
-                                    {isRunning && (
+                                    {isRunning && (job.mode === 'staging' || job.mode === 'publishing') && (
                                         <button
                                             type="button"
                                             data-no-drag="true"
@@ -1606,7 +1657,9 @@ export function FloatingUploadTracker() {
                                 <div
                                     className={`h-full rounded-full ${
                                         isRunning
-                                            ? 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500 transition-all duration-300 ease-out'
+                                            ? job.mode === 'deleting'
+                                                ? 'bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 transition-all duration-300 ease-out'
+                                                : 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500 transition-all duration-300 ease-out'
                                             : hasErrors
                                             ? 'bg-amber-500'
                                             : 'bg-emerald-500'

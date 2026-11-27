@@ -276,6 +276,11 @@ class ImageApiController extends Controller
 
             $file->move($uploadDir, $filename);
 
+            $trimResult = ImageProcessingService::trimTransparentMargins($filepath);
+            if (!empty($trimResult['trimmed']) && !empty($trimResult['size'])) {
+                $fileSize = $trimResult['size'];
+            }
+
             [$width, $height] = ImageProcessingService::getDimensions($filepath);
             $previewFilename = "preview-{$filename}.jpg";
             $previewFilepath = $uploadDir . '/' . $previewFilename;
@@ -517,6 +522,23 @@ class ImageApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Forbidden: Missing permission to empty trash.'], 403);
         }
 
+        $limit = $request->input('limit');
+        if ($limit !== null) {
+            $batchSize = max(1, min(100, (int) $limit));
+            $trashed = Image::onlyTrashed()->limit($batchSize)->get();
+            foreach ($trashed as $img) {
+                TrashService::permanentlyDeleteImage($img);
+            }
+            $remaining = Image::onlyTrashed()->count();
+
+            return response()->json([
+                'success' => true,
+                'purgedCount' => $trashed->count(),
+                'remaining' => $remaining,
+                'done' => $remaining === 0 || $trashed->count() === 0,
+            ]);
+        }
+
         $trashed = Image::onlyTrashed()->get();
         foreach ($trashed as $img) {
             TrashService::permanentlyDeleteImage($img);
@@ -565,6 +587,98 @@ class ImageApiController extends Controller
             'processed' => $missing->count(),
             'generated' => $generated,
             'skipped' => $skipped,
+        ]);
+    }
+
+    public function trimExistingImages(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (!TeamService::hasAnyPermission($session, ['manage_general_settings', 'manage_data_seo', 'upload_images'])) {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+
+        $offset = max(0, (int) $request->input('offset', 0));
+        $limit = max(1, min(50, (int) $request->input('limit', 20)));
+
+        $total = Image::query()->count();
+        $batch = Image::query()
+            ->orderBy('id')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        $trimmed = 0;
+        $unchanged = 0;
+        $skipped = 0;
+
+        foreach ($batch as $img) {
+            $rawPath = (string) ($img->path ?? '');
+            if ($rawPath === '' || str_ends_with(strtolower($rawPath), '.svg')) {
+                $skipped++;
+                continue;
+            }
+
+            $src = public_path('/' . ltrim($rawPath, '/'));
+            if (!is_file($src)) {
+                $skipped++;
+                continue;
+            }
+
+            $trimResult = ImageProcessingService::trimTransparentMargins($src);
+            if (empty($trimResult['trimmed'])) {
+                $unchanged++;
+                continue;
+            }
+
+            $newW = (int) $trimResult['width'];
+            $newH = (int) $trimResult['height'];
+            $img->width = $newW;
+            $img->height = $newH;
+            if (!empty($trimResult['size'])) {
+                $img->size = (int) $trimResult['size'];
+            }
+
+            $dir = dirname($src);
+            $relDir = rtrim(str_replace('\\', '/', dirname('/' . ltrim($rawPath, '/'))), '/');
+            $baseName = pathinfo($src, PATHINFO_FILENAME);
+
+            if (!empty($img->previewPath)) {
+                $previewDest = public_path('/' . ltrim((string) $img->previewPath, '/'));
+                ImageProcessingService::generateCheckerboardPreview($src, $previewDest, $newW, $newH);
+            }
+
+            $oldThumbRel = (string) ($img->thumbPath ?? '');
+            $thumbExt = function_exists('imagewebp') ? 'webp' : 'png';
+            $thumbName = "thumb-{$baseName}-" . time() . ".{$thumbExt}";
+            $thumbDest = $dir . '/' . $thumbName;
+            if (ImageProcessingService::generateThumbnail($src, $thumbDest, 360, 82)) {
+                $img->thumbPath = "{$relDir}/{$thumbName}";
+                if ($oldThumbRel !== '' && $oldThumbRel !== $img->thumbPath) {
+                    $oldThumbFile = public_path('/' . ltrim($oldThumbRel, '/'));
+                    if (is_file($oldThumbFile)) {
+                        @unlink($oldThumbFile);
+                    }
+                }
+            }
+
+            $luminanceResult = ImageProcessingService::calculateLuminance($src);
+            $img->luminance = $luminanceResult['luminance'];
+            $img->saveQuietly();
+            $trimmed++;
+        }
+
+        $nextOffset = $offset + $batch->count();
+        $done = $batch->count() === 0 || $nextOffset >= $total;
+
+        return response()->json([
+            'success' => true,
+            'processed' => $batch->count(),
+            'trimmed' => $trimmed,
+            'unchanged' => $unchanged,
+            'skipped' => $skipped,
+            'nextOffset' => $nextOffset,
+            'total' => $total,
+            'done' => $done,
         ]);
     }
 

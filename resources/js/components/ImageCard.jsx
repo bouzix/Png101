@@ -84,9 +84,12 @@ const ImageCard = ({ src, image, luminance, contrastBgDark, contrastBgLight }) =
                         alt={resolvedAlt}
                         loading="lazy"
                         decoding="async"
+                        draggable={false}
+                        onDragStart={(e) => e.preventDefault()}
+                        onContextMenu={(e) => e.preventDefault()}
                         onLoad={() => setImgLoaded(true)}
                         onError={() => setImgError(true)}
-                        className={`w-full h-full object-contain transform group-hover:scale-110 transition-all duration-300 ${
+                        className={`w-full h-full object-contain pointer-events-none select-none transform group-hover:scale-110 transition-all duration-300 ${
                             imgLoaded ? 'opacity-100' : 'opacity-0'
                         }`}
                     />

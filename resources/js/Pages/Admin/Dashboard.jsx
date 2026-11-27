@@ -81,6 +81,9 @@ export default function Dashboard() {
         setUploadLimits,
         startStagingUpload,
         startPublishingBatch,
+        startDeleteBatch,
+        stepDeleteBatch,
+        completeDeleteBatch,
         retryFailedUpload,
         replaceFailedUpload,
         retryAllFailedUploads,
@@ -293,24 +296,60 @@ export default function Dashboard() {
             onConfirm: async () => {
                 setDeleting(true);
                 const idsToDelete = selected.map(f => f.id);
-                try {
-                    const res = await fetch('/api/images/delete', {
-                        method: 'DELETE',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ ids: idsToDelete }),
-                    });
+                startDeleteBatch(
+                    idsToDelete.length,
+                    selected[0]?.name || 'Deleting...',
+                    selected[0]?.preview || null
+                );
 
-                    if (res.ok) {
-                        setStagedFiles(prev => prev.filter(f => !idsToDelete.includes(f.id)));
-                        removeBulkEditItems(idsToDelete);
+                let succeeded = 0;
+                let failed = 0;
+                const deletedIds = [];
+                const chunkSize = 50;
+
+                try {
+                    for (let i = 0; i < idsToDelete.length; i += chunkSize) {
+                        const chunk = idsToDelete.slice(i, i + chunkSize);
+                        const lastItem = selected[Math.min(i + chunk.length - 1, selected.length - 1)];
+                        try {
+                            const res = await fetch('/api/images/delete', {
+                                method: 'DELETE',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ ids: chunk }),
+                            });
+                            if (res.ok) {
+                                succeeded += chunk.length;
+                                deletedIds.push(...chunk);
+                            } else {
+                                failed += chunk.length;
+                            }
+                        } catch {
+                            failed += chunk.length;
+                        }
+                        stepDeleteBatch({
+                            completed: Math.min(i + chunk.length, idsToDelete.length),
+                            succeeded,
+                            failed,
+                            currentFileName: lastItem?.name || 'Deleting...',
+                            currentPreview: lastItem?.preview || null,
+                        });
+                    }
+
+                    completeDeleteBatch({ succeeded, failed });
+
+                    if (deletedIds.length > 0) {
+                        const deletedSet = new Set(deletedIds);
+                        setStagedFiles(prev => prev.filter(f => !deletedSet.has(f.id)));
+                        removeBulkEditItems(deletedIds);
                         toast.success(
-                            `Deleted ${idsToDelete.length} ${idsToDelete.length === 1 ? 'image' : 'images'} successfully`
+                            `Deleted ${deletedIds.length} ${deletedIds.length === 1 ? 'image' : 'images'} successfully`
                         );
                     } else {
                         toast.error('Failed to delete selected images');
                     }
                 } catch (error) {
                     console.error('Delete failed:', error);
+                    completeDeleteBatch({ succeeded, failed: idsToDelete.length - succeeded });
                     toast.error('An error occurred while deleting images');
                 } finally {
                     setDeleting(false);

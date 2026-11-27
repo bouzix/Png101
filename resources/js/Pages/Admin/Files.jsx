@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AssetCard from '@/components/admin/AssetCard';
 import { useBulkEdit } from '@/components/admin/BulkEditSidebar';
+import { useUploadManager } from '@/components/admin/UploadManager';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
 import Pagination from '@/components/ui/Pagination';
 import StudioSelect from '@/components/ui/StudioSelect';
@@ -38,6 +39,12 @@ export default function AdminFiles() {
         endDraggingItems,
         subscribe: subscribeBulkEdit,
     } = useBulkEdit();
+
+    const {
+        startDeleteBatch,
+        stepDeleteBatch,
+        completeDeleteBatch,
+    } = useUploadManager();
 
     const bulkEditIdSet = useMemo(
         () => new Set((bulkEditItems || []).map((item) => item.id)),
@@ -305,17 +312,55 @@ export default function AdminFiles() {
     const handleDelete = async () => {
         if (selectedIds.length === 0) return;
 
-        setLoading(true);
-        try {
-            const res = await fetch('/api/images/delete', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ids: selectedIds })
-            });
+        const idsToDelete = [...selectedIds];
+        const itemsById = new Map(images.map((img) => [img.id, img]));
+        const firstItem = itemsById.get(idsToDelete[0]);
+        startDeleteBatch(
+            idsToDelete.length,
+            firstItem?.name || firstItem?.filename || 'Moving to Trash...',
+            firstItem?.thumbPath || firstItem?.path || null
+        );
 
-            if (res.ok) {
-                setImages(prev => prev.filter(img => !selectedIds.includes(img.id)));
-                removeBulkEditItems(selectedIds);
+        setLoading(true);
+        let succeeded = 0;
+        let failed = 0;
+        const deletedIds = [];
+        const chunkSize = 50;
+
+        try {
+            for (let i = 0; i < idsToDelete.length; i += chunkSize) {
+                const chunk = idsToDelete.slice(i, i + chunkSize);
+                const lastItem = itemsById.get(chunk[chunk.length - 1]);
+                try {
+                    const res = await fetch('/api/images/delete', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ids: chunk }),
+                    });
+                    if (res.ok) {
+                        succeeded += chunk.length;
+                        deletedIds.push(...chunk);
+                    } else {
+                        failed += chunk.length;
+                    }
+                } catch {
+                    failed += chunk.length;
+                }
+                stepDeleteBatch({
+                    completed: Math.min(i + chunk.length, idsToDelete.length),
+                    succeeded,
+                    failed,
+                    currentFileName: lastItem?.name || lastItem?.filename || 'Moving to Trash...',
+                    currentPreview: lastItem?.thumbPath || lastItem?.path || null,
+                });
+            }
+
+            completeDeleteBatch({ succeeded, failed });
+
+            if (deletedIds.length > 0) {
+                const deletedSet = new Set(deletedIds);
+                setImages((prev) => prev.filter((img) => !deletedSet.has(img.id)));
+                removeBulkEditItems(deletedIds);
                 setSelectedIds([]);
                 fetchTrash();
                 toast.success('Moved selected image(s) to Trash Bin');
@@ -324,6 +369,7 @@ export default function AdminFiles() {
             }
         } catch (error) {
             console.error('Delete failed', error);
+            completeDeleteBatch({ succeeded, failed: idsToDelete.length - succeeded });
             toast.error('Delete failed: Network or server error');
         } finally {
             setLoading(false);
@@ -356,21 +402,62 @@ export default function AdminFiles() {
 
     const handlePermanentDelete = async (idsToPurge = selectedIds) => {
         if (!idsToPurge.length) return;
+
+        const purgeList = [...idsToPurge];
+        const itemsById = new Map(trashedImages.map((img) => [img.id, img]));
+        const firstItem = itemsById.get(purgeList[0]);
+        startDeleteBatch(
+            purgeList.length,
+            firstItem?.name || firstItem?.filename || 'Deleting permanently...',
+            firstItem?.thumbPath || firstItem?.path || null
+        );
+
         setLoading(true);
+        let succeeded = 0;
+        let failed = 0;
+        const purgedIds = [];
+        const chunkSize = 25;
+
         try {
-            const res = await fetch('/api/images/trash', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ids: idsToPurge }),
-            });
-            if (res.ok) {
-                setTrashedImages((prev) => prev.filter((img) => !idsToPurge.includes(img.id)));
+            for (let i = 0; i < purgeList.length; i += chunkSize) {
+                const chunk = purgeList.slice(i, i + chunkSize);
+                const lastItem = itemsById.get(chunk[chunk.length - 1]);
+                try {
+                    const res = await fetch('/api/images/trash', {
+                        method: 'DELETE',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ids: chunk }),
+                    });
+                    if (res.ok) {
+                        succeeded += chunk.length;
+                        purgedIds.push(...chunk);
+                    } else {
+                        failed += chunk.length;
+                    }
+                } catch {
+                    failed += chunk.length;
+                }
+                stepDeleteBatch({
+                    completed: Math.min(i + chunk.length, purgeList.length),
+                    succeeded,
+                    failed,
+                    currentFileName: lastItem?.name || lastItem?.filename || 'Deleting permanently...',
+                    currentPreview: lastItem?.thumbPath || lastItem?.path || null,
+                });
+            }
+
+            completeDeleteBatch({ succeeded, failed });
+
+            if (purgedIds.length > 0) {
+                const purgedSet = new Set(purgedIds);
+                setTrashedImages((prev) => prev.filter((img) => !purgedSet.has(img.id)));
                 setSelectedIds([]);
-                toast.success(`Permanently deleted ${idsToPurge.length} image(s) from disk`);
+                toast.success(`Permanently deleted ${purgedIds.length} image(s) from disk`);
             } else {
                 toast.error('Failed to permanently delete images');
             }
         } catch {
+            completeDeleteBatch({ succeeded, failed: purgeList.length - succeeded });
             toast.error('Network error while permanently deleting images');
         } finally {
             setLoading(false);
@@ -378,17 +465,55 @@ export default function AdminFiles() {
     };
 
     const handleEmptyTrash = async () => {
+        const totalToEmpty = Math.max(1, trashedImages.length);
+        const firstItem = trashedImages[0];
+        startDeleteBatch(
+            totalToEmpty,
+            'Emptying Trash Bin...',
+            firstItem?.thumbPath || firstItem?.path || null
+        );
+
         setLoading(true);
+        let deletedTotal = 0;
+        let failed = 0;
+
         try {
-            const res = await fetch('/api/images/trash/empty', { method: 'DELETE' });
-            if (res.ok) {
-                setTrashedImages([]);
-                setSelectedIds([]);
-                toast.success('Trash Bin emptied completely');
-            } else {
-                toast.error('Failed to empty Trash Bin');
+            while (true) {
+                const res = await fetch('/api/images/trash/empty', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ limit: 25 }),
+                });
+                if (!res.ok) {
+                    failed = Math.max(1, totalToEmpty - deletedTotal);
+                    toast.error('Failed to empty Trash Bin');
+                    break;
+                }
+                const data = await res.json();
+                deletedTotal += Number(data?.purgedCount || 0);
+                const remaining = Number(data?.remaining || 0);
+                stepDeleteBatch({
+                    completed: Math.min(deletedTotal, totalToEmpty),
+                    succeeded: deletedTotal,
+                    failed: 0,
+                    currentFileName: `Emptying Trash (${remaining} remaining)...`,
+                    currentPreview: null,
+                });
+
+                if (data?.done) {
+                    setTrashedImages([]);
+                    setSelectedIds([]);
+                    toast.success('Trash Bin emptied completely');
+                    break;
+                }
+            }
+
+            completeDeleteBatch({ succeeded: deletedTotal, failed });
+            if (failed > 0) {
+                fetchTrash();
             }
         } catch {
+            completeDeleteBatch({ succeeded: deletedTotal, failed: Math.max(1, totalToEmpty - deletedTotal) });
             toast.error('Network error while emptying Trash Bin');
         } finally {
             setLoading(false);

@@ -17,6 +17,7 @@ import {
     CheckCircle2,
     Sparkles,
     Layers,
+    Crop,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 
@@ -32,6 +33,7 @@ const DAYS_OF_WEEK = [
 
 export default function DataManagementPage() {
     const [loadingAction, setLoadingAction] = useState(null);
+    const [trimProgress, setTrimProgress] = useState({ processed: 0, total: 0, trimmed: 0 });
     const [confirmDialog, setConfirmDialog] = useState({
         isOpen: false,
         title: '',
@@ -125,6 +127,53 @@ export default function DataManagementPage() {
         } catch (error) {
             console.error('Error clearing uploads:', error);
             toast.error('An error occurred.');
+        } finally {
+            setLoadingAction(null);
+        }
+    };
+
+    const handleTrimExistingImages = async () => {
+        setLoadingAction('trim');
+        setTrimProgress({ processed: 0, total: 0, trimmed: 0 });
+
+        let offset = 0;
+        let totalTrimmed = 0;
+        let totalProcessed = 0;
+
+        try {
+            while (true) {
+                const res = await fetch('/api/images/trim-existing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ offset, limit: 20 }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data?.success) {
+                    toast.error(data?.error || 'Failed to trim existing images.');
+                    break;
+                }
+
+                totalTrimmed += Number(data.trimmed || 0);
+                totalProcessed = Number(data.nextOffset || offset);
+                const total = Number(data.total || 0);
+                setTrimProgress({
+                    processed: Math.min(totalProcessed, total),
+                    total,
+                    trimmed: totalTrimmed,
+                });
+
+                if (data.done) {
+                    toast.success(
+                        `Finished scanning ${total} image${total === 1 ? '' : 's'}: trimmed ${totalTrimmed} PNG${totalTrimmed === 1 ? '' : 's'}.`
+                    );
+                    break;
+                }
+
+                offset = totalProcessed;
+            }
+        } catch (error) {
+            console.error('Error trimming existing images:', error);
+            toast.error('An error occurred while trimming images.');
         } finally {
             setLoadingAction(null);
         }
@@ -323,6 +372,47 @@ export default function DataManagementPage() {
                     </div>
 
                     <div className="p-6 space-y-4">
+                        {/* Trim Transparent PNG Margins Row */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-card-border rounded-xl">
+                            <div className="flex items-start gap-3">
+                                <div className="p-2 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5">
+                                    <Crop className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-foreground">Trim Transparent PNG Margins</h3>
+                                    <p className="text-xs text-foreground/50 mt-0.5">
+                                        Crops empty transparent borders from all already uploaded PNGs, updates dimensions, and regenerates thumbnails &amp; previews.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setConfirmDialog({
+                                        isOpen: true,
+                                        title: 'Trim All Existing PNGs',
+                                        message:
+                                            'Scan all already uploaded PNG files, crop empty transparent borders around them, and regenerate their thumbnails & previews?',
+                                        confirmText: 'Trim All Images',
+                                        type: 'warning',
+                                        onConfirm: handleTrimExistingImages,
+                                    })
+                                }
+                                disabled={loadingAction !== null}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-primary-glow/15 text-primary-glow hover:bg-primary-glow/25 border border-primary-glow/25 rounded-xl text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer self-start sm:self-auto shrink-0"
+                            >
+                                <Crop className="w-3.5 h-3.5" />
+                                <span>
+                                    {loadingAction === 'trim'
+                                        ? trimProgress.total > 0
+                                            ? `Trimming (${trimProgress.processed}/${trimProgress.total})...`
+                                            : 'Trimming...'
+                                        : 'Trim All Images'}
+                                </span>
+                            </button>
+                        </div>
+
                         {/* Clear Database Images Row */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-card-border rounded-xl">
                             <div className="flex items-start gap-3">
@@ -764,9 +854,9 @@ export default function DataManagementPage() {
                     onConfirm={confirmDialog.onConfirm}
                     title={confirmDialog.title}
                     message={confirmDialog.message}
-                    confirmText="Yes, Delete"
+                    confirmText={confirmDialog.confirmText || 'Yes, Delete'}
                     cancelText="Cancel"
-                    type="danger"
+                    type={confirmDialog.type || 'danger'}
                 />
             </div>
         </AdminLayout>
