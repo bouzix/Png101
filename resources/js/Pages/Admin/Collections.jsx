@@ -237,7 +237,7 @@ export default function AdminCollectionsPage() {
         <AdminLayout>
             <Head title="Collections - Admin" />
             <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                <div className="flex flex-row items-center justify-between gap-3 sm:gap-4">
                     <div>
                         <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2.5">
                             <Layers className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
@@ -248,25 +248,26 @@ export default function AdminCollectionsPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <a
                             href="/collections"
                             target="_blank"
                             rel="noreferrer"
                             title="Public Directory"
-                            className="flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-card-bg hover:bg-white/5 text-foreground font-semibold text-xs sm:text-sm border border-card-border hover:border-primary-glow/50 transition-all shadow-lg cursor-pointer"
+                            aria-label="Public Directory"
+                            className="flex items-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-card-bg hover:bg-white/5 text-foreground font-semibold text-xs sm:text-sm border border-card-border hover:border-primary-glow/50 transition-all shadow-lg cursor-pointer"
                         >
                             <ExternalLink className="w-4 h-4 text-primary-glow" />
-                            <span className="sm:hidden">Public</span>
                             <span className="hidden sm:inline">Public Directory</span>
                         </a>
 
                         <button
                             onClick={() => setIsCreateOpen(true)}
-                            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/30 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                            title="Create Collection"
+                            aria-label="Create Collection"
+                            className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-lg shadow-blue-600/30 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
                         >
                             <Plus className="w-4 h-4 stroke-[2.5]" />
-                            <span className="sm:hidden">New</span>
                             <span className="hidden sm:inline">Create Collection</span>
                         </button>
                     </div>
@@ -325,9 +326,9 @@ export default function AdminCollectionsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end w-full md:w-auto gap-2">
-                        <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                        <div className="w-full sm:w-auto flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
                             {/* Per Page Dropdown (coherent with Filter & Row dropdowns) */}
-                            <div className="relative" ref={perPageMenuRef}>
+                            <div className="relative shrink-0" ref={perPageMenuRef}>
                                 <button
                                     type="button"
                                     onClick={() => setIsPerPageMenuOpen((prev) => !prev)}
@@ -338,7 +339,7 @@ export default function AdminCollectionsPage() {
                                             : 'bg-card-bg text-foreground hover:text-primary-glow shadow-sm'
                                     }`}
                                 >
-                                    <span className="text-[11px] font-semibold opacity-60">
+                                    <span className="hidden lg:inline text-[11px] font-semibold opacity-60">
                                         Per page:
                                     </span>
                                     <span>{itemsPerPage}</span>
@@ -371,21 +372,23 @@ export default function AdminCollectionsPage() {
                                 )}
                             </div>
                             {/* Filter Dropdown (All, Smart, Manual, Featured, Drafts) */}
-                            <div className="relative" ref={filterMenuRef}>
+                            <div className="relative flex-1 sm:flex-none" ref={filterMenuRef}>
                                 <button
                                     type="button"
                                     onClick={() => setIsFilterMenuOpen((prev) => !prev)}
                                     title={`Filter: ${activeFilterMeta.label} (${activeFilterMeta.count})`}
-                                    className={`h-7 px-2.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                    className={`w-full sm:w-auto h-7 px-2.5 rounded-lg text-xs font-bold flex items-center justify-between sm:justify-start gap-1.5 transition-all cursor-pointer ${
                                         filterTab !== 'all' || isFilterMenuOpen
                                             ? 'bg-primary-glow text-white shadow-sm'
                                             : 'bg-card-bg text-foreground hover:text-primary-glow shadow-sm'
                                     }`}
                                 >
-                                    <ActiveFilterIcon className="w-3.5 h-3.5 shrink-0" />
-                                    <span>{activeFilterMeta.label}</span>
-                                    <span className="text-[10px] opacity-75">
-                                        ({activeFilterMeta.count})
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <ActiveFilterIcon className="w-3.5 h-3.5 shrink-0" />
+                                        <span>{activeFilterMeta.label}</span>
+                                        <span className="text-[10px] opacity-75">
+                                            ({activeFilterMeta.count})
+                                        </span>
                                     </span>
                                     <ChevronDown className="w-3 h-3 opacity-70" />
                                 </button>
