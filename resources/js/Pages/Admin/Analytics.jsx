@@ -313,20 +313,21 @@ export default function AnalyticsPage() {
             <Head title="Analytics & Telemetry - Png101 Admin" />
             <div className="space-y-8 animate-in fade-in duration-300">
                 {/* Page Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                <div className="flex flex-row items-center justify-between gap-3 sm:gap-4">
                     <div>
                         <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.75} stroke="currentColor" className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" />
                             </svg>
-                            <span>Analytics &amp; Telemetry</span>
+                            <span className="sm:hidden">Analytics</span>
+                            <span className="hidden sm:inline">Analytics &amp; Telemetry</span>
                         </h1>
                         <p className="hidden xl:block text-sm text-foreground/55 mt-1">
                             Comprehensive tracking of asset downloads, views, search behavior, and audience insights.
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                    <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                         <button
                             onClick={handleRefreshAll}
                             disabled={isRefreshing}
@@ -434,12 +435,12 @@ export default function AnalyticsPage() {
                         </div>
 
                         {/* Time Range Pill Switcher */}
-                        <div className="flex items-center gap-1 bg-card-header-bg border border-card-border p-1 rounded-xl self-start sm:self-auto">
+                        <div className="flex items-center gap-1 bg-card-header-bg border border-card-border p-1 rounded-xl w-full sm:w-auto">
                             {TIME_RANGES.map((tr) => (
                                 <button
                                     key={tr.key}
                                     onClick={() => setChartTimeRange(tr.key)}
-                                    className={`h-7 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${chartTimeRange === tr.key
+                                    className={`flex-1 sm:flex-none h-7 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${chartTimeRange === tr.key
                                             ? 'bg-primary-glow text-white shadow-sm'
                                             : 'bg-card-bg text-foreground/70 hover:text-primary-glow shadow-sm'
                                         }`}

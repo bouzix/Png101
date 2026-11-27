@@ -11,7 +11,6 @@ import {
     Square,
     Trash2,
     Loader2,
-    CheckCircle2,
     Copy,
     X,
     Sparkles,
@@ -87,7 +86,6 @@ export default function Dashboard() {
         retryAllFailedUploads,
         removeFailedUpload,
         clearFailedUploads,
-        requestStopUpload,
         subscribe,
     } = useUploadManager();
 
@@ -347,7 +345,6 @@ export default function Dashboard() {
 
     const selectedFiles = stagedFiles.filter(f => f.isSelected);
     const readyToUploadCount = stagedFiles.filter(f => f.isSelected && f.hasMetadata).length;
-    const progressPercent = progress.total > 0 ? Math.round((progress.completed / progress.total) * 100) : 0;
 
     const retryableFailedCount = failedUploads.filter((f) => f.canRetry).length;
     const fixRequiredFailedCount = failedUploads.length - retryableFailedCount;
@@ -417,72 +414,6 @@ export default function Dashboard() {
                 <div className="mb-8">
                     <DropZone onFilesDropped={handleFilesDropped} />
                 </div>
-
-                {progress.active && (
-                    <div className="mb-8 bg-card-bg border border-card-border rounded-xl p-5 shadow-xl animate-in fade-in duration-200">
-                        <div className="flex items-center justify-between gap-4 mb-3">
-                            <div className="flex items-center gap-3 min-w-0">
-                                {progress.completed < progress.total ? (
-                                    <div className="p-2 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 flex-shrink-0">
-                                        <Loader2 className="w-5 h-5 animate-spin" />
-                                    </div>
-                                ) : (
-                                    <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex-shrink-0">
-                                        <CheckCircle2 className="w-5 h-5" />
-                                    </div>
-                                )}
-                                <div className="min-w-0">
-                                    <div className="flex items-center gap-2">
-                                        <h3 className="text-sm font-bold text-foreground">
-                                            {progress.completed < progress.total
-                                                ? progress.mode === 'staging'
-                                                    ? 'Uploading Files...'
-                                                    : 'Publishing Images...'
-                                                : progress.mode === 'staging'
-                                                ? 'Batch Upload Complete!'
-                                                : 'Publishing Complete!'}
-                                        </h3>
-                                        <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
-                                            {progressPercent}%
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-foreground/60 truncate mt-0.5">
-                                        {progress.completed < progress.total
-                                            ? `Processing: ${progress.currentFileName}`
-                                            : `${progress.succeeded} succeeded${progress.failed > 0 ? `, ${progress.failed} failed` : ''}`}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center gap-3 flex-shrink-0">
-                                <div className="text-right">
-                                    <span className="text-sm font-bold text-foreground">
-                                        {progress.completed} / {progress.total}
-                                    </span>
-                                    <p className="text-xs text-foreground/50">files</p>
-                                </div>
-                                {progress.completed < progress.total && (
-                                    <button
-                                        type="button"
-                                        onClick={requestStopUpload}
-                                        title="Stop upload"
-                                        aria-label="Stop upload"
-                                        className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-500 cursor-pointer transition-colors"
-                                    >
-                                        <Square className="w-4 h-4 fill-current" />
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="w-full h-3 bg-background border border-card-border rounded-full overflow-hidden">
-                            <div
-                                className="h-full bg-gradient-to-r from-blue-600 to-primary-glow transition-all duration-300 ease-out rounded-full"
-                                style={{ width: `${progressPercent}%` }}
-                            />
-                        </div>
-                    </div>
-                )}
 
                 {failedUploads.length > 0 && (
                     <div className="mb-8 bg-rose-500/5 border border-rose-500/25 rounded-2xl p-5 space-y-4">

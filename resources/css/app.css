@@ -1093,3 +1093,23 @@ input[type="range"]:disabled {
 .studio-save-check {
   animation: studio-save-check-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+@keyframes uploadCheckSdo {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.upload-check-circle {
+  stroke-dasharray: 69.12 69.12;
+  stroke-dashoffset: 69.12;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+  animation: uploadCheckSdo 0.25s ease-in-out forwards;
+}
+
+.upload-check-mark {
+  stroke-dasharray: 14.2 14.2;
+  stroke-dashoffset: 14.2;
+  animation: uploadCheckSdo 0.25s ease-in-out 0.25s forwards;
+}

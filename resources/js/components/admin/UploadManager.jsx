@@ -9,7 +9,25 @@ import {
     X,
     Square,
     Image as ImageIcon,
+    Pencil,
 } from 'lucide-react';
+
+function AnimatedCheckIcon({ className = 'w-7 h-7', strokeColor = '#10b981' }) {
+    return (
+        <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+            <g
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            >
+                <circle className="upload-check-circle" cx="12" cy="12" r="11" />
+                <polyline className="upload-check-mark" points="7 12.5 10 15.5 17 8.5" />
+            </g>
+        </svg>
+    );
+}
 
 const UploadManagerContext = createContext(null);
 
@@ -185,6 +203,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
     const [failedUploads, setFailedUploads] = useState([]);
     const [uploadLimits, setUploadLimits] = useState(initialUploadLimits);
     const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+    const [lastStagedItems, setLastStagedItems] = useState([]);
 
     const queueRef = useRef([]);
     const processingRef = useRef(false);
@@ -194,6 +213,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
     const listenersRef = useRef(new Set());
     const failedUploadsRef = useRef([]);
     const uploadLimitsRef = useRef(initialUploadLimits);
+    const recentStagedItemsRef = useRef([]);
 
     // Adaptive concurrency state for batch runs
     const concurrencyRef = useRef(DEFAULT_CONCURRENCY);
@@ -282,6 +302,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                             contrastBgDark: data.image.contrastBgDark || null,
                             contrastBgLight: data.image.contrastBgLight || null,
                         };
+                        recentStagedItemsRef.current.push(stagedObj);
                         notifyStaged(stagedObj);
                         return { ok: true, serverPreview: data.image?.path || null };
                     }
@@ -526,6 +547,10 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
             return;
         }
 
+        if (activeMode === 'staging') {
+            setLastStagedItems([...recentStagedItemsRef.current]);
+        }
+
         setJob((prev) => ({
             ...prev,
             status: 'completed',
@@ -626,6 +651,8 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
             abortControllerRef.current = new AbortController();
             modeRef.current = 'staging';
             queueRef.current = validItems;
+            recentStagedItemsRef.current = [];
+            setLastStagedItems([]);
 
             setJob({
                 active: true,
@@ -813,17 +840,59 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
         setStopConfirmOpen(true);
     }, []);
 
+    const startUpdateBatch = useCallback((total, firstName = 'Updating...', firstPreview = null) => {
+        if (processingRef.current) return;
+        modeRef.current = 'updating';
+        setJob({
+            active: true,
+            status: 'running',
+            mode: 'updating',
+            total: Math.max(1, Number(total) || 1),
+            completed: 0,
+            succeeded: 0,
+            failed: 0,
+            currentFileName: firstName,
+            currentPreview: firstPreview,
+        });
+        setIsMinimized(false);
+    }, []);
+
+    const stepUpdateBatch = useCallback(({ completed, succeeded, failed, currentFileName, currentPreview }) => {
+        setJob((prev) => ({
+            ...prev,
+            completed,
+            succeeded,
+            failed,
+            ...(currentFileName !== undefined ? { currentFileName } : {}),
+            ...(currentPreview !== undefined ? { currentPreview } : {}),
+        }));
+    }, []);
+
+    const completeUpdateBatch = useCallback(({ succeeded, failed }) => {
+        setJob((prev) => ({
+            ...prev,
+            status: 'completed',
+            completed: prev.total,
+            succeeded,
+            failed,
+        }));
+    }, []);
+
     return (
         <UploadManagerContext.Provider
             value={{
                 job,
                 isMinimized,
                 setIsMinimized,
+                lastStagedItems,
                 failedUploads,
                 uploadLimits,
                 setUploadLimits,
                 startStagingUpload,
                 startPublishingBatch,
+                startUpdateBatch,
+                stepUpdateBatch,
+                completeUpdateBatch,
                 retryFailedUpload,
                 replaceFailedUpload,
                 retryAllFailedUploads,
@@ -855,6 +924,7 @@ export function FloatingUploadTracker() {
         job,
         isMinimized,
         setIsMinimized,
+        lastStagedItems,
         dismissJob,
         requestStopUpload,
         stopUpload,
@@ -867,9 +937,90 @@ export function FloatingUploadTracker() {
     const homePosRef = useRef(null);
     const dragSideRef = useRef(null);
     const suppressClickRef = useRef(false);
+    const closeTimerRef = useRef(null);
+    const remainingMsRef = useRef(0);
+    const totalMsRef = useRef(4500);
     const [pos, setPos] = useState(null);
     const [isDragging, setIsDragging] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+    const [isClosing, setIsClosing] = useState(false);
+    const [countdownProgress, setCountdownProgress] = useState(100);
     const [safeMinY, setSafeMinY] = useState(16);
+    const [isMobileViewport, setIsMobileViewport] = useState(
+        () => typeof window !== 'undefined' && window.innerWidth < 640
+    );
+
+    const triggerSmoothClose = useCallback(() => {
+        if (closeTimerRef.current) return;
+        setIsClosing(true);
+        closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
+            dismissJob();
+            setIsClosing(false);
+        }, 280);
+    }, [dismissJob]);
+
+    // Reset closing state when a new job becomes active or running
+    useEffect(() => {
+        if (!job.active || job.status === 'running') {
+            if (closeTimerRef.current) {
+                window.clearTimeout(closeTimerRef.current);
+                closeTimerRef.current = null;
+            }
+            setIsClosing(false);
+            setCountdownProgress(100);
+            const dur = job.mode === 'staging' ? 5500 : 4500;
+            totalMsRef.current = dur;
+            remainingMsRef.current = dur;
+        }
+    }, [job.active, job.status, job.mode]);
+
+    // Initialize reverse countdown when job reaches completed
+    useEffect(() => {
+        if (job.active && job.status === 'completed') {
+            const dur = job.mode === 'staging' ? 5500 : 4500;
+            totalMsRef.current = dur;
+            remainingMsRef.current = dur;
+            setCountdownProgress(100);
+        }
+    }, [job.active, job.status, job.mode]);
+
+    // Reverse countdown loop (pauses while hovered or dragging)
+    useEffect(() => {
+        if (!job.active || job.status !== 'completed' || isHovered || isDragging || isClosing) {
+            return;
+        }
+
+        let rafId = null;
+        let lastTs = performance.now();
+
+        const tick = (now) => {
+            const dt = now - lastTs;
+            lastTs = now;
+            remainingMsRef.current = Math.max(0, remainingMsRef.current - dt);
+            const pct = (remainingMsRef.current / Math.max(1, totalMsRef.current)) * 100;
+            setCountdownProgress(pct);
+
+            if (remainingMsRef.current <= 0) {
+                triggerSmoothClose();
+                return;
+            }
+            rafId = window.requestAnimationFrame(tick);
+        };
+
+        rafId = window.requestAnimationFrame(tick);
+        return () => {
+            if (rafId !== null) window.cancelAnimationFrame(rafId);
+        };
+    }, [job.active, job.status, isHovered, isDragging, isClosing, triggerSmoothClose]);
+
+    useEffect(() => {
+        return () => {
+            if (closeTimerRef.current) {
+                window.clearTimeout(closeTimerRef.current);
+            }
+        };
+    }, []);
 
     const getBounds = useCallback((minimized) => {
         if (typeof window === 'undefined') {
@@ -1196,12 +1347,16 @@ export function FloatingUploadTracker() {
 
     const percent = job.total > 0 ? Math.min(100, Math.round((job.completed / job.total) * 100)) : 0;
     const isRunning = job.status === 'running';
+    const isCompleted = job.status === 'completed';
     const hasErrors = job.failed > 0;
+    const allFailed = isCompleted && job.succeeded === 0 && job.failed > 0;
 
     // Circular progress ring math (r = 25 -> circumference = ~157.08)
+    // While running: fills forward (0 -> 100%). When completed: drains in reverse (100% -> 0%).
     const radius = 25;
     const circumference = 2 * Math.PI * radius;
-    const strokeDashoffset = circumference - (percent / 100) * circumference;
+    const displayRingPercent = isCompleted ? countdownProgress : percent;
+    const strokeDashoffset = circumference - (displayRingPercent / 100) * circumference;
 
     const ringColor = isRunning
         ? '#3b82f6'
@@ -1210,17 +1365,46 @@ export function FloatingUploadTracker() {
             : '#10b981';
 
     const titleText = isRunning
-        ? job.currentFileName || (job.mode === 'staging' ? 'Uploading...' : 'Publishing...')
+        ? job.currentFileName ||
+          (job.mode === 'staging'
+              ? 'Uploading...'
+              : job.mode === 'updating'
+              ? 'Updating...'
+              : 'Publishing...')
         : job.mode === 'staging'
             ? 'Upload complete'
+            : job.mode === 'updating'
+            ? 'Updates saved'
             : 'Publishing complete';
 
     const countSummary = isRunning
-        ? `${job.completed} / ${job.total} ${job.mode === 'staging' ? 'uploading' : 'publishing'}${job.failed > 0 ? ` · ${job.failed} failed` : ''
-        }`
+        ? `${job.completed} / ${job.total} ${
+              job.mode === 'staging'
+                  ? 'uploading'
+                  : job.mode === 'updating'
+                  ? 'updating'
+                  : 'publishing'
+          }${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
+        : job.mode === 'updating'
+        ? `${job.succeeded} updated${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
+        : job.mode === 'publishing'
+        ? `${job.succeeded} published${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : `${job.succeeded} uploaded${job.failed > 0 ? ` · ${job.failed} failed` : ''}`;
 
-    const isMobileViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+    const handleOpenBulkEditForStaged = (e) => {
+        e.stopPropagation();
+        if (lastStagedItems.length > 0) {
+            window.dispatchEvent(
+                new CustomEvent('png101:open-bulk-edit-staged', {
+                    detail: { items: lastStagedItems },
+                })
+            );
+        }
+        triggerSmoothClose();
+    };
+
+    const canAddMetadata =
+        job.mode === 'staging' && isCompleted && job.succeeded > 0 && lastStagedItems.length > 0;
 
     return (
         <>
@@ -1229,8 +1413,10 @@ export function FloatingUploadTracker() {
                 ref={containerRef}
                 data-upload-tracker="true"
                 onPointerDown={handlePointerDown}
+                onMouseEnter={() => setIsHovered(true)}
+                onMouseLeave={() => setIsHovered(false)}
                 className={`fixed z-[60] select-none touch-none ${pos ? '' : 'right-3 sm:top-auto sm:bottom-5 sm:right-5'
-                    }`}
+                    } ${isClosing ? 'opacity-0 scale-90 translate-y-2 pointer-events-none' : 'opacity-100 scale-100 translate-y-0'}`}
                 style={{
                     ...(pos
                         ? { left: `${pos.x}px`, top: `${pos.y}px` }
@@ -1247,7 +1433,7 @@ export function FloatingUploadTracker() {
                     transformOrigin: 'center center',
                     transition: isDragging
                         ? 'none'
-                        : 'left 280ms cubic-bezier(0.22, 1, 0.36, 1), top 280ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), height 340ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease',
+                        : 'left 280ms cubic-bezier(0.22, 1, 0.36, 1), top 280ms cubic-bezier(0.22, 1, 0.36, 1), width 340ms cubic-bezier(0.22, 1, 0.36, 1), height 340ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease',
                 }}
             >
                 {isMinimized && isRunning && (
@@ -1313,13 +1499,23 @@ export function FloatingUploadTracker() {
                                 strokeDasharray={circumference}
                                 strokeDashoffset={strokeDashoffset}
                                 style={{
-                                    transition: 'stroke-dashoffset 280ms ease-out, stroke 250ms ease',
+                                    transition: isCompleted
+                                        ? 'stroke 250ms ease'
+                                        : 'stroke-dashoffset 280ms ease-out, stroke 250ms ease',
                                 }}
                             />
                         </svg>
-                        <span className="absolute text-xs font-extrabold text-white tabular-nums">
-                            {percent}%
-                        </span>
+                        {isCompleted ? (
+                            allFailed ? (
+                                <AlertTriangle className="absolute w-6 h-6 text-amber-400" />
+                            ) : (
+                                <AnimatedCheckIcon className="absolute w-7 h-7" strokeColor="#10b981" />
+                            )
+                        ) : (
+                            <span className="absolute text-xs font-extrabold text-white tabular-nums">
+                                {percent}%
+                            </span>
+                        )}
                     </div>
 
                     {/* Compact Rectangular Popup View */}
@@ -1329,26 +1525,38 @@ export function FloatingUploadTracker() {
                                 : 'opacity-100 scale-100 delay-75'
                             }`}
                     >
-                        {/* Small Image Thumbnail */}
-                        <div className="relative w-14 h-14 rounded-xl bg-background/80 border border-card-border flex items-center justify-center overflow-hidden flex-shrink-0">
-                            {job.currentPreview ? (
-                                <img
-                                    src={job.currentPreview}
-                                    alt={job.currentFileName || 'Uploading preview'}
-                                    className="w-full h-full object-contain p-1"
-                                />
-                            ) : (
-                                <ImageIcon className="w-6 h-6 text-foreground/35" />
-                            )}
-                            <div className="absolute bottom-0.5 right-0.5 rounded-full bg-background/90 p-0.5 border border-card-border">
-                                {isRunning ? (
-                                    <Loader2 className="w-3 h-3 text-primary-glow animate-spin" />
-                                ) : hasErrors ? (
-                                    <AlertTriangle className="w-3 h-3 text-amber-400" />
+                        {/* Small Image Thumbnail or Animated Completion Checkmark */}
+                        <div
+                            className={`relative w-14 h-14 rounded-xl border flex items-center justify-center overflow-hidden flex-shrink-0 transition-colors ${
+                                isCompleted && !allFailed
+                                    ? 'bg-emerald-500/10 border-emerald-500/30'
+                                    : allFailed
+                                    ? 'bg-amber-500/10 border-amber-500/30'
+                                    : 'bg-background/80 border-card-border'
+                            }`}
+                        >
+                            {isCompleted ? (
+                                allFailed ? (
+                                    <AlertTriangle className="w-7 h-7 text-amber-400" />
                                 ) : (
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                                )}
-                            </div>
+                                    <AnimatedCheckIcon className="w-8 h-8" strokeColor="#10b981" />
+                                )
+                            ) : (
+                                <>
+                                    {job.currentPreview ? (
+                                        <img
+                                            src={job.currentPreview}
+                                            alt={job.currentFileName || 'Uploading preview'}
+                                            className="w-full h-full object-contain p-1"
+                                        />
+                                    ) : (
+                                        <ImageIcon className="w-6 h-6 text-foreground/35" />
+                                    )}
+                                    <div className="absolute bottom-0.5 right-0.5 rounded-full bg-background/90 p-0.5 border border-card-border">
+                                        <Loader2 className="w-3 h-3 text-primary-glow animate-spin" />
+                                    </div>
+                                </>
+                            )}
                         </div>
 
                         {/* Right Column: Name + Progress Bar + Counts */}
@@ -1384,7 +1592,7 @@ export function FloatingUploadTracker() {
                                         <button
                                             type="button"
                                             data-no-drag="true"
-                                            onClick={dismissJob}
+                                            onClick={triggerSmoothClose}
                                             className="p-1 rounded-md text-foreground/60 hover:text-foreground hover:bg-foreground/10 cursor-pointer transition-colors"
                                             title="Close"
                                         >
@@ -1396,21 +1604,45 @@ export function FloatingUploadTracker() {
 
                             <div className="w-full h-2 bg-background border border-card-border rounded-full overflow-hidden">
                                 <div
-                                    className={`h-full rounded-full transition-all duration-300 ease-out ${isRunning
-                                            ? 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500'
+                                    className={`h-full rounded-full ${
+                                        isRunning
+                                            ? 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500 transition-all duration-300 ease-out'
                                             : hasErrors
-                                                ? 'bg-amber-500'
-                                                : 'bg-emerald-500'
-                                        }`}
-                                    style={{ width: `${percent}%` }}
+                                            ? 'bg-amber-500'
+                                            : 'bg-emerald-500'
+                                    }`}
+                                    style={{ width: `${isCompleted ? countdownProgress : percent}%` }}
                                 />
                             </div>
 
                             <div className="flex items-center justify-between gap-2 text-[11px] text-foreground/65 tabular-nums">
                                 <span className="truncate">{countSummary}</span>
-                                <span className="font-mono font-bold text-primary-glow flex-shrink-0">
-                                    {percent}%
-                                </span>
+                                {canAddMetadata ? (
+                                    <button
+                                        type="button"
+                                        data-no-drag="true"
+                                        onClick={handleOpenBulkEditForStaged}
+                                        className="h-5 px-2 rounded-md bg-primary-glow hover:bg-blue-500 text-white text-[10px] font-bold shadow-sm inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                                        title="Open Bulk Editor to add metadata"
+                                    >
+                                        <Pencil className="w-2.5 h-2.5" />
+                                        <span>Add Metadata</span>
+                                    </button>
+                                ) : (
+                                    <span
+                                        className={`font-mono font-bold flex-shrink-0 ${
+                                            isCompleted
+                                                ? hasErrors
+                                                    ? 'text-amber-400'
+                                                    : 'text-emerald-400'
+                                                : 'text-primary-glow'
+                                        }`}
+                                    >
+                                        {isCompleted
+                                            ? `${Math.ceil((countdownProgress / 100) * (totalMsRef.current / 1000))}s`
+                                            : `${percent}%`}
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </div>

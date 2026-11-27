@@ -98,6 +98,12 @@ function normalizeImageItem(img) {
         previewMode: img.previewMode || (luminance === 'light' ? 'light' : 'dark'),
         aiHints: Array.isArray(img.aiHints) ? img.aiHints : [],
         aiGenerated: Boolean(img.aiGenerated || hasExistingMeta),
+        isPublished: Boolean(
+            img.isPublished ||
+                img.status === 'published' ||
+                (typeof window !== 'undefined' &&
+                    window.location.pathname.includes('/admin/dashboard/files'))
+        ),
     };
 }
 
@@ -113,6 +119,7 @@ function getEmptyDragCanvas() {
 }
 
 export function BulkEditProvider({ children }) {
+    const uploadCtx = useUploadManager();
     const [isOpen, setIsOpen] = useState(false);
     const [isMinimized, setIsMinimized] = useState(false);
     const [formsData, setFormsData] = useState([]);
@@ -274,6 +281,7 @@ export function BulkEditProvider({ children }) {
                     if (incoming) {
                         return {
                             ...existing,
+                            isPublished: existing.isPublished || Boolean(incoming.isPublished),
                             preview:
                                 incoming.path ||
                                 incoming.preview ||
@@ -537,6 +545,15 @@ export function BulkEditProvider({ children }) {
     const saveUpdates = useCallback(
         async (updates) => {
             if (!Array.isArray(updates) || updates.length === 0) return;
+            const previewMap = new Map(formsData.map((f) => [f.id, f.preview || null]));
+            const firstItem = updates[0];
+            uploadCtx?.startUpdateBatch?.(
+                updates.length,
+                firstItem?.name || 'Image 1',
+                previewMap.get(firstItem?.id) || null
+            );
+
+            closeBulkEdit();
             setIsSaving(true);
             setSaveProgress({
                 active: true,
@@ -544,7 +561,7 @@ export function BulkEditProvider({ children }) {
                 total: updates.length,
                 succeeded: 0,
                 failed: 0,
-                currentName: updates[0]?.name || 'Image 1',
+                currentName: firstItem?.name || 'Image 1',
             });
 
             let successCount = 0;
@@ -553,9 +570,11 @@ export function BulkEditProvider({ children }) {
 
             for (let i = 0; i < updates.length; i++) {
                 const update = updates[i];
+                const itemName = update.name || `Image ${i + 1}`;
+                const itemPreview = previewMap.get(update.id) || null;
                 setSaveProgress((prev) => ({
                     ...prev,
-                    currentName: update.name || `Image ${i + 1}`,
+                    currentName: itemName,
                 }));
 
                 try {
@@ -581,31 +600,67 @@ export function BulkEditProvider({ children }) {
                     succeeded: successCount,
                     failed: failCount,
                 }));
+                uploadCtx?.stepUpdateBatch?.({
+                    completed: i + 1,
+                    succeeded: successCount,
+                    failed: failCount,
+                    currentFileName: itemName,
+                    currentPreview: itemPreview,
+                });
             }
 
             if (succeededUpdates.length > 0) {
                 notifySaved(succeededUpdates, { successCount, failCount });
             }
 
-            // Brief pause so user clearly sees 100% completion on the progress bar
-            await new Promise((resolve) => setTimeout(resolve, 260));
+            uploadCtx?.completeUpdateBatch?.({
+                succeeded: successCount,
+                failed: failCount,
+            });
 
             setIsSaving(false);
             setSaveProgress(INITIAL_SAVE_PROGRESS);
 
+            const succeededIds = new Set(succeededUpdates.map((u) => u.id));
+            const updateById = new Map(succeededUpdates.map((u) => [u.id, u]));
+            const isFilesPage =
+                typeof window !== 'undefined' &&
+                window.location.pathname.includes('/admin/dashboard/files');
+            const idsToClear = formsData
+                .filter((item) => {
+                    if (item.isPublished || isFilesPage) {
+                        return failCount === 0 || successCount > 0;
+                    }
+                    if (!succeededIds.has(item.id)) return false;
+                    const saved = updateById.get(item.id);
+                    return hasItemMetadata(saved || item);
+                })
+                .map((item) => item.id);
+
+            if (idsToClear.length > 0) {
+                finalizeRemoveIds(idsToClear);
+            }
+
             if (failCount === 0) {
                 toast.success(`Successfully updated ${successCount} ${successCount === 1 ? 'image' : 'images'}`);
-                closeBulkEdit();
             } else {
                 toast.warning(`Updated ${successCount} images. ${failCount} failed.`);
-                if (successCount > 0) {
-                    const succeededIds = new Set(succeededUpdates.map((u) => u.id));
-                    setFormsData((prev) => prev.filter((item) => !succeededIds.has(item.id)));
-                }
             }
         },
-        [closeBulkEdit, notifySaved]
+        [closeBulkEdit, finalizeRemoveIds, formsData, notifySaved, uploadCtx]
     );
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const handleOpenStaged = (e) => {
+            const items = e.detail?.items;
+            if (Array.isArray(items) && items.length > 0) {
+                openBulkEdit(items);
+            }
+        };
+        window.addEventListener('png101:open-bulk-edit-staged', handleOpenStaged);
+        return () => window.removeEventListener('png101:open-bulk-edit-staged', handleOpenStaged);
+    }, [openBulkEdit]);
 
     return (
         <BulkEditContext.Provider

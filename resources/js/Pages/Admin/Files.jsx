@@ -9,7 +9,7 @@ import StudioSelect from '@/components/ui/StudioSelect';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatCard } from '@/components/ui/StatCard';
 import { toast } from 'sonner';
-import { CheckSquare, Square, Trash2, Pencil, RotateCcw, AlertTriangle, FolderOpen, Image as ImageIcon, Search, X, Loader2 } from 'lucide-react';
+import { CheckSquare, CheckCheck, Square, Trash2, Pencil, RotateCcw, AlertTriangle, FolderOpen, Image as ImageIcon, Search, X, Loader2 } from 'lucide-react';
 
 export default function AdminFiles() {
     const [viewMode, setViewMode] = useState('active'); // 'active' | 'trash'
@@ -248,6 +248,7 @@ export default function AdminFiles() {
         luminance: img.luminance,
         contrastBgDark: img.contrastBgDark,
         contrastBgLight: img.contrastBgLight,
+        isPublished: true,
     });
 
     const handleEdit = (id) => {
@@ -399,7 +400,7 @@ export default function AdminFiles() {
             <Head title="My Files - Admin" />
             <div className="w-full space-y-6 pb-12 animate-in fade-in duration-300">
                 {/* Page Header */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
+                <div className="flex flex-row justify-between items-center gap-3 sm:gap-4">
                     <div>
                         <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
                             {viewMode === 'trash' ? (
@@ -419,7 +420,7 @@ export default function AdminFiles() {
                     </div>
 
                     {/* Active vs Trash Switcher */}
-                    <div className="inline-flex rounded-xl bg-card-bg border border-card-border p-1 gap-1 shadow-sm">
+                    <div className="inline-flex rounded-xl bg-card-bg border border-card-border p-1 gap-1 shadow-sm shrink-0">
                         <button
                             type="button"
                             onClick={() => {
@@ -427,14 +428,15 @@ export default function AdminFiles() {
                                 setSelectedIds([]);
                                 setCurrentPage(1);
                             }}
-                            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            title={`Active Catalog (${images.length})`}
+                            aria-label={`Active Catalog (${images.length})`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                 viewMode === 'active'
                                     ? 'bg-primary-glow text-white shadow-md shadow-primary-glow/25'
                                     : 'text-foreground/65 hover:text-foreground'
                             }`}
                         >
                             <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-                            <span className="sm:hidden">Active ({images.length})</span>
                             <span className="hidden sm:inline">Active Catalog ({images.length})</span>
                         </button>
                         <button
@@ -445,14 +447,15 @@ export default function AdminFiles() {
                                 setCurrentPage(1);
                                 fetchTrash();
                             }}
-                            className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            title={`Trash Bin (${trashedImages.length})`}
+                            aria-label={`Trash Bin (${trashedImages.length})`}
+                            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                 viewMode === 'trash'
                                     ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25'
                                     : 'text-foreground/65 hover:text-foreground'
                             }`}
                         >
                             <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                            <span className="sm:hidden">Trash ({trashedImages.length})</span>
                             <span className="hidden sm:inline">Trash Bin ({trashedImages.length})</span>
                         </button>
                     </div>
@@ -668,12 +671,12 @@ export default function AdminFiles() {
                     {/* Combined Selection, Search & Display Controls Sticky Card */}
                     <div
                         ref={stickyBarRef}
-                        className={`sticky top-4 z-30 flex flex-wrap items-center justify-between gap-3 bg-card-bg/95 backdrop-blur-md border border-card-border rounded-xl px-3.5 py-2.5 transition-shadow duration-200 ${
+                        className={`sticky top-4 z-30 flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-card-bg/95 backdrop-blur-md border border-card-border rounded-xl px-2.5 sm:px-3.5 py-2.5 transition-shadow duration-200 ${
                             isBarSticky ? 'shadow-xl shadow-black/25' : 'shadow-none'
                         }`}
                     >
-                        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-                            <div className="flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl">
+                        <div className="contents sm:flex sm:items-center sm:gap-2.5 sm:flex-1 sm:min-w-0">
+                            <div className="order-1 flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                                 <button
                                     type="button"
                                     onClick={handleToggleSelectPage}
@@ -714,22 +717,43 @@ export default function AdminFiles() {
                                             <button
                                                 type="button"
                                                 onClick={handleSelectAllFiltered}
-                                                className="h-7 px-2.5 rounded-lg text-xs font-bold bg-card-bg hover:text-primary-glow text-foreground shadow-sm transition-all cursor-pointer"
+                                                title={
+                                                    allFilteredSelected
+                                                        ? `Deselect All (${filteredImages.length})`
+                                                        : `Select All (${filteredImages.length})`
+                                                }
+                                                aria-label={
+                                                    allFilteredSelected
+                                                        ? `Deselect All (${filteredImages.length})`
+                                                        : `Select All (${filteredImages.length})`
+                                                }
+                                                className="h-7 px-1.5 sm:px-2 lg:px-2.5 rounded-lg text-xs font-bold bg-card-bg hover:text-primary-glow text-foreground shadow-sm transition-all cursor-pointer inline-flex items-center justify-center gap-1"
                                             >
-                                                {allFilteredSelected
-                                                    ? `Deselect All (${filteredImages.length})`
-                                                    : `Select All (${filteredImages.length})`}
+                                                <span className="lg:hidden">
+                                                    {allFilteredSelected ? (
+                                                        <X className="w-3.5 h-3.5 text-rose-400" />
+                                                    ) : (
+                                                        <CheckCheck className="w-3.5 h-3.5 text-primary-glow" />
+                                                    )}
+                                                </span>
+                                                <span className="hidden lg:inline">
+                                                    {allFilteredSelected
+                                                        ? `Deselect All (${filteredImages.length})`
+                                                        : `Select All (${filteredImages.length})`}
+                                                </span>
                                             </button>
 
                                             <span
                                                 title={`${selectedIds.length} of ${filteredImages.length} selected`}
-                                                className="h-7 px-2 sm:px-2.5 rounded-lg bg-card-bg text-xs font-bold text-foreground/65 shadow-sm inline-flex items-center gap-1"
+                                                className="h-7 px-1.5 sm:px-2 lg:px-2.5 rounded-lg bg-card-bg text-[11px] sm:text-xs font-bold text-foreground/65 shadow-sm inline-flex items-center gap-1"
                                             >
-                                                <CheckSquare className="w-3 h-3 text-foreground/60 sm:hidden shrink-0" />
-                                                <span>
+                                                <CheckSquare className="w-3 h-3 text-foreground/60 hidden sm:inline lg:hidden shrink-0" />
+                                                <span className="lg:hidden">
+                                                    <strong className="text-foreground">{selectedIds.length}</strong>/{filteredImages.length}
+                                                </span>
+                                                <span className="hidden lg:inline">
                                                     <strong className="text-foreground">{selectedIds.length}</strong> of{' '}
-                                                    <strong className="text-foreground">{filteredImages.length}</strong>
-                                                    <span className="hidden sm:inline"> selected</span>
+                                                    <strong className="text-foreground">{filteredImages.length}</strong> selected
                                                 </span>
                                             </span>
                                         </div>
@@ -737,7 +761,7 @@ export default function AdminFiles() {
                                 </div>
                             </div>
 
-                            <div className="flex-1 min-w-[200px] max-w-md p-1 bg-card-header-bg border border-card-border rounded-xl">
+                            <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-[160px] lg:min-w-[200px] sm:max-w-md p-1 bg-card-header-bg border border-card-border rounded-xl">
                                 <div className="relative h-7 rounded-lg bg-card-bg shadow-sm flex items-center px-2.5 gap-2 focus-within:ring-1 focus-within:ring-primary-glow/60 transition-all">
                                     <Search className="w-3.5 h-3.5 text-foreground/45 shrink-0 pointer-events-none" />
                                     <input
@@ -761,7 +785,7 @@ export default function AdminFiles() {
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                        <div className="order-2 sm:order-3 ml-auto sm:ml-0 flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                             {selectedIds.length > 0 && (!isBulkEditOpen || isBulkEditMinimized) && (
                                 <div className="flex items-center gap-1 animate-in fade-in duration-200">
                                     {viewMode === 'trash' ? (
@@ -848,8 +872,8 @@ export default function AdminFiles() {
                                 </div>
                             )}
 
-                            <div className="flex items-center gap-1.5 h-7 pl-2 pr-0.5 rounded-lg bg-card-bg shadow-sm text-xs font-bold text-foreground">
-                                <span className="text-[11px] font-semibold opacity-60 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5 h-7 px-0.5 lg:pl-2 lg:pr-0.5 rounded-lg bg-card-bg shadow-sm text-xs font-bold text-foreground">
+                                <span className="hidden lg:inline text-[11px] font-semibold opacity-60 whitespace-nowrap">
                                     Per page:
                                 </span>
                                 <StudioSelect
