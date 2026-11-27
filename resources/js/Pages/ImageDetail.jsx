@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { HexColorPicker } from 'react-colorful';
-import { GripHorizontal, Lock, Pipette, RotateCcw, ShieldCheck, SlidersHorizontal, Clock, Download, Unlock, X, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { GripHorizontal, Lock, Pipette, RotateCcw, ShieldCheck, SlidersHorizontal, Clock, Download, Unlock, X, ThumbsUp, ThumbsDown, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
 import ImageDetails from '@/components/ImageDetails';
@@ -261,6 +261,10 @@ export default function ImageDetail({
     useEffect(() => {
         setIsClient(true);
     }, []);
+
+    const previewImgRef = useRef(null);
+    const [imgLoaded, setImgLoaded] = useState(false);
+    const [imgError, setImgError] = useState(false);
 
     // Download countdown + captcha gate state
     const [gateOpen, setGateOpen] = useState(false);
@@ -608,6 +612,16 @@ export default function ImageDetail({
 
     const displaySrc = isClient ? imageSrc : (image.previewPath || imageSrc);
 
+    useEffect(() => {
+        setImgError(false);
+        const el = previewImgRef.current;
+        if (isClient && displaySrc && el && el.complete && el.naturalWidth > 0) {
+            setImgLoaded(true);
+        } else {
+            setImgLoaded(false);
+        }
+    }, [isClient, displaySrc]);
+
     const getPreviewBgStyle = () => {
         switch (bgMode) {
             case 'white':
@@ -687,19 +701,19 @@ export default function ImageDetail({
                 <div className="flex flex-col lg:flex-row gap-8 justify-between items-start">
                     {/* Left Column */}
                     <div className="flex-1 w-full flex flex-col gap-6">
-                        <div className="bg-card-bg border border-slate-300/40 rounded-2xl p-6 sm:p-10 flex items-center justify-center relative overflow-hidden shadow-2xl sm:min-h-[500px]">
-                            {bgMode === 'checker' && (
+                        <div className="bg-card-bg border border-slate-300/40 rounded-2xl p-6 sm:p-10 flex items-center justify-center relative overflow-hidden shadow-2xl min-h-[300px] sm:min-h-[500px]">
+                            {imgLoaded && bgMode === 'checker' && (
                                 <div className="absolute inset-0 bg-white z-0 pointer-events-none" />
                             )}
 
-                            {image.luminance === 'dark' && image.contrastBgDark !== 'none' && (
+                            {imgLoaded && image.luminance === 'dark' && image.contrastBgDark !== 'none' && (
                                 <div
                                     className="contrast-stage-dark absolute inset-0 z-0 pointer-events-none"
                                     style={image.contrastBgDark ? { backgroundColor: image.contrastBgDark } : undefined}
                                 />
                             )}
 
-                            {image.luminance === 'light' && image.contrastBgLight !== 'none' && (
+                            {imgLoaded && image.luminance === 'light' && image.contrastBgLight !== 'none' && (
                                 <div
                                     className="absolute inset-0 z-0 pointer-events-none opacity-50"
                                     style={{
@@ -709,28 +723,60 @@ export default function ImageDetail({
                                 />
                             )}
 
-                            <div
-                                className={`absolute inset-0 z-0 transition-colors duration-200 ${bgMode === 'checker' ? 'opacity-20' : 'opacity-100'}`}
-                                style={getPreviewBgStyle()}
-                            />
+                            {imgLoaded && (
+                                <div
+                                    className={`absolute inset-0 z-0 transition-colors duration-200 ${bgMode === 'checker' ? 'opacity-20' : 'opacity-100'}`}
+                                    style={getPreviewBgStyle()}
+                                />
+                            )}
 
-                            {(bgMode === 'checker' || bgMode === 'dark' || bgMode === 'black') && (
+                            {imgLoaded && (bgMode === 'checker' || bgMode === 'dark' || bgMode === 'black') && (
                                 <div className="absolute inset-0 bg-blue-500/5 blur-3xl rounded-full transform scale-75 z-0" />
                             )}
 
-                            {displaySrc ? (
+                            {(!imgLoaded || !displaySrc) && !imgError && (
+                                <div
+                                    aria-label="Loading preview"
+                                    className="absolute inset-0 z-20 bg-card-bg flex flex-col items-center justify-center gap-4 pointer-events-none select-none"
+                                >
+                                    <div className="relative flex items-center justify-center">
+                                        <div className="absolute w-32 h-32 rounded-full bg-primary-glow/10 blur-2xl animate-pulse" />
+                                        <div className="w-16 h-16 rounded-full border-2 border-primary-glow/15 border-t-primary-glow animate-spin" />
+                                        <div
+                                            className="absolute w-11 h-11 rounded-full border-2 border-blue-400/15 border-b-blue-400 animate-spin"
+                                            style={{ animationDirection: 'reverse', animationDuration: '1.4s' }}
+                                        />
+                                        <ImageIcon className="absolute w-5 h-5 text-primary-glow animate-pulse" />
+                                    </div>
+                                    <span className="text-[11px] font-semibold tracking-widest uppercase text-foreground/45">
+                                        Preparing preview...
+                                    </span>
+                                </div>
+                            )}
+
+                            {displaySrc && !imgError ? (
                                 <img
+                                    ref={previewImgRef}
                                     src={displaySrc}
                                     alt={image.altText || imageTitle}
                                     draggable={false}
                                     onContextMenu={(e) => e.preventDefault()}
-                                    className="relative z-10 max-w-full max-h-[360px] sm:max-h-[600px] object-contain select-none"
+                                    onLoad={() => {
+                                        if (isClient) setImgLoaded(true);
+                                    }}
+                                    onError={() => {
+                                        if (isClient) setImgError(true);
+                                    }}
+                                    className={`relative z-10 max-w-full max-h-[360px] sm:max-h-[600px] object-contain select-none transition-opacity duration-300 ${
+                                        imgLoaded ? 'opacity-100' : 'opacity-0'
+                                    }`}
                                 />
-                            ) : (
-                                <div className="relative z-10 w-full h-[220px] sm:h-[400px] flex items-center justify-center">
-                                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500" />
+                            ) : imgError ? (
+                                <div className="relative z-10 flex flex-col items-center justify-center gap-2 text-foreground/35 py-12">
+                                    <ImageIcon className="w-10 h-10" />
+                                    <span className="text-xs font-medium">Preview unavailable</span>
                                 </div>
-                            )}
+                            ) : null}
                         </div>
 
                         {/* Interactive Background Preview Switcher */}
