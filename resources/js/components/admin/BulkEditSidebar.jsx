@@ -28,6 +28,8 @@ import {
     Lightbulb,
     RotateCcw,
     Pipette,
+    KeyRound,
+    Power,
 } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import StudioSelect from '../ui/StudioSelect';
@@ -62,6 +64,16 @@ const MODELS = [
     { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', shortName: '3.8' },
     { id: 'gemini-3.0-pro', name: 'Gemini 3.0 Pro', shortName: '3.0' },
 ];
+
+const KEY_VERSION_PILL_CLASSES = {
+    '2.5': 'bg-blue-500/15 text-blue-400 border-blue-500/30',
+    '3.0': 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+    '3.8': 'bg-red-500/15 text-red-400 border-red-500/30',
+};
+
+function getKeyVersionPillClass(version) {
+    return KEY_VERSION_PILL_CLASSES[String(version || '2.5')] || KEY_VERSION_PILL_CLASSES['2.5'];
+}
 
 const INITIAL_SAVE_PROGRESS = {
     active: false,
@@ -1314,6 +1326,76 @@ export function GlobalBulkEditSidebar() {
         isFilesPageContext ||
         (formsData.length > 0 && formsData.every((item) => item.isPublished));
 
+    const [keyModalOpen, setKeyModalOpen] = useState(false);
+    const [apiKeys, setApiKeys] = useState([]);
+    const [loadingKeys, setLoadingKeys] = useState(false);
+    const [activatingKeyId, setActivatingKeyId] = useState(null);
+
+    const fetchApiKeys = useCallback(async () => {
+        setLoadingKeys(true);
+        try {
+            const res = await fetch('/api/admin/api-keys');
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data)) {
+                    setApiKeys(data);
+                }
+            }
+        } catch {
+            // Ignore silent fetch error
+        } finally {
+            setLoadingKeys(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        if (isOpen && !isMinimized) {
+            fetchApiKeys();
+        }
+    }, [isOpen, isMinimized, fetchApiKeys]);
+
+    useEffect(() => {
+        if (!keyModalOpen) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setKeyModalOpen(false);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [keyModalOpen]);
+
+    const handleActivateApiKey = async (keyItem) => {
+        if (!keyItem || keyItem.isActive || activatingKeyId) return;
+        setActivatingKeyId(keyItem.id);
+        try {
+            const res = await fetch(`/api/admin/api-keys/${keyItem.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ isActive: true }),
+            });
+            if (res.ok) {
+                setApiKeys((prev) =>
+                    prev.map((k) => ({ ...k, isActive: k.id === keyItem.id }))
+                );
+                const version = String(keyItem.modelVersion || '').trim();
+                const matchedModel = MODELS.find((m) => m.shortName === version);
+                if (matchedModel) {
+                    setSelectedModel(matchedModel.id);
+                }
+                toast.success(`"${keyItem.name}" is now the active API key`);
+                setKeyModalOpen(false);
+            } else {
+                const err = await res.json().catch(() => ({}));
+                toast.error(err?.error || 'Failed to activate API key');
+            }
+        } catch {
+            toast.error('Network error while activating API key');
+        } finally {
+            setActivatingKeyId(null);
+        }
+    };
+
+    const activeApiKey = apiKeys.find((k) => k.isActive) || null;
+
     const handleSaveAll = (publishReady = false) => {
         if (hasValidationErrors || isSaving) return;
 
@@ -1724,14 +1806,10 @@ export function GlobalBulkEditSidebar() {
                                 <h3 className="text-lg sm:text-xl font-bold text-foreground truncate">
                                     Edit Details
                                 </h3>
-                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-foreground/10 text-foreground/80 shrink-0">
-                                    {totalCount}
-                                    <span className="hidden sm:inline"> {totalCount === 1 ? 'item' : 'items'}</span>
-                                </span>
                             </div>
 
                             {/* Done vs Needs Metadata Badges */}
-                            <div className="flex flex-nowrap sm:flex-wrap items-center gap-1 sm:gap-1.5 mt-1.5">
+                            <div className="flex flex-nowrap items-center gap-1 sm:gap-1.5 mt-2.5">
                                 {totalCount === 0 ? (
                                     <span className="text-[11px] font-medium text-foreground/55">
                                         Select or drag & drop items to edit
@@ -1761,6 +1839,28 @@ export function GlobalBulkEditSidebar() {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setKeyModalOpen(true);
+                                    fetchApiKeys();
+                                }}
+                                title={
+                                    activeApiKey
+                                        ? `Switch API Key (Active: ${activeApiKey.name})`
+                                        : 'Switch API Key'
+                                }
+                                aria-label="Switch API Key"
+                                className="relative p-2 rounded-xl bg-background/80 hover:bg-foreground/10 border border-card-border text-foreground/75 hover:text-primary-glow transition-all cursor-pointer"
+                            >
+                                <KeyRound className="w-4 h-4" />
+                                <span
+                                    className={`absolute top-1 right-1 w-2 h-2 rounded-full border border-card-bg ${
+                                        activeApiKey ? 'bg-emerald-500' : 'bg-amber-400'
+                                    }`}
+                                />
+                            </button>
+
                             <StudioSelect
                                 size="sm"
                                 aria-label="AI model"
@@ -3262,6 +3362,121 @@ export function GlobalBulkEditSidebar() {
                     )}
                 </div>
             </aside>
+
+            {keyModalOpen &&
+                typeof document !== 'undefined' &&
+                createPortal(
+                    <div
+                        className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150"
+                        onClick={() => setKeyModalOpen(false)}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Switch API Key"
+                    >
+                        <div
+                            className="w-full max-w-md rounded-2xl bg-card-bg border border-card-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className="flex items-center justify-between px-5 py-4 border-b border-card-border">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="p-2 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
+                                        <KeyRound className="w-4 h-4" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-bold text-foreground">Switch API Key</h3>
+                                        <p className="text-[11px] text-foreground/55">
+                                            Choose which Gemini key powers AI generation
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setKeyModalOpen(false)}
+                                    aria-label="Close API key switcher"
+                                    className="p-1.5 rounded-lg text-foreground/60 hover:text-foreground hover:bg-card-header-bg transition-colors cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+
+                            <div className="p-4 max-h-[60vh] overflow-y-auto space-y-2.5">
+                                {loadingKeys && apiKeys.length === 0 ? (
+                                    <div className="py-10 flex flex-col items-center justify-center gap-2.5">
+                                        <Loader2 className="w-6 h-6 text-primary-glow animate-spin" />
+                                        <span className="text-xs text-foreground/55">Loading API keys...</span>
+                                    </div>
+                                ) : apiKeys.length === 0 ? (
+                                    <div className="py-8 text-center space-y-2">
+                                        <p className="text-xs font-medium text-foreground/60">
+                                            No API keys found in your vault.
+                                        </p>
+                                        <a
+                                            href="/admin/dashboard/settings/api-keys"
+                                            className="inline-flex items-center gap-1 text-xs font-bold text-primary-glow hover:underline"
+                                        >
+                                            Open API Keys Vault &rarr;
+                                        </a>
+                                    </div>
+                                ) : (
+                                    apiKeys.map((keyItem) => {
+                                        const isActivating = activatingKeyId === keyItem.id;
+                                        return (
+                                            <div
+                                                key={keyItem.id}
+                                                className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors ${
+                                                    keyItem.isActive
+                                                        ? 'bg-emerald-500/10 border-emerald-500/30'
+                                                        : 'bg-background border-card-border hover:border-primary-glow/35'
+                                                }`}
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        <span className="text-xs sm:text-sm font-bold text-foreground truncate">
+                                                            {keyItem.name}
+                                                        </span>
+                                                        <span
+                                                            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border shrink-0 ${getKeyVersionPillClass(
+                                                                keyItem.modelVersion
+                                                            )}`}
+                                                        >
+                                                            v{keyItem.modelVersion || '2.5'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                {keyItem.isActive ? (
+                                                    <span
+                                                        title="Active API Key"
+                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-xs font-bold shrink-0"
+                                                    >
+                                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                                        <span>Active</span>
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleActivateApiKey(keyItem)}
+                                                        disabled={Boolean(activatingKeyId)}
+                                                        title={`Activate ${keyItem.name}`}
+                                                        aria-label={`Activate ${keyItem.name}`}
+                                                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-card-header-bg hover:bg-emerald-500/15 text-foreground/60 hover:text-emerald-400 border border-card-border hover:border-emerald-500/30 transition-all disabled:opacity-50 cursor-pointer shrink-0"
+                                                    >
+                                                        {isActivating ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                                        ) : (
+                                                            <Power className="w-3.5 h-3.5 shrink-0" />
+                                                        )}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+                    </div>,
+                    document.body
+                )}
 
             {/* Minimized Persistent Dock (also acts as Drag-and-Drop target when minimized or closed) */}
             <div
