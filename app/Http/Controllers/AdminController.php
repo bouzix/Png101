@@ -64,7 +64,9 @@ class AdminController extends Controller
         if ($forbidden = $this->checkPermission($request, 'upload_images')) {
             return $forbidden;
         }
-        return Inertia::render('Admin/Dashboard');
+        return Inertia::render('Admin/Dashboard', [
+            'uploadServerPagination' => (Setting::find('upload_server_pagination')?->value ?? '1') !== '0',
+        ]);
     }
 
     public function files(Request $request): Response

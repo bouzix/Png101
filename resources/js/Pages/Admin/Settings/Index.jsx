@@ -89,6 +89,7 @@ export default function SettingsPage() {
     }, [brandStudioTarget]);
     const [retentionDays, setRetentionDays] = useState(30);
     const [trashedCount, setTrashedCount] = useState(0);
+    const [uploadServerPagination, setUploadServerPagination] = useState(true);
     const [collectionsGridColumns, setCollectionsGridColumns] = useState({
         mobile: 1,
         smallTablet: 2,
@@ -137,6 +138,9 @@ export default function SettingsPage() {
                 }
                 if (typeof trashData.trashedCount === 'number') {
                     setTrashedCount(trashData.trashedCount);
+                }
+                if (allSettings?.upload_server_pagination !== undefined) {
+                    setUploadServerPagination(String(allSettings.upload_server_pagination) !== '0');
                 }
                 if (allSettings?.collections_grid_columns) {
                     try {
@@ -189,6 +193,7 @@ export default function SettingsPage() {
                     body: JSON.stringify({
                         collections_grid_columns: JSON.stringify(collectionsGridColumns),
                         color_picker_defaults: JSON.stringify(sanitizeColorPickerDefaults(colorPickerDefaults)),
+                        upload_server_pagination: uploadServerPagination ? '1' : '0',
                     }),
                 }),
             ]);
@@ -819,6 +824,44 @@ export default function SettingsPage() {
                                         ? 'Trashed images remain recoverable indefinitely until an admin clicks "Delete Permanently" or "Empty Trash".'
                                         : `Images left in the Trash Bin for more than ${retentionDays} days are automatically purged along with their PNG/thumbnail files.`}
                                 </p>
+                            </div>
+                        </div>
+
+                        {/* Upload Drafts Server-Side Pagination Card */}
+                        <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
+                            <div className="p-6 flex items-center justify-between gap-4">
+                                <div className="flex items-start gap-3">
+                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
+                                        <Zap className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <h2 className="text-lg font-bold text-foreground">Upload Drafts Server-Side Pagination</h2>
+                                        <p className="text-xs text-foreground/60 mt-0.5 max-w-2xl">
+                                            {uploadServerPagination
+                                                ? 'Enabled: /admin/upload fetches only the current page of pending drafts (24–96 rows) from the server for fast loading with large queues.'
+                                                : 'Disabled: /admin/upload loads all pending drafts at once into the browser (legacy mode).'}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={uploadServerPagination}
+                                    aria-label="Toggle Upload Drafts Server-Side Pagination"
+                                    onClick={() => setUploadServerPagination((prev) => !prev)}
+                                    className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                                        uploadServerPagination
+                                            ? 'bg-primary-glow border-primary-glow'
+                                            : 'bg-card-header-bg border-card-border'
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                                            uploadServerPagination ? 'translate-x-6' : 'translate-x-1'
+                                        }`}
+                                    />
+                                </button>
                             </div>
                         </div>
 

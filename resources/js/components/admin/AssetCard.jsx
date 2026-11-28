@@ -1,4 +1,5 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Image as ImageIcon } from 'lucide-react';
 
 const AssetCard = ({
     file,
@@ -16,8 +17,23 @@ const AssetCard = ({
     contrastBgLight,
 }) => {
     const suppressClickRef = useRef(false);
+    const imgRef = useRef(null);
+    const [imgLoaded, setImgLoaded] = useState(false);
+    const [imgError, setImgError] = useState(false);
+
+    useEffect(() => {
+        setImgError(false);
+        const el = imgRef.current;
+        if (previewUrl && el && el.complete && el.naturalWidth > 0) {
+            setImgLoaded(true);
+        } else {
+            setImgLoaded(false);
+        }
+    }, [previewUrl]);
+
     const showDarkStage = luminance === 'dark' && contrastBgDark !== 'none';
     const showLightStage = luminance === 'light' && contrastBgLight !== 'none';
+    const showShimmer = Boolean(previewUrl) && !imgLoaded && !imgError;
 
     let borderColorClass = isSelected
         ? 'border-red-400 ring-2 ring-primary-glow shadow-[0_0_15px_rgba(59,130,246,0.35)]'
@@ -131,13 +147,33 @@ const AssetCard = ({
                 />
             )}
 
-            <div className="w-full h-full p-4 flex items-center justify-center relative z-10 pointer-events-none">
-                <img
-                    src={previewUrl}
-                    alt={file?.name || 'Image'}
-                    draggable={false}
-                    className="max-w-full max-h-full object-contain select-none"
+            {showShimmer && (
+                <div
+                    aria-hidden="true"
+                    className="skeleton-shimmer absolute inset-0 z-15 bg-card-bg pointer-events-none"
                 />
+            )}
+
+            <div className="w-full h-full p-4 flex items-center justify-center relative z-10 pointer-events-none">
+                {imgError || !previewUrl ? (
+                    <div className="w-12 h-12 rounded-2xl bg-foreground/[0.04] border border-card-border flex items-center justify-center text-foreground/25">
+                        <ImageIcon className="w-5 h-5" />
+                    </div>
+                ) : (
+                    <img
+                        ref={imgRef}
+                        src={previewUrl}
+                        alt={file?.name || 'Image'}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        onLoad={() => setImgLoaded(true)}
+                        onError={() => setImgError(true)}
+                        className={`max-w-full max-h-full object-contain select-none transition-opacity duration-300 ${
+                            imgLoaded ? 'opacity-100' : 'opacity-0'
+                        }`}
+                    />
+                )}
             </div>
         </div>
     );

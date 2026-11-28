@@ -194,10 +194,15 @@ class ImageApiController extends Controller
                 }
 
                 $total = (clone $query)->count();
+                $columns = ['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight'];
+                if ($status === 'draft' || $request->boolean('withMeta')) {
+                    $query->with(['categories.category']);
+                    $columns = array_merge($columns, ['tags', 'altText', 'description']);
+                }
                 $images = $query->orderByDesc('createdAt')
                     ->offset($offset)
                     ->limit($pageSize)
-                    ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                    ->get($columns);
 
                 ImageProcessingService::attachWebpThumbnails($images);
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import DropZone from '@/components/admin/DropZone';
@@ -121,44 +121,86 @@ export default function Dashboard() {
         message: '',
         onConfirm: () => {},
     });
+    const useServerPagination = pageProps?.uploadServerPagination !== false;
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(24);
+    const [serverTotal, setServerTotal] = useState(0);
     const [loadingDrafts, setLoadingDrafts] = useState(true);
+    const refillTimerRef = useRef(null);
 
-    useEffect(() => {
-        fetch('/api/images?status=draft')
+    const mapDraftRow = useCallback((img) => ({
+        id: img.id,
+        file: null,
+        preview: img.thumbPath || img.path,
+        name: img.name,
+        tags: img.tags || [],
+        altText: img.altText || '',
+        description: img.description || '',
+        categoryIds: img.categories?.map(c => c.categoryId) || [],
+        hasMetadata: !!(img.name && img.tags && img.tags.length > 0),
+        isSelected: false,
+        luminance: img.luminance || null,
+        contrastBgDark: img.contrastBgDark || null,
+        contrastBgLight: img.contrastBgLight || null,
+    }), []);
+
+    const fetchDrafts = useCallback((page = 1, limit = 24) => {
+        setLoadingDrafts(true);
+        const url = useServerPagination
+            ? `/api/images?status=draft&paginated=1&limit=${limit}&offset=${Math.max(0, (page - 1) * limit)}`
+            : '/api/images?status=draft';
+
+        fetch(url)
             .then(res => res.json())
             .then(data => {
-                if (Array.isArray(data)) {
-                    const drafts = data.map(img => ({
-                        id: img.id,
-                        file: null,
-                        preview: img.path,
-                        name: img.name,
-                        tags: img.tags || [],
-                        altText: img.altText || '',
-                        description: img.description || '',
-                        categoryIds: img.categories?.map(c => c.categoryId) || [],
-                        hasMetadata: !!(img.name && img.tags && img.tags.length > 0),
-                        isSelected: false,
-                        luminance: img.luminance || null,
-                        contrastBgDark: img.contrastBgDark || null,
-                        contrastBgLight: img.contrastBgLight || null,
-                    }));
-                    setStagedFiles(drafts);
+                if (useServerPagination) {
+                    const rows = Array.isArray(data?.images) ? data.images : [];
+                    setStagedFiles(rows.map(mapDraftRow));
+                    setServerTotal(Number(data?.total || 0));
+                } else if (Array.isArray(data)) {
+                    setStagedFiles(data.map(mapDraftRow));
                 }
             })
             .catch(() => {})
             .finally(() => setLoadingDrafts(false));
+    }, [mapDraftRow, useServerPagination]);
 
+    const scheduleServerRefill = useCallback(() => {
+        if (!useServerPagination) return;
+        if (refillTimerRef.current) clearTimeout(refillTimerRef.current);
+        refillTimerRef.current = setTimeout(() => {
+            fetchDrafts(currentPage, itemsPerPage);
+        }, 250);
+    }, [currentPage, fetchDrafts, itemsPerPage, useServerPagination]);
+
+    useEffect(() => {
+        fetchDrafts(currentPage, itemsPerPage);
+    }, [currentPage, fetchDrafts, itemsPerPage]);
+
+    useEffect(() => {
         const unsubUpload = subscribe({
             onStaged: (newFile) => {
-                setStagedFiles((prev) =>
-                    prev.some((f) => f.id === newFile.id) ? prev : [newFile, ...prev]
-                );
+                if (useServerPagination) {
+                    setServerTotal((prev) => prev + 1);
+                    if (currentPage === 1) {
+                        setStagedFiles((prev) =>
+                            prev.some((f) => f.id === newFile.id)
+                                ? prev
+                                : [newFile, ...prev].slice(0, itemsPerPage)
+                        );
+                    }
+                } else {
+                    setStagedFiles((prev) =>
+                        prev.some((f) => f.id === newFile.id) ? prev : [newFile, ...prev]
+                    );
+                }
             },
             onPublished: (publishedId) => {
                 setStagedFiles((prev) => prev.filter((f) => f.id !== publishedId));
+                if (useServerPagination) {
+                    setServerTotal((prev) => Math.max(0, prev - 1));
+                    scheduleServerRefill();
+                }
                 removeBulkEditItems([publishedId]);
             },
         });
@@ -183,8 +225,9 @@ export default function Dashboard() {
         return () => {
             unsubUpload();
             unsubBulkEdit();
+            if (refillTimerRef.current) clearTimeout(refillTimerRef.current);
         };
-    }, [subscribe, subscribeBulkEdit, removeBulkEditItems]);
+    }, [currentPage, itemsPerPage, removeBulkEditItems, scheduleServerRefill, subscribe, subscribeBulkEdit, useServerPagination]);
 
     const handleFilesDropped = (files) => {
         if (files.length === 0) return;
@@ -347,6 +390,10 @@ export default function Dashboard() {
                     if (deletedIds.length > 0) {
                         const deletedSet = new Set(deletedIds);
                         setStagedFiles(prev => prev.filter(f => !deletedSet.has(f.id)));
+                        if (useServerPagination) {
+                            setServerTotal((prev) => Math.max(0, prev - deletedIds.length));
+                            scheduleServerRefill();
+                        }
                         removeBulkEditItems(deletedIds);
                         toast.success(
                             `Deleted ${deletedIds.length} ${deletedIds.length === 1 ? 'image' : 'images'} successfully`
@@ -391,11 +438,11 @@ export default function Dashboard() {
 
     const selectedFiles = stagedFiles.filter(f => f.isSelected);
     const readyToUploadCount = stagedFiles.filter(f => f.isSelected && f.hasMetadata).length;
-    const totalPages = Math.max(1, Math.ceil(stagedFiles.length / itemsPerPage));
-    const paginatedFiles = stagedFiles.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    );
+    const effectiveTotal = useServerPagination ? serverTotal : stagedFiles.length;
+    const totalPages = Math.max(1, Math.ceil(effectiveTotal / itemsPerPage));
+    const paginatedFiles = useServerPagination
+        ? stagedFiles
+        : stagedFiles.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
     useEffect(() => {
         setCurrentPage(1);
@@ -789,7 +836,7 @@ export default function Dashboard() {
                     </div>
                 )}
 
-                {stagedFiles.length > 0 && (
+                {(stagedFiles.length > 0 || (useServerPagination && serverTotal > 0 && !loadingDrafts)) && (
                     <div className="space-y-4">
                         <div
                             ref={stickyBarRef}
@@ -940,7 +987,7 @@ export default function Dashboard() {
                         <Pagination
                             currentPage={currentPage}
                             totalPages={totalPages}
-                            totalItems={stagedFiles.length}
+                            totalItems={effectiveTotal}
                             itemsPerPage={itemsPerPage}
                             onPageChange={(page) => {
                                 setCurrentPage(page);
