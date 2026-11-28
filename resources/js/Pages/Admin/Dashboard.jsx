@@ -123,6 +123,7 @@ export default function Dashboard() {
     });
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(24);
+    const [loadingDrafts, setLoadingDrafts] = useState(true);
 
     useEffect(() => {
         fetch('/api/images?status=draft')
@@ -146,7 +147,9 @@ export default function Dashboard() {
                     }));
                     setStagedFiles(drafts);
                 }
-            });
+            })
+            .catch(() => {})
+            .finally(() => setLoadingDrafts(false));
 
         const unsubUpload = subscribe({
             onStaged: (newFile) => {
@@ -774,6 +777,15 @@ export default function Dashboard() {
                                 </span>
                             )}
                         </button>
+                    </div>
+                )}
+
+                {loadingDrafts && stagedFiles.length === 0 && (
+                    <div className="py-16 flex flex-col items-center justify-center gap-3">
+                        <div className="w-10 h-10 rounded-full border-4 border-primary-glow/20 border-t-primary-glow animate-spin shadow-[0_0_15px_rgba(59,130,246,0.25)]" />
+                        <span className="text-xs font-semibold text-foreground/55">
+                            Loading draft images...
+                        </span>
                     </div>
                 )}
 

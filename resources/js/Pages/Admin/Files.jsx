@@ -51,6 +51,8 @@ export default function AdminFiles() {
         [bulkEditItems]
     );
     const [loading, setLoading] = useState(false);
+    const [loadingImages, setLoadingImages] = useState(true);
+    const [loadingTrash, setLoadingTrash] = useState(true);
     const [isBarSticky, setIsBarSticky] = useState(false);
     const stickyBarRef = useRef(null);
     const lastSelectedIdRef = useRef(null);
@@ -90,6 +92,7 @@ export default function AdminFiles() {
     const canDelete = permissions.includes('*') || permissions.includes('delete_images');
 
     const fetchImages = () => {
+        setLoadingImages(true);
         fetch('/api/images?status=published')
             .then((res) => res.json())
             .then((data) => {
@@ -100,10 +103,12 @@ export default function AdminFiles() {
             .catch(err => {
                 console.error('Failed to load images', err);
                 toast.error('Failed to load images');
-            });
+            })
+            .finally(() => setLoadingImages(false));
     };
 
     const fetchTrash = () => {
+        setLoadingTrash(true);
         fetch('/api/images/trash')
             .then((res) => res.json())
             .then((data) => {
@@ -114,7 +119,8 @@ export default function AdminFiles() {
                     setRetentionDays(data.retentionDays);
                 }
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => setLoadingTrash(false));
     };
 
     const currentDataset = viewMode === 'trash' ? trashedImages : images;
@@ -1017,7 +1023,14 @@ export default function AdminFiles() {
                         </div>
                     </div>
 
-                    {paginatedImages.length > 0 ? (
+                    {(viewMode === 'trash' ? loadingTrash && trashedImages.length === 0 : loadingImages && images.length === 0) ? (
+                        <div className="py-16 flex flex-col items-center justify-center gap-3">
+                            <div className="w-10 h-10 rounded-full border-4 border-primary-glow/20 border-t-primary-glow animate-spin shadow-[0_0_15px_rgba(59,130,246,0.25)]" />
+                            <span className="text-xs font-semibold text-foreground/55">
+                                {viewMode === 'trash' ? 'Loading Trash Bin...' : 'Loading files...'}
+                            </span>
+                        </div>
+                    ) : paginatedImages.length > 0 ? (
                         <>
                             <div
                                 className={`grid transition-all duration-300 ${
