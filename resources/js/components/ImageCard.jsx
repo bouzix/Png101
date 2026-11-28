@@ -94,8 +94,8 @@ const ImageCard = ({
             <div
                 className={
                     span === 'square'
-                        ? 'flex items-center justify-center h-full w-full p-8 relative z-20'
-                        : 'absolute inset-0 flex items-center justify-center p-8 z-20'
+                        ? 'flex items-center justify-center h-full w-full p-4 relative z-20'
+                        : 'absolute inset-0 flex items-center justify-center p-4 z-20'
                 }
             >
                 {imgError ? (
@@ -114,7 +114,7 @@ const ImageCard = ({
                         onContextMenu={(e) => e.preventDefault()}
                         onLoad={() => setImgLoaded(true)}
                         onError={() => setImgError(true)}
-                        className={`w-full h-full object-contain pointer-events-none select-none transform group-hover:scale-110 transition-all duration-300 ${
+                        className={`w-full h-full object-contain pointer-events-none select-none transform group-hover:scale-105 transition-all duration-300 ${
                             imgLoaded ? 'opacity-100' : 'opacity-0'
                         }`}
                     />

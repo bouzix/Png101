@@ -543,7 +543,7 @@ export function BulkEditProvider({ children }) {
     }, [formsData]);
 
     const saveUpdates = useCallback(
-        async (updates) => {
+        async (updates, { publishReady = false } = {}) => {
             if (!Array.isArray(updates) || updates.length === 0) return;
             const previewMap = new Map(formsData.map((f) => [f.id, f.preview || null]));
             const firstItem = updates[0];
@@ -641,7 +641,30 @@ export function BulkEditProvider({ children }) {
                 finalizeRemoveIds(idsToClear);
             }
 
-            if (failCount === 0) {
+            const publishItems = publishReady
+                ? formsData
+                      .filter(
+                          (item) =>
+                              !item.isPublished &&
+                              succeededIds.has(item.id) &&
+                              hasItemMetadata(updateById.get(item.id) || item)
+                      )
+                      .map((item) => {
+                          const saved = updateById.get(item.id);
+                          return {
+                              id: item.id,
+                              name: saved?.name || item.name,
+                              preview: item.preview || null,
+                          };
+                      })
+                : [];
+
+            if (publishItems.length > 0) {
+                if (failCount > 0) {
+                    toast.warning(`Saved ${successCount} images (${failCount} failed). Publishing ${publishItems.length} ready images...`);
+                }
+                uploadCtx?.startPublishingBatch?.(publishItems);
+            } else if (failCount === 0) {
                 toast.success(`Successfully updated ${successCount} ${successCount === 1 ? 'image' : 'images'}`);
             } else {
                 toast.warning(`Updated ${successCount} images. ${failCount} failed.`);
@@ -1284,7 +1307,14 @@ export function GlobalBulkEditSidebar() {
             ? Math.min(100, Math.round((saveProgress.completed / saveProgress.total) * 100))
             : 0;
 
-    const handleSaveAll = () => {
+    const isFilesPageContext =
+        typeof window !== 'undefined' &&
+        window.location.pathname.includes('/admin/dashboard/files');
+    const isEditingPublishedOnly =
+        isFilesPageContext ||
+        (formsData.length > 0 && formsData.every((item) => item.isPublished));
+
+    const handleSaveAll = (publishReady = false) => {
         if (hasValidationErrors || isSaving) return;
 
         const updates = formsData.map((data) => ({
@@ -1296,7 +1326,7 @@ export function GlobalBulkEditSidebar() {
             contrastBgDark: data.contrastBgDark,
             contrastBgLight: data.contrastBgLight,
         }));
-        saveUpdates(updates);
+        saveUpdates(updates, { publishReady });
     };
 
     const cyclePreviewMode = (id, current) => {
@@ -3180,19 +3210,56 @@ export function GlobalBulkEditSidebar() {
                         </div>
                     )}
 
-                    <button
-                        type="button"
-                        onClick={handleSaveAll}
-                        disabled={hasValidationErrors || isSaving || formsData.length === 0}
-                        className="w-full py-4 px-8 bg-primary-glow hover:bg-primary-glow/90 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                        {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
-                        <span>
-                            {isSaving
-                                ? `SAVING CHANGES (${saveProgress.completed}/${saveProgress.total})...`
-                                : `SAVE ALL CHANGES (${formsData.length})`}
-                        </span>
-                    </button>
+                    {isEditingPublishedOnly ? (
+                        <button
+                            type="button"
+                            onClick={() => handleSaveAll(false)}
+                            disabled={hasValidationErrors || isSaving || formsData.length === 0}
+                            className="w-full py-4 px-8 bg-primary-glow hover:bg-primary-glow/90 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                            <span>
+                                {isSaving
+                                    ? `SAVING CHANGES (${saveProgress.completed}/${saveProgress.total})...`
+                                    : `SAVE ALL CHANGES (${formsData.length})`}
+                            </span>
+                        </button>
+                    ) : (
+                        <div className="grid grid-cols-2 gap-3">
+                            <button
+                                type="button"
+                                onClick={() => handleSaveAll(false)}
+                                disabled={hasValidationErrors || isSaving || formsData.length === 0}
+                                className="w-full py-3.5 px-4 bg-card-header-bg hover:bg-white/10 border border-card-border text-foreground font-bold text-xs sm:text-sm rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                                <span>
+                                    {isSaving
+                                        ? `SAVING (${saveProgress.completed}/${saveProgress.total})...`
+                                        : `SAVE DRAFT (${formsData.length})`}
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => handleSaveAll(true)}
+                                disabled={hasValidationErrors || isSaving || readyCount === 0}
+                                title={
+                                    readyCount === 0
+                                        ? 'Add title and tags to at least 1 image before publishing'
+                                        : `Save all changes and publish ${readyCount} ready ${readyCount === 1 ? 'image' : 'images'}`
+                                }
+                                className="w-full py-3.5 px-4 bg-primary-glow hover:bg-primary-glow/90 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 hover:scale-[1.01] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                                <span>
+                                    {isSaving
+                                        ? `SAVING (${saveProgress.completed}/${saveProgress.total})...`
+                                        : `SAVE & PUBLISH (${readyCount})`}
+                                </span>
+                            </button>
+                        </div>
+                    )}
                 </div>
             </aside>
 

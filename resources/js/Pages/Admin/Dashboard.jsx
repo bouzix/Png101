@@ -5,6 +5,8 @@ import DropZone from '@/components/admin/DropZone';
 import AssetCard from '@/components/admin/AssetCard';
 import { useBulkEdit } from '@/components/admin/BulkEditSidebar';
 import ConfirmDialog from '@/components/admin/ConfirmDialog';
+import Pagination from '@/components/ui/Pagination';
+import StudioSelect from '@/components/ui/StudioSelect';
 import { toast } from 'sonner';
 import {
     CheckSquare,
@@ -119,6 +121,8 @@ export default function Dashboard() {
         message: '',
         onConfirm: () => {},
     });
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(24);
 
     useEffect(() => {
         fetch('/api/images?status=draft')
@@ -384,6 +388,21 @@ export default function Dashboard() {
 
     const selectedFiles = stagedFiles.filter(f => f.isSelected);
     const readyToUploadCount = stagedFiles.filter(f => f.isSelected && f.hasMetadata).length;
+    const totalPages = Math.max(1, Math.ceil(stagedFiles.length / itemsPerPage));
+    const paginatedFiles = stagedFiles.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [itemsPerPage]);
+
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
 
     const retryableFailedCount = failedUploads.filter((f) => f.canRetry).length;
     const fixRequiredFailedCount = failedUploads.length - retryableFailedCount;
@@ -803,55 +822,81 @@ export default function Dashboard() {
                                 </div>
                             </div>
 
-                            {selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized) && (
-                                <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0 animate-in fade-in duration-200">
-                                    <button
-                                        type="button"
-                                        onClick={handleDeleteSelected}
-                                        disabled={deleting || uploading}
-                                        title={deleting ? 'Deleting...' : `Delete (${selectedFiles.length})`}
-                                        aria-label={`Delete ${selectedFiles.length} selected`}
-                                        className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-red-500/20 text-red-400 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
-                                    >
-                                        {deleting ? (
-                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                        ) : (
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                        )}
-                                    </button>
+                            <div
+                                className={`items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0 ${
+                                    selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized)
+                                        ? 'flex'
+                                        : 'hidden sm:flex'
+                                }`}
+                            >
+                                {selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized) && (
+                                    <div className="flex items-center gap-1 animate-in fade-in duration-200">
+                                        <button
+                                            type="button"
+                                            onClick={handleDeleteSelected}
+                                            disabled={deleting || uploading}
+                                            title={deleting ? 'Deleting...' : `Delete (${selectedFiles.length})`}
+                                            aria-label={`Delete ${selectedFiles.length} selected`}
+                                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-red-500/20 text-red-400 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+                                        >
+                                            {deleting ? (
+                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            ) : (
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            )}
+                                        </button>
 
-                                    <button
-                                        type="button"
-                                        onClick={selectedFiles.length === 1 ? () => handleEdit(selectedFiles[0].id) : handleBulkEdit}
-                                        title={`Edit (${selectedFiles.length})`}
-                                        aria-label={`Edit ${selectedFiles.length} selected`}
-                                        className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-blue-500/20 text-primary-glow shadow-sm transition-colors cursor-pointer"
-                                    >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                    </button>
+                                        <button
+                                            type="button"
+                                            onClick={selectedFiles.length === 1 ? () => handleEdit(selectedFiles[0].id) : handleBulkEdit}
+                                            title={`Edit (${selectedFiles.length})`}
+                                            aria-label={`Edit ${selectedFiles.length} selected`}
+                                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-blue-500/20 text-primary-glow shadow-sm transition-colors cursor-pointer"
+                                        >
+                                            <Pencil className="w-3.5 h-3.5" />
+                                        </button>
 
-                                    <button
-                                        type="button"
-                                        onClick={handleUploadSelected}
-                                        disabled={readyToUploadCount === 0 || uploading}
-                                        title={
-                                            uploading
-                                                ? 'Publishing...'
-                                                : readyToUploadCount > 0
-                                                ? `Upload Selected (${readyToUploadCount} ready)`
-                                                : 'Add metadata before uploading'
-                                        }
-                                        aria-label="Upload selected"
-                                        className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-primary-glow hover:bg-primary-glow/90 disabled:bg-card-bg disabled:text-foreground/30 text-white shadow-sm transition-colors cursor-pointer"
+                                        <button
+                                            type="button"
+                                            onClick={handleUploadSelected}
+                                            disabled={readyToUploadCount === 0 || uploading}
+                                            title={
+                                                uploading
+                                                    ? 'Publishing...'
+                                                    : readyToUploadCount > 0
+                                                    ? `Upload Selected (${readyToUploadCount} ready)`
+                                                    : 'Add metadata before uploading'
+                                            }
+                                            aria-label="Upload selected"
+                                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-primary-glow hover:bg-primary-glow/90 disabled:bg-card-bg disabled:text-foreground/30 text-white shadow-sm transition-colors cursor-pointer"
+                                        >
+                                            {uploading ? (
+                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            ) : (
+                                                <Upload className="w-3.5 h-3.5" />
+                                            )}
+                                        </button>
+                                    </div>
+                                )}
+
+                                <div className="hidden sm:flex items-center gap-1.5 h-7 px-0.5 lg:pl-2 lg:pr-0.5 rounded-lg bg-card-bg shadow-sm text-xs font-bold text-foreground">
+                                    <span className="hidden lg:inline text-[11px] font-semibold opacity-60 whitespace-nowrap">
+                                        Per page:
+                                    </span>
+                                    <StudioSelect
+                                        size="sm"
+                                        aria-label="Items per page"
+                                        value={itemsPerPage}
+                                        onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                                        className="!h-6 !px-2 !border-0 !shadow-none"
                                     >
-                                        {uploading ? (
-                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                        ) : (
-                                            <Upload className="w-3.5 h-3.5" />
-                                        )}
-                                    </button>
+                                        <option value={24}>24</option>
+                                        <option value={48}>48</option>
+                                        <option value={72}>72</option>
+                                        <option value={96}>96</option>
+                                    </StudioSelect>
                                 </div>
-                            )}
+                            </div>
                         </div>
 
                         <div
@@ -861,7 +906,7 @@ export default function Dashboard() {
                                     : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-6'
                             }`}
                         >
-                            {stagedFiles.map(file => (
+                            {paginatedFiles.map(file => (
                                 <AssetCard
                                     key={file.id}
                                     file={file.file}
@@ -879,6 +924,17 @@ export default function Dashboard() {
                                 />
                             ))}
                         </div>
+
+                        <Pagination
+                            currentPage={currentPage}
+                            totalPages={totalPages}
+                            totalItems={stagedFiles.length}
+                            itemsPerPage={itemsPerPage}
+                            onPageChange={(page) => {
+                                setCurrentPage(page);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                        />
                     </div>
                 )}
 
