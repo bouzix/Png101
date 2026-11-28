@@ -1120,3 +1120,64 @@ input[type="checkbox"]:not(.sr-only):indeterminate {
   stroke-dashoffset: 14.2;
   animation: uploadCheckSdo 0.25s ease-in-out 0.25s forwards;
 }
+
+/* Generic Sonner Toasters: reverse auto-close countdown bar + clean close button */
+@keyframes sonnerCountdownReverse {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+[data-sonner-toast] {
+  overflow: hidden !important;
+}
+
+[data-sonner-toast]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: rgba(59, 130, 246, 0.75);
+  transform-origin: right center;
+  animation: sonnerCountdownReverse 4.5s linear forwards;
+  pointer-events: none;
+}
+
+[data-sonner-toast][data-type="success"]::after {
+  background-color: rgba(16, 185, 129, 0.85);
+}
+
+[data-sonner-toast][data-type="error"]::after {
+  background-color: rgba(244, 63, 94, 0.85);
+}
+
+[data-sonner-toast][data-type="warning"]::after {
+  background-color: rgba(245, 158, 11, 0.85);
+}
+
+[data-sonner-toast][data-type="info"]::after {
+  background-color: rgba(59, 130, 246, 0.85);
+}
+
+[data-sonner-toaster]:hover [data-sonner-toast]::after,
+[data-sonner-toast]:hover::after {
+  animation-play-state: paused;
+}
+
+[data-sonner-toast] [data-close-button] {
+  left: auto !important;
+  right: 8px !important;
+  top: 8px !important;
+  transform: none !important;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+[data-sonner-toast] [data-close-button]:hover {
+  opacity: 1;
+}

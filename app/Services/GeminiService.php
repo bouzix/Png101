@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\ApiKey;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class GeminiService
 {
@@ -38,33 +41,121 @@ class GeminiService
         return \App\Support\HostingEnvironment::httpClient(60);
     }
 
+    private static function formatApiError(Response $response): string
+    {
+        $status = $response->status();
+        $apiStatus = strtoupper((string) ($response->json('error.status') ?? ''));
+        $rawMessage = (string) ($response->json('error.message') ?? $response->body());
+        $detailsJson = strtolower((string) json_encode($response->json('error.details') ?? []));
+        $haystack = strtolower($rawMessage) . ' ' . $detailsJson;
+
+        Log::warning('Gemini API error', [
+            'status' => $status,
+            'api_status' => $apiStatus,
+            'message' => $rawMessage,
+        ]);
+
+        if (
+            in_array($status, [401, 403], true) ||
+            $apiStatus === 'PERMISSION_DENIED' ||
+            str_contains($haystack, 'api_key_invalid') ||
+            str_contains($haystack, 'api key not valid') ||
+            str_contains($haystack, 'api key expired')
+        ) {
+            return 'Invalid or disabled API key. Please switch or update your key.';
+        }
+
+        if (
+            $status === 429 ||
+            $apiStatus === 'RESOURCE_EXHAUSTED' ||
+            str_contains($haystack, 'quota') ||
+            str_contains($haystack, 'rate limit')
+        ) {
+            $isPerDay = str_contains($haystack, 'per day') ||
+                str_contains($haystack, 'perday') ||
+                str_contains($haystack, 'requests per day') ||
+                preg_match('/retry in\s+\d+h/i', $rawMessage) === 1;
+
+            if ($isPerDay) {
+                return 'Daily limit reached (20 requests/day). Switch API key or try again later.';
+            }
+
+            $isPerMinute = str_contains($haystack, 'per minute') ||
+                str_contains($haystack, 'perminute') ||
+                str_contains($haystack, 'requests per minute') ||
+                preg_match('/retry in\s+\d+(?:\.\d+)?s\b/i', $rawMessage) === 1;
+
+            if ($isPerMinute) {
+                if (preg_match('/retry in\s+(\d+)(?:\.\d+)?s\b/i', $rawMessage, $m)) {
+                    return "Rate limit reached (requests/min). Please wait {$m[1]}s and try again.";
+                }
+                return 'Rate limit reached (requests/min). Please wait a few seconds and try again.';
+            }
+
+            return 'API quota exceeded. Switch to another API key or check your plan.';
+        }
+
+        if (
+            in_array($status, [500, 502, 503, 504], true) ||
+            $apiStatus === 'UNAVAILABLE' ||
+            str_contains($haystack, 'overloaded') ||
+            str_contains($haystack, 'high demand') ||
+            str_contains($haystack, 'try again later')
+        ) {
+            return 'AI model is busy right now. Please try again in a moment.';
+        }
+
+        if (
+            $status === 404 ||
+            $apiStatus === 'NOT_FOUND' ||
+            str_contains($haystack, 'not found for api version') ||
+            str_contains($haystack, 'not supported')
+        ) {
+            return 'Selected AI model is unavailable. Try another model version.';
+        }
+
+        return 'AI generation failed. Please try again or switch API key.';
+    }
+
     private static function postGenerateContent(string $resolvedModel, string $apiKey, array $parts): array
     {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$resolvedModel}:generateContent?key=" . urlencode($apiKey);
 
-        $response = self::httpClient()->post($endpoint, [
-            'contents' => [
-                ['parts' => $parts],
-            ],
-            'generationConfig' => [
-                'responseMimeType' => 'application/json',
-            ],
-        ]);
+        try {
+            $response = self::httpClient()->post($endpoint, [
+                'contents' => [
+                    ['parts' => $parts],
+                ],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                ],
+            ]);
+        } catch (ConnectionException $e) {
+            Log::warning('Gemini API connection/timeout error', ['message' => $e->getMessage()]);
+            throw new \RuntimeException('AI request timed out. Please try again.');
+        }
 
         if (!$response->successful()) {
-            $errMsg = $response->json('error.message') ?? $response->body();
-            throw new \RuntimeException('Gemini API error: ' . $errMsg);
+            throw new \RuntimeException(self::formatApiError($response));
         }
 
         $text = $response->json('candidates.0.content.parts.0.text');
         if (!is_string($text) || trim($text) === '') {
-            throw new \RuntimeException('Empty response from Gemini API.');
+            $finishReason = strtoupper((string) (
+                $response->json('candidates.0.finishReason') ??
+                $response->json('promptFeedback.blockReason') ??
+                ''
+            ));
+            if (in_array($finishReason, ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'], true)) {
+                throw new \RuntimeException('Image was blocked by AI safety filters. Try adding manual hints.');
+            }
+            throw new \RuntimeException('AI returned an empty response. Please try again.');
         }
 
         $cleaned = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text)) ?? trim($text);
         $decoded = json_decode($cleaned, true);
         if (!is_array($decoded)) {
-            throw new \RuntimeException('Invalid JSON returned by Gemini API.');
+            throw new \RuntimeException('AI returned an unexpected format. Please try again.');
         }
 
         return $decoded;

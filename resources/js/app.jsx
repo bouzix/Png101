@@ -96,6 +96,8 @@ function SmartToaster() {
         <Toaster
             position="top-right"
             richColors
+            closeButton
+            duration={4500}
             mobileOffset={{ top: mobileTopOffset }}
         />
     );
