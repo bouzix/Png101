@@ -44,7 +44,7 @@ export default function AssetPickerModal({
         const q = search.toLowerCase();
         if (img.name?.toLowerCase().includes(q)) return true;
         if (img.filename?.toLowerCase().includes(q)) return true;
-        if (Array.isArray(img.tags) && img.tags.some((t) => t.toLowerCase().includes(q))) return true;
+        if (Array.isArray(img.tags) && img.tags.some((t) => String(t ?? '').toLowerCase().includes(q))) return true;
         return false;
     });
 

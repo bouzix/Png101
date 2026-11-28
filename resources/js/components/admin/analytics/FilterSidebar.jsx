@@ -50,22 +50,24 @@ export function FilterSidebar({
 
     const filteredCountries = availableCountries.filter(
         (c) =>
-            c.name.toLowerCase().includes(countrySearch.toLowerCase()) ||
-            c.code.toLowerCase().includes(countrySearch.toLowerCase())
+            String(c?.name ?? '').toLowerCase().includes(countrySearch.toLowerCase()) ||
+            String(c?.code ?? '').toLowerCase().includes(countrySearch.toLowerCase())
     );
 
     const selectedCountryObj = availableCountries.find((c) => c.code === filters.country);
 
     const tagSuggestions = availableTags
+        .map((t) => String(t ?? '').trim())
         .filter(
             (t) =>
+                t !== '' &&
                 !filters.tags.includes(t) &&
                 t.toLowerCase().includes(tagInput.toLowerCase())
         )
         .slice(0, 8);
 
     const handleAddTag = (tag) => {
-        const normalized = tag.trim().toLowerCase();
+        const normalized = String(tag ?? '').trim().toLowerCase();
         if (normalized && !filters.tags.includes(normalized)) {
             onChange({ ...filters, tags: [...filters.tags, normalized] });
         }

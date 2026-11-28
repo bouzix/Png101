@@ -47,7 +47,7 @@ class CollectionService
                 }
             }
         }
-        return array_keys($set);
+        return array_map('strval', array_keys($set));
     }
 
     public static function matchesTagRules(array $imageTags, array $ruleTags, string $mode = 'any'): bool

@@ -238,7 +238,7 @@ class AnalyticsController extends Controller
 
             usort($tagStats, fn($a, $b) => $b['downloads'] <=> $a['downloads'] ?: $b['imageCount'] <=> $a['imageCount']);
             arsort($availableTagsMap);
-            $availableTags = array_keys(array_slice($availableTagsMap, 0, 100, true));
+            $availableTags = array_map('strval', array_keys(array_slice($availableTagsMap, 0, 100, true)));
 
             // Top Performing Collections for the selected period
             $collections = Collection::with(['images'])->get();

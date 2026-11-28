@@ -188,7 +188,7 @@ export default function AdminCollectionsPage() {
             const q = search.toLowerCase();
             const matchesName = c.name.toLowerCase().includes(q);
             const matchesSlug = c.slug.toLowerCase().includes(q);
-            const matchesTags = Array.isArray(c.tagRules) && c.tagRules.some((t) => t.toLowerCase().includes(q));
+            const matchesTags = Array.isArray(c.tagRules) && c.tagRules.some((t) => String(t ?? '').toLowerCase().includes(q));
             if (!matchesName && !matchesSlug && !matchesTags) return false;
         }
 

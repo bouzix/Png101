@@ -43,7 +43,7 @@ export default function EditorTemplatesAdmin({
                 t.title?.toLowerCase().includes(q) ||
                 t.description?.toLowerCase().includes(q) ||
                 t.presetLabel?.toLowerCase().includes(q) ||
-                (Array.isArray(t.tags) && t.tags.some((tag) => tag.toLowerCase().includes(q)))
+                (Array.isArray(t.tags) && t.tags.some((tag) => String(tag ?? '').toLowerCase().includes(q)))
             );
         });
     }, [templates, searchQuery, categoryFilter, statusFilter]);
