@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function Pagination({
     currentPage,
@@ -53,26 +54,28 @@ export default function Pagination({
     }
 
     return (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-1">
-            <div className="text-sm text-foreground/60">
-                Showing {startItem}-{endItem} of {totalItems} {itemLabel}s
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 py-1 w-full max-w-full">
+            <div className="text-xs sm:text-sm text-foreground/60 text-center sm:text-left">
+                Showing {startItem}-{endItem} of {totalItems} {pluralLabel}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center flex-wrap sm:flex-nowrap gap-1 sm:gap-1.5 max-w-full">
                 <button
                     type="button"
                     onClick={() => onPageChange(currentPage - 1)}
                     disabled={currentPage === 1}
-                    className="px-3 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:bg-card-bg border border-card-border text-foreground/80 hover:text-foreground"
+                    aria-label="Previous page"
+                    title="Previous page"
+                    className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:bg-card-bg border border-card-border text-foreground/80 hover:text-foreground cursor-pointer"
                 >
-                    ← Prev
+                    <ChevronLeft className="w-4 h-4" />
                 </button>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 flex-wrap justify-center max-w-full">
                     {getPageNumbers().map((page, index) => {
                         if (page === '...') {
                             return (
-                                <span key={`ellipsis-${index}`} className="px-2 text-foreground/40">
+                                <span key={`ellipsis-${index}`} className="px-1 sm:px-1.5 text-xs sm:text-sm text-foreground/40 select-none">
                                     ...
                                 </span>
                             );
@@ -86,7 +89,7 @@ export default function Pagination({
                                 key={pageNum}
                                 type="button"
                                 onClick={() => onPageChange(pageNum)}
-                                className={`w-10 h-10 rounded-lg text-sm font-medium transition-all ${
+                                className={`min-w-[32px] h-8 px-2 sm:min-w-[38px] sm:h-9 sm:px-2.5 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer tabular-nums ${
                                     isActive
                                         ? 'bg-primary-glow text-white shadow-lg shadow-primary-glow/20'
                                         : 'text-foreground/80 hover:text-foreground hover:bg-card-bg border border-card-border'
@@ -102,9 +105,11 @@ export default function Pagination({
                     type="button"
                     onClick={() => onPageChange(currentPage + 1)}
                     disabled={currentPage === totalPages}
-                    className="px-3 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:bg-card-bg border border-card-border text-foreground/80 hover:text-foreground"
+                    aria-label="Next page"
+                    title="Next page"
+                    className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 inline-flex items-center justify-center rounded-lg text-sm font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:bg-card-bg border border-card-border text-foreground/80 hover:text-foreground cursor-pointer"
                 >
-                    Next →
+                    <ChevronRight className="w-4 h-4" />
                 </button>
             </div>
         </div>

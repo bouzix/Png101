@@ -1181,3 +1181,37 @@ input[type="checkbox"]:not(.sr-only):indeterminate {
 [data-sonner-toast] [data-close-button]:hover {
   opacity: 1;
 }
+
+@keyframes batchSparkleTwinklePrimary {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.12) rotate(8deg);
+    opacity: 1;
+  }
+}
+
+@keyframes batchSparkleTwinkleSecondary {
+  0%, 100% {
+    transform: scale(0.86) rotate(0deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.18) rotate(-10deg);
+    opacity: 1;
+  }
+}
+
+.batch-sparkle-primary {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: batchSparkleTwinklePrimary 2.4s ease-in-out infinite;
+}
+
+.batch-sparkle-secondary {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: batchSparkleTwinkleSecondary 2.4s ease-in-out 0.6s infinite;
+}

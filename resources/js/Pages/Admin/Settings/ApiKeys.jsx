@@ -18,6 +18,8 @@ import {
     Sparkles,
     Cpu,
     ShieldCheck,
+    Sliders,
+    Save,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 
@@ -63,6 +65,15 @@ export default function ApiKeysPage() {
     });
     const [saving, setSaving] = useState(false);
 
+    const [batchSettings, setBatchSettings] = useState({
+        rpmPerKey: 5,
+        rpdPerKey: 20,
+        mode: 'single',
+        cooldownSeconds: 62,
+    });
+    const [loadingBatchSettings, setLoadingBatchSettings] = useState(true);
+    const [savingBatchSettings, setSavingBatchSettings] = useState(false);
+
     const [confirmDialog, setConfirmDialog] = useState({
         isOpen: false,
         title: '',
@@ -87,9 +98,78 @@ export default function ApiKeysPage() {
         }
     };
 
+    const fetchBatchSettings = async () => {
+        try {
+            const res = await fetch('/api/admin/settings');
+            if (res.ok) {
+                const data = await res.json();
+                if (data?.batch_ai_settings) {
+                    const parsed =
+                        typeof data.batch_ai_settings === 'string'
+                            ? JSON.parse(data.batch_ai_settings)
+                            : data.batch_ai_settings;
+                    if (parsed && typeof parsed === 'object') {
+                        setBatchSettings((prev) => ({
+                            rpmPerKey: Math.max(1, Number(parsed.rpmPerKey ?? prev.rpmPerKey) || 5),
+                            rpdPerKey: Math.max(0, Number(parsed.rpdPerKey ?? prev.rpdPerKey) || 0),
+                            mode:
+                                parsed.mode === 'continuous'
+                                    ? 'continuous'
+                                    : parsed.mode === 'sequential'
+                                    ? 'sequential'
+                                    : 'single',
+                            cooldownSeconds: Math.max(10, Number(parsed.cooldownSeconds ?? prev.cooldownSeconds) || 62),
+                        }));
+                    }
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching batch AI settings:', error);
+        } finally {
+            setLoadingBatchSettings(false);
+        }
+    };
+
     useEffect(() => {
         fetchApiKeys();
+        fetchBatchSettings();
     }, []);
+
+    const handleSaveBatchSettings = async (e) => {
+        e.preventDefault();
+        setSavingBatchSettings(true);
+        try {
+            const payload = {
+                rpmPerKey: Math.max(1, Number(batchSettings.rpmPerKey) || 5),
+                rpdPerKey: Math.max(0, Number(batchSettings.rpdPerKey) || 0),
+                mode:
+                    batchSettings.mode === 'continuous'
+                        ? 'continuous'
+                        : batchSettings.mode === 'sequential'
+                        ? 'sequential'
+                        : 'single',
+                cooldownSeconds: Math.max(10, Number(batchSettings.cooldownSeconds) || 62),
+            };
+            const res = await fetch('/api/admin/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    batch_ai_settings: JSON.stringify(payload),
+                }),
+            });
+            if (res.ok) {
+                setBatchSettings(payload);
+                toast.success('Batch AI settings saved!');
+            } else {
+                const err = await res.json().catch(() => ({}));
+                toast.error(err.error || 'Failed to save Batch AI settings');
+            }
+        } catch {
+            toast.error('Failed to save Batch AI settings');
+        } finally {
+            setSavingBatchSettings(false);
+        }
+    };
 
     const toggleVisibility = (id) => {
         setVisibleKeys((prev) => ({
@@ -465,6 +545,197 @@ export default function ApiKeysPage() {
                                 </tbody>
                             </table>
                         </ResponsiveTableWrapper>
+                    )}
+                </div>
+
+                {/* Batch AI Metadata Processing Settings Card */}
+                <div className="bg-card-bg border border-card-border rounded-2xl overflow-hidden shadow-lg mt-6">
+                    <div className="px-6 py-4 border-b border-card-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                                <Sliders className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-foreground">Batch AI Metadata Settings</h3>
+                                <p className="text-xs text-foreground/55">
+                                    Configure multi-key rotation limits for the Batch AI page (free tier or paid keys).
+                                </p>
+                            </div>
+                        </div>
+                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/25 text-purple-300 text-xs font-semibold">
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>
+                                {apiKeys.length} {apiKeys.length === 1 ? 'key' : 'keys'} × {batchSettings.rpmPerKey} RPM ={' '}
+                                <strong>{apiKeys.length * (Number(batchSettings.rpmPerKey) || 0)}</strong> images/wave
+                            </span>
+                        </div>
+                    </div>
+
+                    {loadingBatchSettings ? (
+                        <div className="p-6 text-xs text-foreground/50">Loading batch settings...</div>
+                    ) : (
+                        <form onSubmit={handleSaveBatchSettings} className="p-6 space-y-5">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
+                                        Requests / Min / Key (RPM)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max="1000"
+                                        value={batchSettings.rpmPerKey}
+                                        onChange={(e) =>
+                                            setBatchSettings((prev) => ({
+                                                ...prev,
+                                                rpmPerKey: Math.max(1, parseInt(e.target.value, 10) || 1),
+                                            }))
+                                        }
+                                        className="w-full bg-background border border-card-border text-foreground px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-primary-glow"
+                                    />
+                                    <p className="text-[11px] text-foreground/50 mt-1">
+                                        Free tier Gemini is 5 RPM per key.
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
+                                        Daily Limit / Key (RPD)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100000"
+                                        value={batchSettings.rpdPerKey}
+                                        onChange={(e) =>
+                                            setBatchSettings((prev) => ({
+                                                ...prev,
+                                                rpdPerKey: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                            }))
+                                        }
+                                        className="w-full bg-background border border-card-border text-foreground px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-primary-glow"
+                                    />
+                                    <p className="text-[11px] text-foreground/50 mt-1">
+                                        Free tier is 20/day. Set 0 for unlimited (paid).
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
+                                        Wave Cooldown (Seconds)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="10"
+                                        max="300"
+                                        value={batchSettings.cooldownSeconds}
+                                        onChange={(e) =>
+                                            setBatchSettings((prev) => ({
+                                                ...prev,
+                                                cooldownSeconds: Math.max(10, parseInt(e.target.value, 10) || 62),
+                                            }))
+                                        }
+                                        className="w-full bg-background border border-card-border text-foreground px-3.5 py-2.5 rounded-xl text-sm focus:outline-none focus:border-primary-glow"
+                                    />
+                                    <p className="text-[11px] text-foreground/50 mt-1">
+                                        Pause between waves in Continuous mode (default 62s).
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
+                                    Batch Execution Mode
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => setBatchSettings((prev) => ({ ...prev, mode: 'single' }))}
+                                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                            batchSettings.mode === 'single'
+                                                ? 'bg-primary-glow/10 border-primary-glow text-foreground ring-1 ring-primary-glow/30'
+                                                : 'bg-background border-card-border text-foreground/70 hover:bg-white/5'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold">Single Burst (Auto-Stop)</span>
+                                            {batchSettings.mode === 'single' && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-glow/20 text-primary-glow">
+                                                    Active
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-[11px] text-foreground/55 mt-1">
+                                            Processes up to {apiKeys.length * (Number(batchSettings.rpmPerKey) || 0)} images (1 wave across all keys) then stops automatically.
+                                        </p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setBatchSettings((prev) => ({ ...prev, mode: 'continuous' }))}
+                                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                            batchSettings.mode === 'continuous'
+                                                ? 'bg-purple-500/10 border-purple-500 text-foreground ring-1 ring-purple-500/30'
+                                                : 'bg-background border-card-border text-foreground/70 hover:bg-white/5'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold">Continuous Paced Mode</span>
+                                            {batchSettings.mode === 'continuous' && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300">
+                                                    Active
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-[11px] text-foreground/55 mt-1">
+                                            Runs wave after wave with a {batchSettings.cooldownSeconds}s cooldown until finished, stopped, or daily limits are reached.
+                                        </p>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setBatchSettings((prev) => ({ ...prev, mode: 'sequential' }))}
+                                        className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                            batchSettings.mode === 'sequential'
+                                                ? 'bg-emerald-500/10 border-emerald-500 text-foreground ring-1 ring-emerald-500/30'
+                                                : 'bg-background border-card-border text-foreground/70 hover:bg-white/5'
+                                        }`}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs font-bold">Sequential (1-by-1)</span>
+                                            {batchSettings.mode === 'sequential' && (
+                                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+                                                    Active
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-[11px] text-foreground/55 mt-1">
+                                            Sends 1 image at a time on one key; when it hits its daily limit (20/day), automatically moves to the next key.
+                                        </p>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-card-border">
+                                <p className="text-xs text-foreground/60">
+                                    Daily pool capacity:{' '}
+                                    <strong className="text-foreground">
+                                        {Number(batchSettings.rpdPerKey) === 0
+                                            ? 'Unlimited'
+                                            : `${apiKeys.length * Number(batchSettings.rpdPerKey)} images/day`}
+                                    </strong>
+                                    {' · '}Generated metadata saves automatically while keeping items as drafts.
+                                </p>
+                                <button
+                                    type="submit"
+                                    disabled={savingBatchSettings}
+                                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-glow hover:bg-blue-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-primary-glow/20 transition-all disabled:opacity-50 cursor-pointer"
+                                >
+                                    <Save className="w-3.5 h-3.5" />
+                                    {savingBatchSettings ? 'Saving...' : 'Save Batch Settings'}
+                                </button>
+                            </div>
+                        </form>
                     )}
                 </div>
 

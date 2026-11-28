@@ -41,7 +41,7 @@ class GeminiService
         return \App\Support\HostingEnvironment::httpClient(60);
     }
 
-    private static function formatApiError(Response $response): string
+    private static function classifyApiError(Response $response): array
     {
         $status = $response->status();
         $apiStatus = strtoupper((string) ($response->json('error.status') ?? ''));
@@ -62,7 +62,11 @@ class GeminiService
             str_contains($haystack, 'api key not valid') ||
             str_contains($haystack, 'api key expired')
         ) {
-            return 'Invalid or disabled API key. Please switch or update your key.';
+            return [
+                'errorType' => 'invalid_key',
+                'retrySeconds' => null,
+                'message' => 'Invalid or disabled API key. Please switch or update your key.',
+            ];
         }
 
         if (
@@ -77,7 +81,11 @@ class GeminiService
                 preg_match('/retry in\s+\d+h/i', $rawMessage) === 1;
 
             if ($isPerDay) {
-                return 'Daily limit reached (20 requests/day). Switch API key or try again later.';
+                return [
+                    'errorType' => 'rate_limit_day',
+                    'retrySeconds' => null,
+                    'message' => 'Daily limit reached (20 requests/day). Switch API key or try again later.',
+                ];
             }
 
             $isPerMinute = str_contains($haystack, 'per minute') ||
@@ -87,12 +95,25 @@ class GeminiService
 
             if ($isPerMinute) {
                 if (preg_match('/retry in\s+(\d+)(?:\.\d+)?s\b/i', $rawMessage, $m)) {
-                    return "Rate limit reached (requests/min). Please wait {$m[1]}s and try again.";
+                    $secs = max(5, (int) $m[1]);
+                    return [
+                        'errorType' => 'rate_limit_minute',
+                        'retrySeconds' => $secs,
+                        'message' => "Rate limit reached (requests/min). Please wait {$m[1]}s and try again.",
+                    ];
                 }
-                return 'Rate limit reached (requests/min). Please wait a few seconds and try again.';
+                return [
+                    'errorType' => 'rate_limit_minute',
+                    'retrySeconds' => 60,
+                    'message' => 'Rate limit reached (requests/min). Please wait a few seconds and try again.',
+                ];
             }
 
-            return 'API quota exceeded. Switch to another API key or check your plan.';
+            return [
+                'errorType' => 'quota_exceeded',
+                'retrySeconds' => null,
+                'message' => 'API quota exceeded. Switch to another API key or check your plan.',
+            ];
         }
 
         if (
@@ -102,7 +123,11 @@ class GeminiService
             str_contains($haystack, 'high demand') ||
             str_contains($haystack, 'try again later')
         ) {
-            return 'AI model is busy right now. Please try again in a moment.';
+            return [
+                'errorType' => 'busy',
+                'retrySeconds' => 15,
+                'message' => 'AI model is busy right now. Please try again in a moment.',
+            ];
         }
 
         if (
@@ -111,10 +136,23 @@ class GeminiService
             str_contains($haystack, 'not found for api version') ||
             str_contains($haystack, 'not supported')
         ) {
-            return 'Selected AI model is unavailable. Try another model version.';
+            return [
+                'errorType' => 'unavailable_model',
+                'retrySeconds' => null,
+                'message' => 'Selected AI model is unavailable. Try another model version.',
+            ];
         }
 
-        return 'AI generation failed. Please try again or switch API key.';
+        return [
+            'errorType' => 'other',
+            'retrySeconds' => null,
+            'message' => 'AI generation failed. Please try again or switch API key.',
+        ];
+    }
+
+    private static function formatApiError(Response $response): string
+    {
+        return self::classifyApiError($response)['message'];
     }
 
     private static function postGenerateContent(string $resolvedModel, string $apiKey, array $parts): array
@@ -161,17 +199,8 @@ class GeminiService
         return $decoded;
     }
 
-    public static function generateImageMetadata(string $imageBase64, ?string $modelName = null, array $hints = []): array
+    private static function buildMetadataParts(string $imageBase64, array $hints = []): array
     {
-        $activeKey = self::getActiveApiKey();
-        if (!$activeKey || !$activeKey->key) {
-            throw new \RuntimeException('No active API key found. Please add and activate an API key in Settings > API Keys.');
-        }
-
-        $resolvedModel = trim((string) $modelName) !== ''
-            ? self::resolveModel($modelName)
-            : self::resolveModel($activeKey->modelVersion ?? '2.5');
-
         $mimeType = 'image/png';
         $base64Data = $imageBase64;
 
@@ -207,7 +236,7 @@ Required Output Format (JSON):
 }
 PROMPT;
 
-        return self::postGenerateContent($resolvedModel, $activeKey->key, [
+        return [
             ['text' => $prompt],
             [
                 'inlineData' => [
@@ -215,7 +244,104 @@ PROMPT;
                     'data' => $base64Data,
                 ],
             ],
-        ]);
+        ];
+    }
+
+    public static function generateImageMetadata(string $imageBase64, ?string $modelName = null, array $hints = []): array
+    {
+        $activeKey = self::getActiveApiKey();
+        if (!$activeKey || !$activeKey->key) {
+            throw new \RuntimeException('No active API key found. Please add and activate an API key in Settings > API Keys.');
+        }
+
+        $resolvedModel = trim((string) $modelName) !== ''
+            ? self::resolveModel($modelName)
+            : self::resolveModel($activeKey->modelVersion ?? '2.5');
+
+        return self::postGenerateContent($resolvedModel, $activeKey->key, self::buildMetadataParts($imageBase64, $hints));
+    }
+
+    public static function generateImageMetadataForBatch(string $imageBase64, ApiKey $apiKey, array $hints = []): array
+    {
+        if (!$apiKey->key) {
+            return [
+                'success' => false,
+                'error' => 'API key is empty.',
+                'errorType' => 'invalid_key',
+                'retrySeconds' => null,
+            ];
+        }
+
+        $resolvedModel = self::resolveModel($apiKey->modelVersion ?? '2.5');
+        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$resolvedModel}:generateContent?key=" . urlencode($apiKey->key);
+
+        try {
+            $response = self::httpClient()->post($endpoint, [
+                'contents' => [
+                    ['parts' => self::buildMetadataParts($imageBase64, $hints)],
+                ],
+                'generationConfig' => [
+                    'responseMimeType' => 'application/json',
+                ],
+            ]);
+        } catch (ConnectionException $e) {
+            Log::warning('Gemini API batch connection/timeout error', ['message' => $e->getMessage()]);
+            return [
+                'success' => false,
+                'error' => 'AI request timed out. Please try again.',
+                'errorType' => 'timeout',
+                'retrySeconds' => 10,
+            ];
+        }
+
+        if (!$response->successful()) {
+            $classified = self::classifyApiError($response);
+            return [
+                'success' => false,
+                'error' => $classified['message'],
+                'errorType' => $classified['errorType'],
+                'retrySeconds' => $classified['retrySeconds'],
+            ];
+        }
+
+        $text = $response->json('candidates.0.content.parts.0.text');
+        if (!is_string($text) || trim($text) === '') {
+            $finishReason = strtoupper((string) (
+                $response->json('candidates.0.finishReason') ??
+                $response->json('promptFeedback.blockReason') ??
+                ''
+            ));
+            if (in_array($finishReason, ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'], true)) {
+                return [
+                    'success' => false,
+                    'error' => 'Image was blocked by AI safety filters.',
+                    'errorType' => 'safety',
+                    'retrySeconds' => null,
+                ];
+            }
+            return [
+                'success' => false,
+                'error' => 'AI returned an empty response.',
+                'errorType' => 'other',
+                'retrySeconds' => null,
+            ];
+        }
+
+        $cleaned = preg_replace('/^```(?:json)?\s*|\s*```$/i', '', trim($text)) ?? trim($text);
+        $decoded = json_decode($cleaned, true);
+        if (!is_array($decoded)) {
+            return [
+                'success' => false,
+                'error' => 'AI returned an unexpected format.',
+                'errorType' => 'other',
+                'retrySeconds' => null,
+            ];
+        }
+
+        return [
+            'success' => true,
+            'data' => $decoded,
+        ];
     }
 
     public static function generateTextJson(string $prompt, ?string $modelName = null): array

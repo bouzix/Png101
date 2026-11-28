@@ -204,6 +204,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
     const [uploadLimits, setUploadLimits] = useState(initialUploadLimits);
     const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
     const [lastStagedItems, setLastStagedItems] = useState([]);
+    const [batchAiErrors, setBatchAiErrors] = useState([]);
 
     const queueRef = useRef([]);
     const processingRef = useRef(false);
@@ -247,6 +248,14 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
         listenersRef.current.forEach((cb) => {
             if (typeof cb?.onPublished === 'function') {
                 cb.onPublished(publishedId);
+            }
+        });
+    }, []);
+
+    const notifyBatchAiProcessed = useCallback((imageId, updatedImage) => {
+        listenersRef.current.forEach((cb) => {
+            if (typeof cb?.onBatchAiProcessed === 'function') {
+                cb.onBatchAiProcessed(imageId, updatedImage);
             }
         });
     }, []);
@@ -916,6 +925,322 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
         }));
     }, []);
 
+    const startBatchAiJob = useCallback(
+        async (items = [], apiKeys = [], settings = {}) => {
+            if (processingRef.current) {
+                toast.info('Another background batch is already running.');
+                return false;
+            }
+            if (!Array.isArray(items) || items.length === 0) {
+                toast.info('No draft images selected for Batch AI.');
+                return false;
+            }
+            if (!Array.isArray(apiKeys) || apiKeys.length === 0) {
+                toast.error('No API keys found in vault. Add API keys in Settings > API Keys first.');
+                return false;
+            }
+
+            const rpmLimit = Math.max(1, Number(settings?.rpmPerKey) || 5);
+            const rpdLimit = Math.max(0, Number(settings?.rpdPerKey) || 0);
+            const batchMode =
+                settings?.mode === 'continuous'
+                    ? 'continuous'
+                    : settings?.mode === 'sequential'
+                    ? 'sequential'
+                    : 'single';
+            const isContinuous = batchMode === 'continuous';
+            const isSequential = batchMode === 'sequential';
+            const cooldownSec = Math.max(10, Number(settings?.cooldownSeconds) || 62);
+
+            const workQueue = (
+                isContinuous || isSequential ? items : items.slice(0, apiKeys.length * rpmLimit)
+            ).map((it) => ({
+                ...it,
+                retries: 0,
+            }));
+
+            if (workQueue.length === 0) return false;
+
+            setBatchAiErrors([]);
+            processingRef.current = true;
+            cancelledRef.current = false;
+            modeRef.current = 'batch_ai';
+            const controller = new AbortController();
+            abortControllerRef.current = controller;
+
+            const keyStates = apiKeys.map((k) => ({
+                id: k.id,
+                name: k.name || `Key #${k.id}`,
+                usedToday: 0,
+                usedThisWave: 0,
+                cooldownUntil: 0,
+                dailyExhausted: false,
+                invalid: false,
+            }));
+            let rrCursor = 0;
+
+            const pickAvailableKey = () => {
+                const now = Date.now();
+                // Reset any key whose minute window / cooldown has elapsed
+                keyStates.forEach((ks) => {
+                    if (ks.cooldownUntil > 0 && now >= ks.cooldownUntil) {
+                        ks.usedThisWave = 0;
+                        ks.cooldownUntil = 0;
+                    }
+                });
+
+                if (isSequential) {
+                    // Sequential mode: stick to the first non-exhausted key until it hits RPM (rotates for 60s) or RPD (exhausted)
+                    for (let i = 0; i < keyStates.length; i++) {
+                        const ks = keyStates[i];
+                        if (
+                            !ks.invalid &&
+                            !ks.dailyExhausted &&
+                            ks.usedThisWave < rpmLimit &&
+                            (rpdLimit === 0 || ks.usedToday < rpdLimit) &&
+                            now >= ks.cooldownUntil
+                        ) {
+                            return ks;
+                        }
+                    }
+                    return null;
+                }
+
+                for (let offset = 0; offset < keyStates.length; offset++) {
+                    const idx = (rrCursor + offset) % keyStates.length;
+                    const ks = keyStates[idx];
+                    if (
+                        !ks.invalid &&
+                        !ks.dailyExhausted &&
+                        ks.usedThisWave < rpmLimit &&
+                        (rpdLimit === 0 || ks.usedToday < rpdLimit) &&
+                        now >= ks.cooldownUntil
+                    ) {
+                        rrCursor = (idx + 1) % keyStates.length;
+                        return ks;
+                    }
+                }
+                return null;
+            };
+
+            const recordBatchError = (item, keyState, status, errorType, message) => {
+                setBatchAiErrors((prev) => [
+                    ...prev,
+                    {
+                        id: `${item.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                        imageId: item.id,
+                        imageName: item.name || `Image #${item.id}`,
+                        apiKeyName: keyState?.name || 'Unknown Key',
+                        httpStatus: status,
+                        errorType: errorType || 'other',
+                        message: message || 'Unknown error',
+                        timestamp: new Date().toLocaleTimeString(),
+                    },
+                ]);
+            };
+
+            const total = workQueue.length;
+            let completed = 0;
+            let succeeded = 0;
+            let failed = 0;
+
+            setJob({
+                active: true,
+                status: 'running',
+                mode: 'batch_ai',
+                total,
+                completed: 0,
+                succeeded: 0,
+                failed: 0,
+                currentFileName: workQueue[0]?.name || 'Starting Batch AI...',
+                currentPreview: workQueue[0]?.preview || null,
+                cooldownRemaining: 0,
+            });
+            setIsMinimized(false);
+
+            const pending = [...workQueue];
+            let activeWorkers = 0;
+
+            const waitWithCountdown = async (seconds) => {
+                for (let rem = seconds; rem > 0; rem--) {
+                    if (cancelledRef.current) return;
+                    setJob((prev) => ({
+                        ...prev,
+                        cooldownRemaining: rem,
+                        currentFileName: `Waiting ${rem}s for rate-limit reset...`,
+                    }));
+                    await new Promise((r) => setTimeout(r, 1000));
+                }
+                setJob((prev) => ({ ...prev, cooldownRemaining: 0 }));
+            };
+
+            try {
+                while (pending.length > 0 && !cancelledRef.current) {
+                    const anyUsableKey = keyStates.some(
+                        (k) => !k.invalid && !k.dailyExhausted && (rpdLimit === 0 || k.usedToday < rpdLimit)
+                    );
+                    if (!anyUsableKey) {
+                        toast.error('All API keys reached their daily limit or are invalid.');
+                        break;
+                    }
+
+                    const batchPromises = [];
+                    const maxConcurrency = isSequential ? 1 : Math.min(3, pending.length);
+
+                    while (activeWorkers + batchPromises.length < maxConcurrency && pending.length > 0) {
+                        const keyState = pickAvailableKey();
+                        if (!keyState) break;
+
+                        const item = pending.shift();
+                        keyState.usedThisWave += 1;
+                        keyState.usedToday += 1;
+                        if (keyState.usedThisWave >= rpmLimit && keyState.cooldownUntil === 0) {
+                            keyState.cooldownUntil = Date.now() + cooldownSec * 1000;
+                        }
+
+                        const p = (async () => {
+                            activeWorkers += 1;
+                            setJob((prev) => ({
+                                ...prev,
+                                currentFileName: item.name || `Image #${item.id}`,
+                                currentPreview: item.preview || prev.currentPreview,
+                            }));
+
+                            try {
+                                const res = await fetch('/api/images/batch-ai-process', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        imageId: item.id,
+                                        apiKeyId: keyState.id,
+                                    }),
+                                    signal: controller.signal,
+                                });
+                                const data = await res.json().catch(() => ({}));
+
+                                if (res.ok && data?.success) {
+                                    succeeded += 1;
+                                    completed += 1;
+                                    notifyBatchAiProcessed(item.id, data.image);
+                                } else {
+                                    const errType = data?.errorType || 'other';
+                                    const errMsg = data?.error || data?.message || `HTTP ${res.status} error`;
+                                    recordBatchError(item, keyState, res.status, errType, errMsg);
+
+                                    const maxKeyRetries = Math.max(2, keyStates.length + 1);
+                                    if (errType === 'rate_limit_minute' || errType === 'busy') {
+                                        const waitSec = Math.max(10, Number(data?.retrySeconds) || cooldownSec);
+                                        keyState.cooldownUntil = Date.now() + waitSec * 1000;
+                                        keyState.usedThisWave = rpmLimit;
+                                        if (item.retries < maxKeyRetries && !cancelledRef.current) {
+                                            item.retries += 1;
+                                            pending.unshift(item);
+                                        } else {
+                                            failed += 1;
+                                            completed += 1;
+                                        }
+                                    } else if (errType === 'rate_limit_day' || errType === 'quota_exceeded') {
+                                        keyState.dailyExhausted = true;
+                                        if (item.retries < maxKeyRetries && !cancelledRef.current) {
+                                            item.retries += 1;
+                                            pending.unshift(item);
+                                        } else {
+                                            failed += 1;
+                                            completed += 1;
+                                        }
+                                    } else if (errType === 'invalid_key' || errType === 'unavailable_model') {
+                                        keyState.invalid = true;
+                                        if (item.retries < maxKeyRetries && !cancelledRef.current) {
+                                            item.retries += 1;
+                                            pending.unshift(item);
+                                        } else {
+                                            failed += 1;
+                                            completed += 1;
+                                        }
+                                    } else {
+                                        failed += 1;
+                                        completed += 1;
+                                    }
+                                }
+                            } catch (err) {
+                                if (err?.name !== 'AbortError') {
+                                    recordBatchError(item, keyState, 0, 'network', err?.message || 'Network or request failure');
+                                    failed += 1;
+                                    completed += 1;
+                                }
+                            } finally {
+                                activeWorkers -= 1;
+                                setJob((prev) => ({
+                                    ...prev,
+                                    completed,
+                                    succeeded,
+                                    failed,
+                                }));
+                            }
+                        })();
+
+                        batchPromises.push(p);
+                    }
+
+                    if (batchPromises.length > 0) {
+                        await Promise.all(batchPromises);
+                        continue;
+                    }
+
+                    // No key available right now
+                    if (!isContinuous && !isSequential) {
+                        break;
+                    }
+
+                    // In sequential mode, if keys are only cooling down, wait for earliest cooldown; in continuous mode wait full cooldownSec
+                    let waitSec = cooldownSec;
+                    if (isSequential) {
+                        const now = Date.now();
+                        const cooling = keyStates
+                            .filter((k) => !k.invalid && !k.dailyExhausted && k.cooldownUntil > now)
+                            .map((k) => Math.ceil((k.cooldownUntil - now) / 1000));
+                        if (cooling.length === 0) break;
+                        waitSec = Math.max(5, Math.min(...cooling));
+                    }
+
+                    await waitWithCountdown(waitSec);
+                    const now = Date.now();
+                    keyStates.forEach((ks) => {
+                        if (now >= ks.cooldownUntil) {
+                            ks.usedThisWave = 0;
+                            ks.cooldownUntil = 0;
+                        }
+                    });
+                }
+            } finally {
+                processingRef.current = false;
+                abortControllerRef.current = null;
+                const finalDone = completed;
+                setJob((prev) => ({
+                    ...prev,
+                    status: 'completed',
+                    completed: prev.total > 0 ? Math.max(finalDone, prev.total) : prev.total,
+                    succeeded,
+                    failed,
+                    cooldownRemaining: 0,
+                }));
+
+                if (cancelledRef.current) {
+                    toast.info(`Batch AI stopped (${succeeded} enriched).`);
+                } else if (succeeded > 0 && failed === 0) {
+                    toast.success(`Batch AI complete: ${succeeded} ${succeeded === 1 ? 'image' : 'images'} enriched and saved as drafts.`);
+                } else if (succeeded > 0) {
+                    toast.warning(`Batch AI finished: ${succeeded} enriched, ${failed} failed.`);
+                } else if (failed > 0) {
+                    toast.error(`Batch AI failed for ${failed} ${failed === 1 ? 'image' : 'images'}. Check Error Log.`);
+                }
+            }
+
+            return true;
+        },
+        [notifyBatchAiProcessed]
+    );
+
     return (
         <UploadManagerContext.Provider
             value={{
@@ -924,6 +1249,8 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                 setIsMinimized,
                 lastStagedItems,
                 failedUploads,
+                batchAiErrors,
+                clearBatchAiErrors: () => setBatchAiErrors([]),
                 uploadLimits,
                 setUploadLimits,
                 startStagingUpload,
@@ -934,6 +1261,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                 startDeleteBatch,
                 stepDeleteBatch,
                 completeDeleteBatch,
+                startBatchAiJob,
                 retryFailedUpload,
                 replaceFailedUpload,
                 retryAllFailedUploads,
@@ -1402,6 +1730,8 @@ export function FloatingUploadTracker() {
     const ringColor = isRunning
         ? job.mode === 'deleting'
             ? '#f43f5e'
+            : job.mode === 'batch_ai'
+            ? '#8b5cf6'
             : '#3b82f6'
         : hasErrors
             ? '#f59e0b'
@@ -1415,6 +1745,8 @@ export function FloatingUploadTracker() {
               ? 'Updating...'
               : job.mode === 'deleting'
               ? 'Deleting...'
+              : job.mode === 'batch_ai'
+              ? 'AI Generating...'
               : 'Publishing...')
         : job.mode === 'staging'
             ? 'Upload complete'
@@ -1422,6 +1754,8 @@ export function FloatingUploadTracker() {
             ? 'Updates saved'
             : job.mode === 'deleting'
             ? 'Deletion complete'
+            : job.mode === 'batch_ai'
+            ? 'Batch AI complete'
             : 'Publishing complete';
 
     const countSummary = isRunning
@@ -1432,12 +1766,16 @@ export function FloatingUploadTracker() {
                   ? 'updating'
                   : job.mode === 'deleting'
                   ? 'deleting'
+                  : job.mode === 'batch_ai'
+                  ? 'AI generating'
                   : 'publishing'
           }${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'updating'
         ? `${job.succeeded} updated${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'deleting'
         ? `${job.succeeded} deleted${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
+        : job.mode === 'batch_ai'
+        ? `${job.succeeded} enriched${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'publishing'
         ? `${job.succeeded} published${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : `${job.succeeded} uploaded${job.failed > 0 ? ` · ${job.failed} failed` : ''}`;
@@ -1618,7 +1956,7 @@ export function FloatingUploadTracker() {
                                 </span>
 
                                 <div className="flex items-center gap-0.5 flex-shrink-0">
-                                    {isRunning && (job.mode === 'staging' || job.mode === 'publishing') && (
+                                    {isRunning && (job.mode === 'staging' || job.mode === 'publishing' || job.mode === 'batch_ai') && (
                                         <button
                                             type="button"
                                             data-no-drag="true"
@@ -1659,6 +1997,8 @@ export function FloatingUploadTracker() {
                                         isRunning
                                             ? job.mode === 'deleting'
                                                 ? 'bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 transition-all duration-300 ease-out'
+                                                : job.mode === 'batch_ai'
+                                                ? 'bg-gradient-to-r from-purple-600 via-violet-500 to-indigo-500 transition-all duration-300 ease-out'
                                                 : 'bg-gradient-to-r from-blue-600 via-primary-glow to-purple-500 transition-all duration-300 ease-out'
                                             : hasErrors
                                             ? 'bg-amber-500'

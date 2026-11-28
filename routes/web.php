@@ -67,6 +67,7 @@ Route::middleware(['admin.auth'])->get('/admin/upload', [AdminController::class,
 Route::middleware(['admin.auth'])->prefix('admin/dashboard')->group(function () {
     Route::get('/', [AdminController::class, 'teamWorkspace'])->name('admin.dashboard');
     Route::redirect('/workspace', '/admin/dashboard')->name('admin.workspace');
+    Route::get('/batch-ai', [AdminController::class, 'batchAi'])->name('admin.batch-ai');
     Route::get('/files', [AdminController::class, 'files'])->name('admin.files');
     Route::get('/categories', [AdminController::class, 'categories'])->name('admin.categories');
     Route::get('/collections', [AdminController::class, 'collections'])->name('admin.collections');
@@ -137,6 +138,8 @@ Route::prefix('api')->group(function () {
         Route::post('/upload', [ImageApiController::class, 'upload']);
         Route::post('/images/upload', [ImageApiController::class, 'redirectUpload']);
         Route::post('/images/generate-meta', [ImageApiController::class, 'generateMeta'])->middleware('throttle:30,1');
+        Route::get('/images/needs-metadata', [ImageApiController::class, 'needsMetadata']);
+        Route::post('/images/batch-ai-process', [ImageApiController::class, 'batchAiProcess']);
         Route::patch('/images', [ImageApiController::class, 'update']);
         Route::patch('/images/update', [ImageApiController::class, 'update']);
         Route::delete('/images', [ImageApiController::class, 'destroy']);

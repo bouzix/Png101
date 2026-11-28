@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import lottie from 'lottie-web';
+import aiSearchingAnimation from '@/assets/ai-searching.json';
 import AdminLayout from '@/Layouts/AdminLayout';
 import DropZone from '@/components/admin/DropZone';
 import AssetCard from '@/components/admin/AssetCard';
@@ -47,6 +49,20 @@ export default function Dashboard() {
     const [failedFilter, setFailedFilter] = useState('all');
     const [isBarSticky, setIsBarSticky] = useState(false);
     const stickyBarRef = useRef(null);
+    const batchAiLottieRef = useRef(null);
+
+    useEffect(() => {
+        const container = batchAiLottieRef.current;
+        if (!container) return;
+        const anim = lottie.loadAnimation({
+            container,
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            animationData: aiSearchingAnimation,
+        });
+        return () => anim.destroy();
+    }, []);
     const replaceInputRef = useRef(null);
     const replacingFailedIdRef = useRef(null);
     const lastSelectedIdRef = useRef(null);
@@ -473,10 +489,20 @@ export default function Dashboard() {
             <Head title="Upload Image - Admin" />
             <div className="w-full pb-24">
                 <div className="mb-5 sm:mb-6">
-                    <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
-                        <Upload className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                        <span>Upload Image</span>
-                    </h1>
+                    <div className="flex items-center justify-between gap-3">
+                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
+                            <Upload className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
+                            <span>Upload Image</span>
+                        </h1>
+                        <Link
+                            href="/admin/dashboard/batch-ai"
+                            title="Open Batch AI Metadata"
+                            aria-label="Open Batch AI Metadata"
+                            className="inline-flex items-center justify-center hover:scale-105 transition-transform shrink-0"
+                        >
+                            <span ref={batchAiLottieRef} className="w-14 h-14 sm:w-16 sm:h-16 block" />
+                        </Link>
+                    </div>
                     <p className="hidden xl:block text-sm text-foreground/60 mt-1">
                         Drop transparent PNG files to stage, edit metadata with AI, and publish to your catalog.
                     </p>

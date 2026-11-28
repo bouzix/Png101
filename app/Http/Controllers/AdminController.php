@@ -77,6 +77,23 @@ class AdminController extends Controller
         return Inertia::render('Admin/Files');
     }
 
+    public function batchAi(Request $request): Response
+    {
+        if ($forbidden = $this->checkPermission($request, ['upload_images', 'edit_images'])) {
+            return $forbidden;
+        }
+        $raw = Setting::find('batch_ai_settings')?->value;
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+        return Inertia::render('Admin/BatchAi', [
+            'batchAiSettings' => is_array($decoded) ? $decoded : [
+                'rpmPerKey' => 5,
+                'rpdPerKey' => 20,
+                'mode' => 'single',
+                'cooldownSeconds' => 62,
+            ],
+        ]);
+    }
+
     public function categories(Request $request): Response
     {
         if ($forbidden = $this->checkPermission($request, 'manage_collections')) {

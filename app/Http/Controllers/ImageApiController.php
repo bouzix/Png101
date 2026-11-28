@@ -712,6 +712,162 @@ class ImageApiController extends Controller
         }
     }
 
+    public function needsMetadata(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (!TeamService::hasAnyPermission($session, ['upload_images', 'edit_images'])) {
+            return response()->json(['error' => 'Forbidden: Missing permission.'], 403);
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $limit = min(100, max(1, (int) $request->query('limit', 24)));
+        $search = trim((string) $request->query('search', ''));
+
+        $query = Image::query()
+            ->where('status', 'draft')
+            ->where(function ($q) {
+                $q->whereNull('tags')
+                    ->orWhere('tags', '[]')
+                    ->orWhere('tags', '')
+                    ->orWhereNull('name')
+                    ->orWhere('name', '')
+                    ->orWhereColumn('name', 'filename');
+            });
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('filename', 'like', "%{$search}%");
+            });
+        }
+
+        $total = $query->count();
+        $totalPages = max(1, (int) ceil($total / $limit));
+        $page = min($page, $totalPages);
+
+        $images = $query->orderByDesc('createdAt')
+            ->skip(($page - 1) * $limit)
+            ->take($limit)
+            ->get();
+
+        return response()->json([
+            'images' => $images,
+            'total' => $total,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'limit' => $limit,
+        ]);
+    }
+
+    public function batchAiProcess(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (!TeamService::hasAnyPermission($session, ['upload_images', 'edit_images'])) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Forbidden: Missing permission to generate AI metadata.',
+                'errorType' => 'forbidden',
+            ], 403);
+        }
+
+        $imageId = trim((string) $request->input('imageId', ''));
+        $apiKeyId = trim((string) $request->input('apiKeyId', ''));
+
+        $image = $imageId !== '' ? Image::find($imageId) : null;
+        if (!$image) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Image not found.',
+                'errorType' => 'not_found',
+            ], 404);
+        }
+
+        $apiKey = $apiKeyId !== ''
+            ? \App\Models\ApiKey::find($apiKeyId)
+            : GeminiService::getActiveApiKey();
+
+        if (!$apiKey || !$apiKey->key) {
+            return response()->json([
+                'success' => false,
+                'error' => 'API key not found or empty.',
+                'errorType' => 'invalid_key',
+            ], 422);
+        }
+
+        $relativePath = null;
+        foreach ([$image->thumbPath, $image->path] as $candidate) {
+            if (is_string($candidate) && $candidate !== '') {
+                $full = public_path(ltrim($candidate, '/'));
+                if (is_file($full)) {
+                    $relativePath = $full;
+                    break;
+                }
+            }
+        }
+
+        if (!$relativePath) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Image file not found on disk.',
+                'errorType' => 'missing_file',
+            ], 422);
+        }
+
+        $bytes = @file_get_contents($relativePath);
+        if ($bytes === false || $bytes === '') {
+            return response()->json([
+                'success' => false,
+                'error' => 'Failed to read image file.',
+                'errorType' => 'missing_file',
+            ], 422);
+        }
+
+        $ext = strtolower(pathinfo($relativePath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'webp' => 'image/webp',
+            'jpg', 'jpeg' => 'image/jpeg',
+            default => 'image/png',
+        };
+        $dataUri = 'data:' . $mime . ';base64,' . base64_encode($bytes);
+
+        $result = GeminiService::generateImageMetadataForBatch($dataUri, $apiKey);
+        if (empty($result['success'])) {
+            return response()->json([
+                'success' => false,
+                'error' => $result['error'] ?? 'AI generation failed.',
+                'errorType' => $result['errorType'] ?? 'other',
+                'retrySeconds' => $result['retrySeconds'] ?? null,
+            ], 422);
+        }
+
+        $data = $result['data'] ?? [];
+        if (is_string($data['title'] ?? null) && trim($data['title']) !== '') {
+            $image->name = trim($data['title']);
+        }
+        if (is_string($data['altText'] ?? null) && trim($data['altText']) !== '') {
+            $image->altText = trim($data['altText']);
+        }
+        if (is_string($data['description'] ?? null) && trim($data['description']) !== '') {
+            $image->description = trim($data['description']);
+        }
+        if (is_array($data['tags'] ?? null)) {
+            $cleanTags = array_values(array_filter(array_map(
+                fn ($t) => is_string($t) ? trim($t) : '',
+                $data['tags']
+            ), fn ($t) => $t !== ''));
+            if (!empty($cleanTags)) {
+                $image->tags = $cleanTags;
+            }
+        }
+        // Keep status as 'draft' so admin can review and publish later.
+        $image->save();
+
+        return response()->json([
+            'success' => true,
+            'image' => $image,
+        ]);
+    }
+
     public function redirectUpload(Request $request)
     {
         $filePath = $request->query('path');
