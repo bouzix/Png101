@@ -21,6 +21,10 @@ import {
     ChevronDown,
     Filter,
     X,
+    CheckSquare,
+    Square,
+    CheckCheck,
+    StarOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import StatCard from '@/components/ui/StatCard';
@@ -48,6 +52,53 @@ export default function AdminCollectionsPage() {
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [filterTab, setFilterTab] = useState('all');
+    const [selectedIds, setSelectedIds] = useState([]);
+    const [bulkProcessing, setBulkProcessing] = useState(false);
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+    const [isBulkMenuOpen, setIsBulkMenuOpen] = useState(false);
+    const bulkMenuRef = useRef(null);
+    const [isBarSticky, setIsBarSticky] = useState(false);
+    const stickyBarRef = useRef(null);
+
+    useEffect(() => {
+        const barEl = stickyBarRef.current;
+        if (!barEl) {
+            setIsBarSticky(false);
+            return;
+        }
+        const scrollRoot = barEl.closest('main') || window;
+        const checkSticky = () => {
+            if (!stickyBarRef.current || !stickyBarRef.current.parentElement) return;
+            const barRect = stickyBarRef.current.getBoundingClientRect();
+            const parentRect = stickyBarRef.current.parentElement.getBoundingClientRect();
+            setIsBarSticky(barRect.top - parentRect.top > 1);
+        };
+        checkSticky();
+        scrollRoot.addEventListener('scroll', checkSticky, { passive: true });
+        window.addEventListener('scroll', checkSticky, { passive: true });
+        window.addEventListener('resize', checkSticky, { passive: true });
+        return () => {
+            scrollRoot.removeEventListener('scroll', checkSticky);
+            window.removeEventListener('scroll', checkSticky);
+            window.removeEventListener('resize', checkSticky);
+        };
+    }, [collections.length > 0]);
+
+    useEffect(() => {
+        if (selectedIds.length === 0) {
+            setIsBulkMenuOpen(false);
+        }
+    }, [selectedIds.length]);
+
+    useEffect(() => {
+        const handleOutside = (e) => {
+            if (bulkMenuRef.current && !bulkMenuRef.current.contains(e.target)) {
+                setIsBulkMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        return () => document.removeEventListener('mousedown', handleOutside);
+    }, []);
     const [viewMode, setViewMode] = useState('grid');
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(24);
@@ -223,6 +274,101 @@ export default function AdminCollectionsPage() {
         currentPage * itemsPerPage
     );
 
+    const selectedSet = new Set(selectedIds);
+    const allPageSelected =
+        paginatedCollections.length > 0 &&
+        paginatedCollections.every((c) => selectedSet.has(c.id));
+
+    const toggleSelect = (id) => {
+        setSelectedIds((prev) =>
+            prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+        );
+    };
+
+    const toggleSelectPage = () => {
+        const pageIds = paginatedCollections.map((c) => c.id);
+        if (allPageSelected) {
+            const pageSet = new Set(pageIds);
+            setSelectedIds((prev) => prev.filter((id) => !pageSet.has(id)));
+        } else {
+            setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+        }
+    };
+
+    const selectAllFiltered = () => {
+        setSelectedIds(filteredCollections.map((c) => c.id));
+    };
+
+    const clearSelection = () => {
+        setSelectedIds([]);
+    };
+
+    const handleBulkUpdate = async (patchPayload, successLabel) => {
+        if (selectedIds.length === 0 || bulkProcessing) return;
+        setBulkProcessing(true);
+        try {
+            const results = await Promise.all(
+                selectedIds.map(async (id) => {
+                    try {
+                        const res = await fetch(`/api/collections/${id}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(patchPayload),
+                        });
+                        return res.ok ? id : null;
+                    } catch {
+                        return null;
+                    }
+                })
+            );
+            const updatedIds = results.filter(Boolean);
+            const updatedSet = new Set(updatedIds);
+            if (updatedIds.length > 0) {
+                setCollections((prev) =>
+                    prev.map((c) => (updatedSet.has(c.id) ? { ...c, ...patchPayload } : c))
+                );
+                toast.success(`${successLabel} (${updatedIds.length})`);
+            }
+            if (updatedIds.length < selectedIds.length) {
+                toast.error(`Failed to update ${selectedIds.length - updatedIds.length} collection(s).`);
+            }
+        } finally {
+            setBulkProcessing(false);
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        if (selectedIds.length === 0 || bulkProcessing) return;
+        setBulkDeleteOpen(false);
+        setBulkProcessing(true);
+        try {
+            const results = await Promise.all(
+                selectedIds.map(async (id) => {
+                    try {
+                        const res = await fetch(`/api/collections/${id}`, {
+                            method: 'DELETE',
+                        });
+                        return res.ok ? id : null;
+                    } catch {
+                        return null;
+                    }
+                })
+            );
+            const deletedIds = results.filter(Boolean);
+            const deletedSet = new Set(deletedIds);
+            if (deletedIds.length > 0) {
+                setCollections((prev) => prev.filter((c) => !deletedSet.has(c.id)));
+                setSelectedIds((prev) => prev.filter((id) => !deletedSet.has(id)));
+                toast.success(`Deleted ${deletedIds.length} collection(s)`);
+            }
+            if (deletedIds.length < selectedIds.length) {
+                toast.error(`Failed to delete ${selectedIds.length - deletedIds.length} collection(s).`);
+            }
+        } finally {
+            setBulkProcessing(false);
+        }
+    };
+
     useEffect(() => {
         setCurrentPage(1);
     }, [search, filterTab, itemsPerPage]);
@@ -300,8 +446,56 @@ export default function AdminCollectionsPage() {
                     />
                 </div>
 
-                <div className="bg-card-bg border border-card-border rounded-xl px-3.5 py-2.5 flex flex-col md:flex-row items-center justify-between gap-3">
-                    <div className="w-full md:w-80 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                <div className="space-y-6">
+                <div
+                    ref={stickyBarRef}
+                    className={`sticky top-4 bg-card-bg/95 backdrop-blur-md border border-card-border rounded-xl px-3.5 py-2.5 transition-shadow duration-200 ${
+                        isBulkMenuOpen ? 'z-50' : 'z-30'
+                    } ${isBarSticky ? 'shadow-xl shadow-black/25' : 'shadow-none'}`}
+                >
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 w-full md:w-auto">
+                        <div className="p-1 bg-card-header-bg border border-card-border rounded-xl inline-flex items-center gap-1 shrink-0">
+                            <button
+                                type="button"
+                                onClick={toggleSelectPage}
+                                disabled={paginatedCollections.length === 0}
+                                title={allPageSelected ? 'Deselect current page' : 'Select current page'}
+                                aria-label="Toggle page selection"
+                                className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:text-primary-glow text-foreground shadow-sm transition-all cursor-pointer disabled:opacity-40"
+                            >
+                                {allPageSelected ? (
+                                    <CheckSquare className="w-3.5 h-3.5 text-primary-glow" />
+                                ) : (
+                                    <Square className="w-3.5 h-3.5 text-foreground/60" />
+                                )}
+                            </button>
+                            {filteredCollections.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={
+                                        selectedIds.length === filteredCollections.length
+                                            ? clearSelection
+                                            : selectAllFiltered
+                                    }
+                                    title={
+                                        selectedIds.length === filteredCollections.length
+                                            ? 'Clear selection'
+                                            : `Select all (${filteredCollections.length})`
+                                    }
+                                    className="h-7 px-2 rounded-lg text-xs font-bold bg-card-bg hover:text-primary-glow text-foreground shadow-sm transition-all cursor-pointer inline-flex items-center gap-1"
+                                >
+                                    <CheckCheck className="w-3.5 h-3.5 text-primary-glow" />
+                                    <span className="hidden xl:inline">
+                                        {selectedIds.length === filteredCollections.length
+                                            ? 'Clear'
+                                            : `All (${filteredCollections.length})`}
+                                    </span>
+                                </button>
+                            )}
+                        </div>
+
+                        <div className="flex-1 md:w-72 p-1 bg-card-header-bg border border-card-border rounded-xl">
                         <div className="relative h-7 rounded-lg bg-card-bg shadow-sm flex items-center px-2.5 gap-2 focus-within:ring-1 focus-within:ring-primary-glow/60 transition-all">
                             <Search className="w-3.5 h-3.5 text-foreground/45 shrink-0 pointer-events-none" />
                             <input
@@ -323,6 +517,7 @@ export default function AdminCollectionsPage() {
                                 </button>
                             )}
                         </div>
+                    </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end w-full md:w-auto gap-2">
@@ -497,6 +692,117 @@ export default function AdminCollectionsPage() {
                             </button>
                         </div>
                     </div>
+                    </div>
+
+                    {/* Smoothly Animated Bulk Actions Row (inside the same card) */}
+                    <div
+                        className={`grid transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            selectedIds.length > 0
+                                ? 'grid-rows-[1fr] opacity-100 mt-2.5'
+                                : 'grid-rows-[0fr] opacity-0 pointer-events-none mt-0'
+                        }`}
+                    >
+                        <div className={selectedIds.length > 0 && isBulkMenuOpen ? 'overflow-visible' : 'overflow-hidden'}>
+                            <div className="pt-2.5 border-t border-card-border flex flex-nowrap items-center justify-between gap-2">
+                                <div className="flex items-center shrink-0">
+                                    <span className="h-8 px-2.5 inline-flex items-center rounded-lg bg-primary-glow/15 text-primary-glow text-xs font-bold tabular-nums whitespace-nowrap">
+                                        {selectedIds.length}/{filteredCollections.length}
+                                        <span className="hidden sm:inline">&nbsp;selected</span>
+                                    </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+                                    <div className="relative flex-1 sm:flex-initial" ref={bulkMenuRef}>
+                                        <button
+                                            type="button"
+                                            disabled={bulkProcessing}
+                                            onClick={() => setIsBulkMenuOpen((prev) => !prev)}
+                                            className={`w-full sm:w-auto h-8 px-3 rounded-lg border text-xs font-bold inline-flex items-center justify-between sm:justify-start gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
+                                                isBulkMenuOpen
+                                                    ? 'bg-primary-glow text-white border-primary-glow shadow-sm'
+                                                    : 'bg-card-header-bg border-card-border text-foreground hover:text-primary-glow'
+                                            }`}
+                                        >
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <Filter className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Status &amp; Featured</span>
+                                            </span>
+                                            <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${isBulkMenuOpen ? 'rotate-180' : ''}`} />
+                                        </button>
+
+                                        {isBulkMenuOpen && (
+                                            <div className="absolute right-0 top-full mt-2 z-50 p-1.5 bg-card-bg border border-card-border rounded-xl shadow-2xl flex flex-col gap-1 min-w-[175px] animate-in fade-in zoom-in-95 duration-150">
+                                                <button
+                                                    type="button"
+                                                    disabled={bulkProcessing}
+                                                    onClick={() => {
+                                                        setIsBulkMenuOpen(false);
+                                                        handleBulkUpdate({ status: 'published' }, 'Published');
+                                                    }}
+                                                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 text-emerald-400 hover:bg-emerald-500/15 transition-colors cursor-pointer text-left"
+                                                >
+                                                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>Publish</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={bulkProcessing}
+                                                    onClick={() => {
+                                                        setIsBulkMenuOpen(false);
+                                                        handleBulkUpdate({ status: 'draft' }, 'Set to Draft');
+                                                    }}
+                                                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 text-amber-300 hover:bg-amber-500/15 transition-colors cursor-pointer text-left"
+                                                >
+                                                    <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>Draft / Private</span>
+                                                </button>
+                                                <div className="my-0.5 border-t border-card-border" />
+                                                <button
+                                                    type="button"
+                                                    disabled={bulkProcessing}
+                                                    onClick={() => {
+                                                        setIsBulkMenuOpen(false);
+                                                        handleBulkUpdate({ isFeatured: true }, 'Featured');
+                                                    }}
+                                                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer text-left"
+                                                >
+                                                    <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+                                                    <span>Feature</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={bulkProcessing}
+                                                    onClick={() => {
+                                                        setIsBulkMenuOpen(false);
+                                                        handleBulkUpdate({ isFeatured: false }, 'Unfeatured');
+                                                    }}
+                                                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 text-foreground/75 hover:bg-card-header-bg transition-colors cursor-pointer text-left"
+                                                >
+                                                    <StarOff className="w-3.5 h-3.5 shrink-0" />
+                                                    <span>Unfeature</span>
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        disabled={bulkProcessing}
+                                        onClick={() => setBulkDeleteOpen(true)}
+                                        title={`Delete ${selectedIds.length} selected`}
+                                        aria-label={`Delete ${selectedIds.length} selected`}
+                                        className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 transition-colors disabled:opacity-50 cursor-pointer"
+                                    >
+                                        {bulkProcessing ? (
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                        )}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 {loading ? (
@@ -666,8 +972,28 @@ export default function AdminCollectionsPage() {
                                             </div>
                                         )}
 
-                                        {/* Top-Left: Icon-Only Type & Status Pills with Hover Pill Tooltips */}
+                                        {/* Top-Left: Selection Checkbox + Icon-Only Type & Status Pills */}
                                         <div className={`absolute ${edgePosTopLeft} z-20 flex items-center gap-1`}>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    toggleSelect(col.id);
+                                                }}
+                                                aria-label={selectedSet.has(col.id) ? 'Deselect collection' : 'Select collection'}
+                                                title={selectedSet.has(col.id) ? 'Deselect' : 'Select'}
+                                                className={`${btnSizeClass} backdrop-blur-md border shadow-md flex items-center justify-center transition-all cursor-pointer ${
+                                                    selectedSet.has(col.id)
+                                                        ? 'bg-primary-glow text-white border-primary-glow'
+                                                        : 'bg-card-bg/90 text-foreground/60 border-card-border hover:text-primary-glow'
+                                                }`}
+                                            >
+                                                {selectedSet.has(col.id) ? (
+                                                    <CheckSquare className="w-3.5 h-3.5" />
+                                                ) : (
+                                                    <Square className="w-3.5 h-3.5" />
+                                                )}
+                                            </button>
                                             {/* Collection Type Icon Pill */}
                                             <div className="relative group/type">
                                                 <span
@@ -855,6 +1181,14 @@ export default function AdminCollectionsPage() {
                                 <table className="w-full text-left text-sm">
                                     <thead>
                                         <tr className="border-b border-card-border bg-card-header-bg text-foreground/60 text-xs font-semibold uppercase tracking-wider">
+                                            <th className="py-3.5 pl-4 pr-2 w-10">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={allPageSelected}
+                                                    onChange={toggleSelectPage}
+                                                    aria-label="Select page"
+                                                />
+                                            </th>
                                             <th className="py-3.5 px-5 whitespace-nowrap">Collection</th>
                                             <th className="py-3.5 px-4 whitespace-nowrap">Type</th>
                                             <th className="py-3.5 px-4 whitespace-nowrap">Rules / Tags</th>
@@ -869,7 +1203,15 @@ export default function AdminCollectionsPage() {
                                         const isSmart = col.type === 'smart_dynamic' || col.type === 'smart_snapshot';
 
                                         return (
-                                            <tr key={col.id} className="hover:bg-white/[0.02] transition-colors">
+                                            <tr key={col.id} className={`hover:bg-white/[0.02] transition-colors ${selectedSet.has(col.id) ? 'bg-primary-glow/[0.05]' : ''}`}>
+                                                <td className="py-3.5 pl-4 pr-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedSet.has(col.id)}
+                                                        onChange={() => toggleSelect(col.id)}
+                                                        aria-label={`Select ${col.name}`}
+                                                    />
+                                                </td>
                                                 <td className="py-3.5 px-5">
                                                     <div className="flex items-center gap-3">
                                                         <div
@@ -1024,6 +1366,7 @@ export default function AdminCollectionsPage() {
                         </GlassCard>
                     </>
                 )}
+                </div>
 
                 <CreateCollectionModal
                     isOpen={isCreateOpen}
@@ -1045,6 +1388,15 @@ export default function AdminCollectionsPage() {
                     confirmText="Delete Collection"
                     onConfirm={handleDelete}
                     onClose={() => setDeleteTarget(null)}
+                />
+
+                <ConfirmDialog
+                    isOpen={bulkDeleteOpen}
+                    title="Delete Selected Collections"
+                    message={`Are you sure you want to delete ${selectedIds.length} selected collection(s)? The images in your library will NOT be deleted.`}
+                    confirmText={`Delete ${selectedIds.length} Collection(s)`}
+                    onConfirm={handleBulkDelete}
+                    onClose={() => setBulkDeleteOpen(false)}
                 />
             </div>
         </AdminLayout>

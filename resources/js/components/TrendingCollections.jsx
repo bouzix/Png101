@@ -32,22 +32,25 @@ export default function TrendingCollections() {
             .then((data) => {
                 if (Array.isArray(data) && data.length > 0) {
                     setCollections(data.slice(0, maxItems));
-                } else {
-                    fetch(`/api/collections?limit=${maxItems}`)
-                        .then((r) => r.json())
-                        .then((d) => {
-                            if (Array.isArray(d)) {
-                                setCollections(d.slice(0, maxItems));
-                            }
-                        })
-                        .catch(() => {});
+                    return null;
                 }
+                return fetch(`/api/collections?limit=${maxItems}`)
+                    .then((r) => r.json())
+                    .then((d) => {
+                        if (Array.isArray(d)) {
+                            setCollections(d.slice(0, maxItems));
+                        }
+                    });
             })
             .catch(() => {})
             .finally(() => setLoading(false));
     }, [hasInitialCollections, maxItems, props?.trendingCollections]);
 
     if (sliderConfig.enabled === false) {
+        return null;
+    }
+
+    if (!loading && collections.length === 0) {
         return null;
     }
 
