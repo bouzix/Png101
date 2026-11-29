@@ -500,12 +500,9 @@ export default function Dashboard() {
                             aria-label="Open Batch AI Metadata"
                             className="inline-flex items-center justify-center hover:scale-105 transition-transform shrink-0"
                         >
-                            <span ref={batchAiLottieRef} className="w-14 h-14 sm:w-16 sm:h-16 block" />
+                            <span ref={batchAiLottieRef} className="w-20 h-20 sm:w-24 sm:h-24 block" />
                         </Link>
                     </div>
-                    <p className="hidden xl:block text-sm text-foreground/60 mt-1">
-                        Drop transparent PNG files to stage, edit metadata with AI, and publish to your catalog.
-                    </p>
                 </div>
 
                 {targetKeyword && (
