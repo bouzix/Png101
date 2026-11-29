@@ -114,7 +114,7 @@ const ImageCard = ({
                         onContextMenu={(e) => e.preventDefault()}
                         onLoad={() => setImgLoaded(true)}
                         onError={() => setImgError(true)}
-                        className={`w-full h-full object-contain pointer-events-none select-none transform group-hover:scale-105 transition-all duration-300 ${
+                        className={`max-w-full max-h-full w-auto h-auto object-contain pointer-events-none select-none transform group-hover:scale-105 transition-all duration-300 ${
                             imgLoaded ? 'opacity-100' : 'opacity-0'
                         }`}
                     />

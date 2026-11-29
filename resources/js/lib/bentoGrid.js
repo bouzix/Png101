@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 const WIDE_RATIO_THRESHOLD = 1.55;
 const TALL_RATIO_THRESHOLD = 0.645; // 1 / 1.55
+const MIN_MULTI_SPAN_PX = 380;
 
 export function getCardShape(item) {
     const w = Number(item?.width);
@@ -10,8 +11,8 @@ export function getCardShape(item) {
         return 'square';
     }
     const ratio = w / h;
-    if (ratio >= WIDE_RATIO_THRESHOLD) return 'wide';
-    if (ratio <= TALL_RATIO_THRESHOLD) return 'tall';
+    if (ratio >= WIDE_RATIO_THRESHOLD && w >= MIN_MULTI_SPAN_PX) return 'wide';
+    if (ratio <= TALL_RATIO_THRESHOLD && h >= MIN_MULTI_SPAN_PX) return 'tall';
     return 'square';
 }
 
