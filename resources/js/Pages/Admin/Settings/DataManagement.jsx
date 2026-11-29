@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import ConfirmDialog from '../../../components/admin/ConfirmDialog';
 import StudioSelect from '@/components/ui/StudioSelect';
+import { useUploadManager } from '../../../components/admin/UploadManager';
 import {
     Database,
     FolderX,
@@ -18,6 +19,7 @@ import {
     Sparkles,
     Layers,
     Crop,
+    Image as ImageIcon,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 
@@ -32,6 +34,7 @@ const DAYS_OF_WEEK = [
 ];
 
 export default function DataManagementPage() {
+    const { startThumbRegenJob, job } = useUploadManager();
     const [loadingAction, setLoadingAction] = useState(null);
     const [trimProgress, setTrimProgress] = useState({ processed: 0, total: 0, trimmed: 0 });
     const [confirmDialog, setConfirmDialog] = useState({
@@ -372,6 +375,45 @@ export default function DataManagementPage() {
                     </div>
 
                     <div className="p-6 space-y-4">
+                        {/* Regenerate 400px WebP Thumbnails Row */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-card-border rounded-xl">
+                            <div className="flex items-start gap-3">
+                                <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 mt-0.5">
+                                    <ImageIcon className="w-4 h-4" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-foreground">Regenerate WebP Thumbnails (400px)</h3>
+                                    <p className="text-xs text-foreground/50 mt-0.5">
+                                        Rebuilds WebP thumbnails for all existing images at 400px max size with live progress tracking.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setConfirmDialog({
+                                        isOpen: true,
+                                        title: 'Regenerate All Thumbnails (400px)',
+                                        message:
+                                            'Regenerate WebP thumbnails at 400px for all images in your catalog? Progress will be shown in the floating tracker.',
+                                        confirmText: 'Regenerate Thumbnails',
+                                        type: 'warning',
+                                        onConfirm: startThumbRegenJob,
+                                    })
+                                }
+                                disabled={loadingAction !== null || (job.status === 'running' && job.mode === 'thumbs')}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/15 text-blue-400 hover:bg-blue-500/25 border border-blue-500/25 rounded-xl text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer self-start sm:self-auto shrink-0"
+                            >
+                                <RefreshCw className={`w-3.5 h-3.5 ${job.status === 'running' && job.mode === 'thumbs' ? 'animate-spin' : ''}`} />
+                                <span>
+                                    {job.status === 'running' && job.mode === 'thumbs'
+                                        ? `Regenerating (${job.completed}/${job.total})...`
+                                        : 'Regenerate Thumbnails'}
+                                </span>
+                            </button>
+                        </div>
+
                         {/* Trim Transparent PNG Margins Row */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-card-border rounded-xl">
                             <div className="flex items-start gap-3">

@@ -1241,6 +1241,98 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
         [notifyBatchAiProcessed]
     );
 
+    const startThumbRegenJob = useCallback(async () => {
+        if (processingRef.current) {
+            toast.info('Another background batch is already running.');
+            return false;
+        }
+
+        processingRef.current = true;
+        cancelledRef.current = false;
+        modeRef.current = 'thumbs';
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+
+        let offset = 0;
+        let total = 0;
+        let completed = 0;
+        let generated = 0;
+        let skipped = 0;
+
+        setJob({
+            active: true,
+            status: 'running',
+            mode: 'thumbs',
+            total: 1,
+            completed: 0,
+            succeeded: 0,
+            failed: 0,
+            currentFileName: 'Regenerating 400px thumbnails...',
+            currentPreview: null,
+            cooldownRemaining: 0,
+        });
+        setIsMinimized(false);
+
+        try {
+            while (!cancelledRef.current) {
+                const res = await fetch('/api/images/regenerate-thumbs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ offset, limit: 20 }),
+                    signal: controller.signal,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data?.success) {
+                    toast.error(data?.error || 'Failed to regenerate thumbnails.');
+                    break;
+                }
+
+                total = Number(data.total || 0);
+                completed += Number(data.processed || 0);
+                generated += Number(data.generated || 0);
+                skipped += Number(data.skipped || 0);
+                offset = Number(data.nextOffset || offset + 20);
+
+                setJob((prev) => ({
+                    ...prev,
+                    total: Math.max(1, total),
+                    completed: Math.min(Math.max(1, total), completed),
+                    succeeded: generated,
+                    failed: skipped,
+                    currentFileName: `Regenerating 400px thumbnails...`,
+                    currentPreview: data.lastPreview || prev.currentPreview,
+                }));
+
+                if (data.done || total === 0) break;
+            }
+        } catch (err) {
+            if (err?.name !== 'AbortError') {
+                toast.error('An error occurred while regenerating thumbnails.');
+            }
+        } finally {
+            processingRef.current = false;
+            abortControllerRef.current = null;
+            setJob((prev) => ({
+                ...prev,
+                status: 'completed',
+                total: Math.max(1, total || prev.total),
+                completed: cancelledRef.current ? completed : Math.max(1, total || prev.total),
+                succeeded: generated,
+                failed: skipped,
+            }));
+
+            if (cancelledRef.current) {
+                toast.info(`Thumbnail regeneration stopped (${generated} regenerated).`);
+            } else if (total > 0) {
+                toast.success(`Regenerated ${generated} WebP thumbnail${generated === 1 ? '' : 's'} at 400px.`);
+            } else {
+                toast.info('No images found in catalog.');
+            }
+        }
+
+        return true;
+    }, []);
+
     return (
         <UploadManagerContext.Provider
             value={{
@@ -1262,6 +1354,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                 stepDeleteBatch,
                 completeDeleteBatch,
                 startBatchAiJob,
+                startThumbRegenJob,
                 retryFailedUpload,
                 replaceFailedUpload,
                 retryAllFailedUploads,
@@ -1747,6 +1840,8 @@ export function FloatingUploadTracker() {
               ? 'Deleting...'
               : job.mode === 'batch_ai'
               ? 'AI Generating...'
+              : job.mode === 'thumbs'
+              ? 'Regenerating 400px thumbnails...'
               : 'Publishing...')
         : job.mode === 'staging'
             ? 'Upload complete'
@@ -1756,6 +1851,8 @@ export function FloatingUploadTracker() {
             ? 'Deletion complete'
             : job.mode === 'batch_ai'
             ? 'Batch AI complete'
+            : job.mode === 'thumbs'
+            ? 'Thumbnails regenerated'
             : 'Publishing complete';
 
     const countSummary = isRunning
@@ -1768,6 +1865,8 @@ export function FloatingUploadTracker() {
                   ? 'deleting'
                   : job.mode === 'batch_ai'
                   ? 'AI generating'
+                  : job.mode === 'thumbs'
+                  ? 'regenerating'
                   : 'publishing'
           }${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'updating'
@@ -1776,6 +1875,8 @@ export function FloatingUploadTracker() {
         ? `${job.succeeded} deleted${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : job.mode === 'batch_ai'
         ? `${job.succeeded} enriched${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
+        : job.mode === 'thumbs'
+        ? `${job.succeeded} regenerated${job.failed > 0 ? ` · ${job.failed} skipped` : ''}`
         : job.mode === 'publishing'
         ? `${job.succeeded} published${job.failed > 0 ? ` · ${job.failed} failed` : ''}`
         : `${job.succeeded} uploaded${job.failed > 0 ? ` · ${job.failed} failed` : ''}`;
@@ -1956,7 +2057,7 @@ export function FloatingUploadTracker() {
                                 </span>
 
                                 <div className="flex items-center gap-0.5 flex-shrink-0">
-                                    {isRunning && (job.mode === 'staging' || job.mode === 'publishing' || job.mode === 'batch_ai') && (
+                                    {isRunning && (job.mode === 'staging' || job.mode === 'publishing' || job.mode === 'batch_ai' || job.mode === 'thumbs') && (
                                         <button
                                             type="button"
                                             data-no-drag="true"

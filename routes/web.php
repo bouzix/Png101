@@ -149,6 +149,7 @@ Route::prefix('api')->group(function () {
         Route::delete('/images/trash', [ImageApiController::class, 'forceDestroy']);
         Route::delete('/images/trash/empty', [ImageApiController::class, 'emptyTrash']);
         Route::post('/images/backfill-thumbs', [ImageApiController::class, 'backfillThumbnails']);
+        Route::post('/images/regenerate-thumbs', [ImageApiController::class, 'regenerateThumbnails']);
         Route::post('/images/trim-existing', [ImageApiController::class, 'trimExistingImages']);
 
         // Categories CRUD

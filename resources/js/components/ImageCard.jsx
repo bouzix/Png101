@@ -94,8 +94,8 @@ const ImageCard = ({
             <div
                 className={
                     span === 'square'
-                        ? 'flex items-center justify-center h-full w-full p-4 relative z-20'
-                        : 'absolute inset-0 flex items-center justify-center p-4 z-20'
+                        ? 'flex items-center justify-center h-full w-full p-3 relative z-20'
+                        : 'absolute inset-0 flex items-center justify-center p-3 z-20'
                 }
             >
                 {imgError ? (

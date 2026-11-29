@@ -294,7 +294,7 @@ class ImageApiController extends Controller
             $thumbBase = pathinfo($filename, PATHINFO_FILENAME);
             $thumbFilename = "thumb-{$thumbBase}.{$thumbExt}";
             $thumbFilepath = $uploadDir . '/' . $thumbFilename;
-            $thumbOk = ImageProcessingService::generateThumbnail($filepath, $thumbFilepath, 360, 82);
+            $thumbOk = ImageProcessingService::generateThumbnail($filepath, $thumbFilepath, 400, 82);
             $luminanceResult = ImageProcessingService::calculateLuminance($filepath);
 
             $tags = [];
@@ -578,7 +578,7 @@ class ImageApiController extends Controller
             $thumbName = "thumb-{$thumbBase}.{$thumbExt}";
             $thumbDest = $dir . '/' . $thumbName;
 
-            if (ImageProcessingService::generateThumbnail($src, $thumbDest, 360, 82)) {
+            if (ImageProcessingService::generateThumbnail($src, $thumbDest, 400, 82)) {
                 $img->thumbPath = "{$relDir}/{$thumbName}";
                 $img->save();
                 $generated++;
@@ -592,6 +592,80 @@ class ImageApiController extends Controller
             'processed' => $missing->count(),
             'generated' => $generated,
             'skipped' => $skipped,
+        ]);
+    }
+
+    public function regenerateThumbnails(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (!TeamService::hasAnyPermission($session, ['manage_general_settings', 'manage_data_seo', 'upload_images'])) {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+
+        $offset = max(0, (int) $request->input('offset', 0));
+        $limit = max(1, min(50, (int) $request->input('limit', 20)));
+
+        $total = Image::query()->count();
+        $batch = Image::query()
+            ->orderBy('id')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        $generated = 0;
+        $skipped = 0;
+        $lastPreview = null;
+
+        foreach ($batch as $img) {
+            $rawPath = (string) ($img->path ?? '');
+            if ($rawPath === '' || str_ends_with(strtolower($rawPath), '.svg')) {
+                $skipped++;
+                continue;
+            }
+
+            $src = public_path('/' . ltrim($rawPath, '/'));
+            if (!is_file($src)) {
+                $skipped++;
+                continue;
+            }
+
+            $dir = dirname($src);
+            $relDir = rtrim(str_replace('\\', '/', dirname('/' . ltrim($rawPath, '/'))), '/');
+            $baseName = pathinfo($src, PATHINFO_FILENAME);
+            $oldThumbRel = (string) ($img->thumbPath ?? '');
+
+            $thumbExt = function_exists('imagewebp') ? 'webp' : 'png';
+            $thumbName = "thumb-{$baseName}.{$thumbExt}";
+            $thumbDest = $dir . '/' . $thumbName;
+
+            if (ImageProcessingService::generateThumbnail($src, $thumbDest, 400, 82)) {
+                $img->thumbPath = "{$relDir}/{$thumbName}";
+                if ($oldThumbRel !== '' && $oldThumbRel !== $img->thumbPath) {
+                    $oldThumbFile = public_path('/' . ltrim($oldThumbRel, '/'));
+                    if (is_file($oldThumbFile)) {
+                        @unlink($oldThumbFile);
+                    }
+                }
+                $img->saveQuietly();
+                $lastPreview = $img->thumbPath;
+                $generated++;
+            } else {
+                $skipped++;
+            }
+        }
+
+        $nextOffset = $offset + $batch->count();
+        $done = $batch->count() === 0 || $nextOffset >= $total;
+
+        return response()->json([
+            'success' => true,
+            'total' => $total,
+            'processed' => $batch->count(),
+            'generated' => $generated,
+            'skipped' => $skipped,
+            'nextOffset' => $nextOffset,
+            'done' => $done,
+            'lastPreview' => $lastPreview,
         ]);
     }
 
@@ -656,7 +730,7 @@ class ImageApiController extends Controller
             $thumbExt = function_exists('imagewebp') ? 'webp' : 'png';
             $thumbName = "thumb-{$baseName}-" . time() . ".{$thumbExt}";
             $thumbDest = $dir . '/' . $thumbName;
-            if (ImageProcessingService::generateThumbnail($src, $thumbDest, 360, 82)) {
+            if (ImageProcessingService::generateThumbnail($src, $thumbDest, 400, 82)) {
                 $img->thumbPath = "{$relDir}/{$thumbName}";
                 if ($oldThumbRel !== '' && $oldThumbRel !== $img->thumbPath) {
                     $oldThumbFile = public_path('/' . ltrim($oldThumbRel, '/'));
