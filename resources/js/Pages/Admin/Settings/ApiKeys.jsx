@@ -549,7 +549,7 @@ export default function ApiKeysPage() {
                 </div>
 
                 {/* Batch AI Metadata Processing Settings Card */}
-                <div className="bg-card-bg border border-card-border rounded-2xl overflow-hidden shadow-lg mt-6">
+                <div className="bg-card-bg border border-card-border rounded-2xl overflow-hidden mt-6">
                     <div className="px-6 py-4 border-b border-card-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
