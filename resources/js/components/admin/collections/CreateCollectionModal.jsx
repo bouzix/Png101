@@ -14,6 +14,7 @@ import {
     Image as ImageIcon,
     RotateCcw,
     Share2,
+    ChevronDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AssetPickerModal from './AssetPickerModal';
@@ -69,6 +70,7 @@ function extractTokens(text) {
 
 export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
     const [mode, setMode] = useState('smart');
+    const [tagsExpandedMobile, setTagsExpandedMobile] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const [name, setName] = useState('');
@@ -612,18 +614,15 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="bg-card-bg border border-card-border rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bg-card-bg border-0 sm:border border-card-border rounded-none sm:rounded-2xl shadow-2xl max-w-2xl w-full h-[100dvh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
                 <div className="p-6 border-b border-card-border bg-card-header-bg flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <div className="p-2.5 rounded-xl bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
                             <Layers className="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 className="text-lg font-bold text-foreground">Create New Collection</h3>
-                            <p className="text-xs text-foreground/60 mt-0.5">
-                                Bundle transparent PNGs by holiday, aesthetic, or automated tag rules.
-                            </p>
+                            <h3 className="text-lg font-bold text-foreground">New Collection</h3>
                         </div>
                     </div>
                     <button
@@ -645,8 +644,8 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                     : 'text-foreground/60 hover:text-foreground'
                             }`}
                         >
-                            <Tag className="w-3.5 h-3.5" />
-                            <span>Smart Tag Rules</span>
+                            <Tag className="w-3.5 h-3.5 shrink-0" />
+                            <span>Smart</span>
                         </button>
 
                         <button
@@ -658,8 +657,8 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                     : 'text-foreground/60 hover:text-foreground'
                             }`}
                         >
-                            <Hand className="w-3.5 h-3.5" />
-                            <span>Manual Curated</span>
+                            <Hand className="w-3.5 h-3.5 shrink-0" />
+                            <span>Manual</span>
                         </button>
 
                         <button
@@ -671,8 +670,8 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                     : 'text-foreground/60 hover:text-foreground'
                             }`}
                         >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>AI Assistant</span>
+                            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                            <span>AI</span>
                         </button>
                     </div>
                 </div>
@@ -689,7 +688,7 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                             <p className="text-xs text-foreground/70 leading-relaxed">
                                 Enter a theme or holiday (e.g. <em>&ldquo;Christmas winter clipart, bells and snowflakes&rdquo;</em>). Gemini will craft the title, SEO description, and resolve all matching tags in your catalog.
                             </p>
-                            <div className="flex gap-2">
+                            <div className="flex flex-col gap-2">
                                 <input
                                     type="text"
                                     value={aiPrompt}
@@ -701,13 +700,13 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                             handleGenerateWithAi();
                                         }
                                     }}
-                                    className="flex-1 bg-input-bg border border-input-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-purple-400"
+                                    className="w-full bg-input-bg border border-input-border rounded-xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:border-purple-400"
                                 />
                                 <button
                                     type="button"
                                     onClick={handleGenerateWithAi}
                                     disabled={aiGenerating}
-                                    className="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-purple-600/30 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                                    className="w-full px-5 py-2.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-purple-600/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                                 >
                                     {aiGenerating ? (
                                         <>
@@ -764,8 +763,8 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                     onChange={(e) => setStatus(e.target.value)}
                                     className="w-full"
                                 >
-                                    <option value="published">Published (Visible on site)</option>
-                                    <option value="draft">Draft (Admin only)</option>
+                                    <option value="published">Visible</option>
+                                    <option value="draft">Draft</option>
                                 </StudioSelect>
                             </div>
                         </div>
@@ -785,14 +784,39 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                     </div>
 
                     {mode === 'smart' && (
-                        <div className="p-5 rounded-xl border border-primary-glow/20 bg-primary-glow/5 space-y-4 shadow-lg">
-                            <div className="flex items-center justify-between">
-                                <label className="text-xs font-bold uppercase tracking-wider text-primary-glow flex items-center gap-1.5">
-                                    <Tag className="w-4 h-4" />
-                                    <span>Included Tags for Auto-Matching</span>
-                                </label>
-                                <span className="text-[11px] text-foreground/50">Press Enter or comma to add</span>
-                            </div>
+                        <div className="p-4 sm:p-5 rounded-xl border border-primary-glow/20 bg-primary-glow/5 shadow-lg">
+                            <button
+                                type="button"
+                                onClick={() => setTagsExpandedMobile((prev) => !prev)}
+                                className="w-full flex items-center justify-between gap-2 text-left sm:pointer-events-none cursor-pointer sm:cursor-default"
+                                aria-expanded={tagsExpandedMobile}
+                            >
+                                <span className="text-xs font-bold uppercase tracking-wider text-primary-glow flex items-center gap-1.5">
+                                    <Tag className="w-4 h-4 shrink-0" />
+                                    <span>
+                                        <span className="hidden sm:inline">Included </span>Tags for Auto-Matching
+                                    </span>
+                                    {tags.length > 0 && (
+                                        <span className="sm:hidden px-1.5 py-0.5 rounded-full bg-primary-glow/20 text-[10px] font-bold">
+                                            {tags.length}
+                                        </span>
+                                    )}
+                                </span>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-primary-glow sm:hidden transition-transform duration-200 shrink-0 ${
+                                        tagsExpandedMobile ? 'rotate-180' : ''
+                                    }`}
+                                />
+                            </button>
+
+                            <div
+                                className={`grid transition-all duration-300 ease-out sm:grid-rows-[1fr] sm:opacity-100 sm:mt-4 ${
+                                    tagsExpandedMobile
+                                        ? 'grid-rows-[1fr] opacity-100 mt-4'
+                                        : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none sm:pointer-events-auto'
+                                }`}
+                            >
+                                <div className="overflow-hidden space-y-4">
 
                             <div className="relative">
                                 <div
@@ -1080,6 +1104,8 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                     </div>
                                 )}
                             </div>
+                                </div>
+                            </div>
                         </div>
                     )}
 
@@ -1091,16 +1117,17 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                                         Hand-Pick Images
                                     </h4>
                                     <p className="text-xs text-foreground/60 mt-0.5">
-                                        {selectedImageIds.length} images selected from library
+                                        {selectedImageIds.length} images selected
                                     </p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setIsAssetPickerOpen(true)}
-                                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-600/30 flex items-center gap-1.5 cursor-pointer"
+                                    title="Browse Library"
+                                    aria-label="Browse Library"
+                                    className="w-9 h-9 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-all shadow-md shadow-blue-600/30 inline-flex items-center justify-center cursor-pointer shrink-0"
                                 >
-                                    <Plus className="w-3.5 h-3.5" />
-                                    <span>Browse Library</span>
+                                    <Plus className="w-4 h-4" />
                                 </button>
                             </div>
                         </div>
@@ -1141,7 +1168,7 @@ export default function CreateCollectionModal({ isOpen, onClose, onSuccess }) {
                             className="w-4 h-4 text-blue-600 rounded border-card-border focus:ring-primary-glow"
                         />
                         <label htmlFor="isFeatured" className="text-xs font-semibold text-foreground cursor-pointer">
-                            Feature this collection on the homepage and top banner
+                            Feature this collection<span className="hidden sm:inline"> on the homepage and top banner</span>
                         </label>
                     </div>
                 </div>

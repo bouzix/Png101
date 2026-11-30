@@ -916,10 +916,23 @@ export default function AdminFiles() {
                             </div>
                         </div>
 
-                        <div className="order-2 sm:order-3 ml-auto sm:ml-0 flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
-                            {selectedIds.length > 0 && (!isBulkEditOpen || isBulkEditMinimized) && (
-                                <div className="flex items-center gap-1 animate-in fade-in duration-200">
-                                    {viewMode === 'trash' ? (
+                        <div className="order-2 sm:order-3 ml-auto sm:ml-0 flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
+                            <div
+                                className={`grid transition-all duration-300 ease-out ${
+                                    selectedIds.length > 0 && (!isBulkEditOpen || isBulkEditMinimized)
+                                        ? 'grid-cols-[1fr] opacity-100'
+                                        : 'grid-cols-[0fr] opacity-0 pointer-events-none'
+                                }`}
+                            >
+                                <div className="overflow-hidden">
+                                    <div
+                                        className={`flex items-center gap-1 pr-1 whitespace-nowrap transition-transform duration-300 ease-out ${
+                                            selectedIds.length > 0 && (!isBulkEditOpen || isBulkEditMinimized)
+                                                ? 'translate-x-0'
+                                                : 'translate-x-4'
+                                        }`}
+                                    >
+                                        {viewMode === 'trash' ? (
                                         <>
                                             {(canEdit || canDelete) && (
                                                 <button
@@ -1000,8 +1013,9 @@ export default function AdminFiles() {
                                             )}
                                         </>
                                     )}
+                                    </div>
                                 </div>
-                            )}
+                            </div>
 
                             <div className="flex items-center gap-1.5 h-7 px-0.5 lg:pl-2 lg:pr-0.5 rounded-lg bg-card-bg shadow-sm text-xs font-bold text-foreground">
                                 <span className="hidden lg:inline text-[11px] font-semibold opacity-60 whitespace-nowrap">

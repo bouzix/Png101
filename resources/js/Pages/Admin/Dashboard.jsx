@@ -905,61 +905,75 @@ export default function Dashboard() {
                             </div>
 
                             <div
-                                className={`items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0 ${
+                                className={`flex items-center bg-card-header-bg border rounded-xl shrink-0 transition-all duration-300 ease-out ${
                                     selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized)
-                                        ? 'flex'
-                                        : 'hidden sm:flex'
+                                        ? 'p-1 border-card-border opacity-100'
+                                        : 'p-0 border-transparent opacity-0 pointer-events-none sm:p-1 sm:border-card-border sm:opacity-100 sm:pointer-events-auto'
                                 }`}
                             >
-                                {selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized) && (
-                                    <div className="flex items-center gap-1 animate-in fade-in duration-200">
-                                        <button
-                                            type="button"
-                                            onClick={handleDeleteSelected}
-                                            disabled={deleting || uploading}
-                                            title={deleting ? 'Deleting...' : `Delete (${selectedFiles.length})`}
-                                            aria-label={`Delete ${selectedFiles.length} selected`}
-                                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-red-500/20 text-red-400 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+                                <div
+                                    className={`grid transition-all duration-300 ease-out ${
+                                        selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized)
+                                            ? 'grid-cols-[1fr] opacity-100'
+                                            : 'grid-cols-[0fr] opacity-0 pointer-events-none'
+                                    }`}
+                                >
+                                    <div className="overflow-hidden">
+                                        <div
+                                            className={`flex items-center gap-1 sm:pr-1 whitespace-nowrap transition-transform duration-300 ease-out ${
+                                                selectedFiles.length > 0 && (!isBulkEditOpen || isBulkEditMinimized)
+                                                    ? 'translate-x-0'
+                                                    : 'translate-x-4'
+                                            }`}
                                         >
-                                            {deleting ? (
-                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                            ) : (
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                            )}
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleDeleteSelected}
+                                                disabled={deleting || uploading}
+                                                title={deleting ? 'Deleting...' : `Delete (${selectedFiles.length})`}
+                                                aria-label={`Delete ${selectedFiles.length} selected`}
+                                                className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-red-500/20 text-red-400 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+                                            >
+                                                {deleting ? (
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                ) : (
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                )}
+                                            </button>
 
-                                        <button
-                                            type="button"
-                                            onClick={selectedFiles.length === 1 ? () => handleEdit(selectedFiles[0].id) : handleBulkEdit}
-                                            title={`Edit (${selectedFiles.length})`}
-                                            aria-label={`Edit ${selectedFiles.length} selected`}
-                                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-blue-500/20 text-primary-glow shadow-sm transition-colors cursor-pointer"
-                                        >
-                                            <Pencil className="w-3.5 h-3.5" />
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={selectedFiles.length === 1 ? () => handleEdit(selectedFiles[0].id) : handleBulkEdit}
+                                                title={`Edit (${selectedFiles.length})`}
+                                                aria-label={`Edit ${selectedFiles.length} selected`}
+                                                className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-card-bg hover:bg-blue-500/20 text-primary-glow shadow-sm transition-colors cursor-pointer"
+                                            >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                            </button>
 
-                                        <button
-                                            type="button"
-                                            onClick={handleUploadSelected}
-                                            disabled={readyToUploadCount === 0 || uploading}
-                                            title={
-                                                uploading
-                                                    ? 'Publishing...'
-                                                    : readyToUploadCount > 0
-                                                    ? `Upload Selected (${readyToUploadCount} ready)`
-                                                    : 'Add metadata before uploading'
-                                            }
-                                            aria-label="Upload selected"
-                                            className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-primary-glow hover:bg-primary-glow/90 disabled:bg-card-bg disabled:text-foreground/30 text-white shadow-sm transition-colors cursor-pointer"
-                                        >
-                                            {uploading ? (
-                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                            ) : (
-                                                <Upload className="w-3.5 h-3.5" />
-                                            )}
-                                        </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleUploadSelected}
+                                                disabled={readyToUploadCount === 0 || uploading}
+                                                title={
+                                                    uploading
+                                                        ? 'Publishing...'
+                                                        : readyToUploadCount > 0
+                                                        ? `Upload Selected (${readyToUploadCount} ready)`
+                                                        : 'Add metadata before uploading'
+                                                }
+                                                aria-label="Upload selected"
+                                                className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-primary-glow hover:bg-primary-glow/90 disabled:bg-card-bg disabled:text-foreground/30 text-white shadow-sm transition-colors cursor-pointer"
+                                            >
+                                                {uploading ? (
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                ) : (
+                                                    <Upload className="w-3.5 h-3.5" />
+                                                )}
+                                            </button>
+                                        </div>
                                     </div>
-                                )}
+                                </div>
 
                                 <div className="hidden sm:flex items-center gap-1.5 h-7 px-0.5 lg:pl-2 lg:pr-0.5 rounded-lg bg-card-bg shadow-sm text-xs font-bold text-foreground">
                                     <span className="hidden lg:inline text-[11px] font-semibold opacity-60 whitespace-nowrap">

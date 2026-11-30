@@ -81,10 +81,11 @@ export default function StudioSelect({
         const spaceAbove = rect.top - 12;
         const openUp = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
         const maxHeight = Math.max(120, Math.min(272, openUp ? spaceAbove : spaceBelow));
-        const width = Math.max(rect.width, 136);
+        const width = Math.min(Math.max(rect.width, 136), Math.max(136, vw - 16));
         const left = Math.min(Math.max(8, rect.left), Math.max(8, vw - width - 8));
+        const maxWidth = Math.max(136, vw - left - 8);
         const top = openUp ? Math.max(8, rect.top - 6) : Math.min(vh - 16, rect.bottom + 6);
-        setCoords({ top, left, width, openUp, maxHeight });
+        setCoords({ top, left, width, maxWidth, openUp, maxHeight });
     };
 
     useLayoutEffect(() => {
@@ -249,6 +250,7 @@ export default function StudioSelect({
                             top: `${coords.top}px`,
                             left: `${coords.left}px`,
                             minWidth: `${coords.width}px`,
+                            maxWidth: `${coords.maxWidth || coords.width}px`,
                             maxHeight: `${coords.maxHeight}px`,
                         }}
                     >

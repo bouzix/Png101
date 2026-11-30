@@ -86,10 +86,15 @@ class PublicController extends Controller
         $siteName = $info['websiteName'] ?: 'Png101';
         $imgName = $image->name ?: $image->filename;
 
+        $rawContentUrl = (string) ($image->previewPath ?: $image->path ?: '');
+        $absoluteContentUrl = preg_match('/^https?:\/\//i', $rawContentUrl)
+            ? $rawContentUrl
+            : rtrim((string) ($info['websiteUrl'] ?? ''), '/') . '/' . ltrim($rawContentUrl, '/');
+
         $jsonLd = [
             '@context' => 'https://schema.org',
             '@type' => 'ImageObject',
-            'contentUrl' => $image->previewPath ?: $image->path,
+            'contentUrl' => $absoluteContentUrl,
             'license' => 'https://creativecommons.org/licenses/by/4.0/',
             'acquireLicensePage' => rtrim($info['websiteUrl'], '/') . '/terms-of-service',
             'creditText' => $siteName,

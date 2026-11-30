@@ -364,7 +364,7 @@ export default function EditCollectionModal({
                                     onChange={(e) => setStatus(e.target.value)}
                                     className="w-full"
                                 >
-                                    <option value="published">Published</option>
+                                    <option value="published">Visible</option>
                                     <option value="draft">Draft</option>
                                 </StudioSelect>
                             </div>

@@ -357,7 +357,7 @@ export default function BatchAi({ batchAiSettings: initialSettings }) {
                     }`}
                 >
                     <div className="flex flex-nowrap items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
-                        <div className="p-1 bg-card-header-bg border border-card-border rounded-xl inline-flex items-center gap-1 shrink-0">
+                        <div className="p-1 bg-card-header-bg border border-card-border rounded-xl inline-flex items-center shrink-0">
                             <button
                                 type="button"
                                 onClick={() => {
@@ -390,20 +390,34 @@ export default function BatchAi({ batchAiSettings: initialSettings }) {
                                 </span>
                             </button>
 
-                            {selectedIds.size > 0 && (
-                                <span
-                                    title={`${selectedIds.size} of ${images.length} selected`}
-                                    className="h-7 px-1.5 sm:px-2 lg:px-2.5 rounded-lg bg-card-bg text-[11px] sm:text-xs font-bold text-foreground/65 shadow-sm inline-flex items-center gap-1"
-                                >
-                                    <CheckSquare className="w-3 h-3 text-foreground/60 hidden sm:inline lg:hidden shrink-0" />
-                                    <span className="lg:hidden">
-                                        <strong className="text-foreground">{selectedIds.size}</strong>/{images.length}
-                                    </span>
-                                    <span className="hidden lg:inline">
-                                        <strong className="text-foreground">{selectedIds.size}</strong> selected
-                                    </span>
-                                </span>
-                            )}
+                            <div
+                                className={`grid transition-all duration-300 ease-out ${
+                                    selectedIds.size > 0
+                                        ? 'grid-cols-[1fr] opacity-100'
+                                        : 'grid-cols-[0fr] opacity-0 pointer-events-none'
+                                }`}
+                            >
+                                <div className="overflow-hidden">
+                                    <div
+                                        className={`flex items-center pl-1 whitespace-nowrap transition-transform duration-300 ease-out ${
+                                            selectedIds.size > 0 ? 'translate-x-0' : '-translate-x-4'
+                                        }`}
+                                    >
+                                        <span
+                                            title={`${selectedIds.size} of ${images.length} selected`}
+                                            className="h-7 px-1.5 sm:px-2 lg:px-2.5 rounded-lg bg-card-bg text-[11px] sm:text-xs font-bold text-foreground/65 shadow-sm inline-flex items-center gap-1"
+                                        >
+                                            <CheckSquare className="w-3 h-3 text-foreground/60 hidden sm:inline lg:hidden shrink-0" />
+                                            <span className="lg:hidden">
+                                                <strong className="text-foreground">{selectedIds.size}</strong>/{images.length}
+                                            </span>
+                                            <span className="hidden lg:inline">
+                                                <strong className="text-foreground">{selectedIds.size}</strong> selected
+                                            </span>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div className="flex-1 min-w-0 sm:max-w-md p-1 bg-card-header-bg border border-card-border rounded-xl">
