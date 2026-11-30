@@ -9,6 +9,8 @@ use App\Models\SeoSetting;
 class SeoGeneratorService
 {
     public const DEFAULT_ID = 'default';
+    public const MAX_URLS_PER_SITEMAP = 25000;
+    public const MAX_BYTES_PER_SITEMAP = 41943040; // 40 MB (safe margin below Google's 50 MB / 50,000 URL limit)
 
     public static function defaults(): array
     {
@@ -34,6 +36,68 @@ class SeoGeneratorService
     private static function escapeXml(string $unsafe): string
     {
         return htmlspecialchars($unsafe, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Write a sitemap (or automatically split into numbered shards `base-1.xml`, `base-2.xml`, ...)
+     * whenever URL count or byte size exceeds safe Google Search Console limits.
+     *
+     * @param  array<int, string>  $entryXmls
+     * @return array<int, array{file: string, urls: int, bytes: int, sharded: bool}>
+     */
+    private static function writeShardedSitemap(string $publicDir, string $baseName, string $headerXml, array $entryXmls): array
+    {
+        $footerXml = "</urlset>\n";
+        $baseOverhead = strlen($headerXml) + strlen($footerXml);
+
+        $chunks = [];
+        $currentEntries = [];
+        $currentBytes = $baseOverhead;
+
+        foreach ($entryXmls as $entry) {
+            $entryLen = strlen($entry);
+            if (
+                !empty($currentEntries) &&
+                (count($currentEntries) >= self::MAX_URLS_PER_SITEMAP ||
+                    ($currentBytes + $entryLen) > self::MAX_BYTES_PER_SITEMAP)
+            ) {
+                $chunks[] = $currentEntries;
+                $currentEntries = [];
+                $currentBytes = $baseOverhead;
+            }
+            $currentEntries[] = $entry;
+            $currentBytes += $entryLen;
+        }
+        if (!empty($currentEntries) || empty($chunks)) {
+            $chunks[] = $currentEntries;
+        }
+
+        // Remove stale numbered shards from previous runs
+        foreach (glob($publicDir . '/' . $baseName . '-*.xml') ?: [] as $oldFile) {
+            @unlink($oldFile);
+        }
+
+        $isSharded = count($chunks) > 1;
+        if ($isSharded && is_file($publicDir . '/' . $baseName . '.xml')) {
+            @unlink($publicDir . '/' . $baseName . '.xml');
+        }
+
+        $written = [];
+        foreach ($chunks as $idx => $chunkEntries) {
+            $fileName = $isSharded
+                ? sprintf('%s-%d.xml', $baseName, $idx + 1)
+                : "{$baseName}.xml";
+            $xml = $headerXml . implode('', $chunkEntries) . $footerXml;
+            file_put_contents($publicDir . '/' . $fileName, $xml);
+            $written[] = [
+                'file' => $fileName,
+                'urls' => count($chunkEntries),
+                'bytes' => strlen($xml),
+                'sharded' => $isSharded,
+            ];
+        }
+
+        return $written;
     }
 
     public static function getSettings(): array
@@ -146,18 +210,26 @@ class SeoGeneratorService
             $staticPages[] = $toolPage;
         }
 
-        $pagesXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $sitemapMetrics = [];
+        $subSitemaps = [];
+
+        // 1. sitemap-pages.xml
+        $pagesHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $pageEntries = [];
         foreach ($staticPages as $p) {
             $loc = self::escapeXml($baseUrl . $p['path']);
-            $pagesXml .= "  <url>\n    <loc>{$loc}</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>{$p['changefreq']}</changefreq>\n    <priority>{$p['priority']}</priority>\n  </url>\n";
+            $pageEntries[] = "  <url>\n    <loc>{$loc}</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>{$p['changefreq']}</changefreq>\n    <priority>{$p['priority']}</priority>\n  </url>\n";
         }
-        $pagesXml .= "</urlset>\n";
-        file_put_contents($publicDir . '/sitemap-pages.xml', $pagesXml);
-        $filesGenerated[] = '/sitemap-pages.xml';
+        foreach (self::writeShardedSitemap($publicDir, 'sitemap-pages', $pagesHeader, $pageEntries) as $shard) {
+            $subSitemaps[] = $shard['file'];
+            $filesGenerated[] = '/' . $shard['file'];
+            $sitemapMetrics[] = $shard;
+        }
 
-        // 2. sitemap-images.xml
+        // 2. sitemap-images.xml (auto-shards into sitemap-images-1.xml, -2.xml, ... when > 25,000 URLs or 40 MB)
         $imageNs = $seoSettings['includeImageXml'] ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '';
-        $imagesXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"{$imageNs}>\n";
+        $imagesHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"{$imageNs}>\n";
+        $imageEntries = [];
         foreach ($publishedImages as $img) {
             $slug = CollectionService::slugify($img->name ?: $img->filename ?: 'image');
             $pageUrl = $baseUrl . '/images/' . $img->id . ($slug ? "-{$slug}" : '');
@@ -167,36 +239,43 @@ class SeoGeneratorService
                 : $baseUrl . (str_starts_with($rawImgPath, '/') ? '' : '/') . $rawImgPath;
             $lastMod = $img->updatedAt ? $img->updatedAt->toISOString() : $nowIso;
 
-            $imagesXml .= "  <url>\n    <loc>" . self::escapeXml($pageUrl) . "</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>";
+            $entry = "  <url>\n    <loc>" . self::escapeXml($pageUrl) . "</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>";
             if ($seoSettings['includeImageXml']) {
                 $title = self::escapeXml($img->name ?: $img->filename ?: 'PNG Image');
                 $caption = $img->description ?: $img->altText ?: '';
-                $imagesXml .= "\n    <image:image>\n      <image:loc>" . self::escapeXml($fullImgUrl) . "</image:loc>\n      <image:title>{$title}</image:title>";
+                $entry .= "\n    <image:image>\n      <image:loc>" . self::escapeXml($fullImgUrl) . "</image:loc>\n      <image:title>{$title}</image:title>";
                 if ($caption !== '') {
-                    $imagesXml .= "\n      <image:caption>" . self::escapeXml($caption) . "</image:caption>";
+                    $entry .= "\n      <image:caption>" . self::escapeXml($caption) . "</image:caption>";
                 }
-                $imagesXml .= "\n    </image:image>";
+                $entry .= "\n    </image:image>";
             }
-            $imagesXml .= "\n  </url>\n";
+            $entry .= "\n  </url>\n";
+            $imageEntries[] = $entry;
         }
-        $imagesXml .= "</urlset>\n";
-        file_put_contents($publicDir . '/sitemap-images.xml', $imagesXml);
-        $filesGenerated[] = '/sitemap-images.xml';
+        foreach (self::writeShardedSitemap($publicDir, 'sitemap-images', $imagesHeader, $imageEntries) as $shard) {
+            $subSitemaps[] = $shard['file'];
+            $filesGenerated[] = '/' . $shard['file'];
+            $sitemapMetrics[] = $shard;
+        }
 
-        // 3. sitemap-collections.xml
-        $collectionsXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
-        $collectionsXml .= "  <url>\n    <loc>" . self::escapeXml("{$baseUrl}/collections") . "</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n";
+        // 3. sitemap-collections.xml (auto-sharded)
+        $collectionsHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $collectionEntries = [
+            "  <url>\n    <loc>" . self::escapeXml("{$baseUrl}/collections") . "</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n",
+        ];
         foreach ($collections as $col) {
             $colUrl = self::escapeXml("{$baseUrl}/collections/{$col->slug}");
             $lastMod = $col->updatedAt ? $col->updatedAt->toISOString() : $nowIso;
             $prio = $col->isFeatured ? '0.9' : '0.8';
-            $collectionsXml .= "  <url>\n    <loc>{$colUrl}</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>{$prio}</priority>\n  </url>\n";
+            $collectionEntries[] = "  <url>\n    <loc>{$colUrl}</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>{$prio}</priority>\n  </url>\n";
         }
-        $collectionsXml .= "</urlset>\n";
-        file_put_contents($publicDir . '/sitemap-collections.xml', $collectionsXml);
-        $filesGenerated[] = '/sitemap-collections.xml';
+        foreach (self::writeShardedSitemap($publicDir, 'sitemap-collections', $collectionsHeader, $collectionEntries) as $shard) {
+            $subSitemaps[] = $shard['file'];
+            $filesGenerated[] = '/' . $shard['file'];
+            $sitemapMetrics[] = $shard;
+        }
 
-        // 4. sitemap-tags.xml
+        // 4. sitemap-tags.xml (auto-sharded)
         $uniqueTagsMap = [];
         foreach ($publishedImages as $img) {
             foreach ((is_array($img->tags) ? $img->tags : []) as $rawTag) {
@@ -211,17 +290,19 @@ class SeoGeneratorService
         }
         $uniqueTags = array_values($uniqueTagsMap);
 
-        $tagsXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $tagsHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        $tagEntries = [];
         foreach ($uniqueTags as $tag) {
             $tagUrl = self::escapeXml("{$baseUrl}/search?q=" . rawurlencode($tag));
-            $tagsXml .= "  <url>\n    <loc>{$tagUrl}</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>\n";
+            $tagEntries[] = "  <url>\n    <loc>{$tagUrl}</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>\n";
         }
-        $tagsXml .= "</urlset>\n";
-        file_put_contents($publicDir . '/sitemap-tags.xml', $tagsXml);
-        $filesGenerated[] = '/sitemap-tags.xml';
+        foreach (self::writeShardedSitemap($publicDir, 'sitemap-tags', $tagsHeader, $tagEntries) as $shard) {
+            $subSitemaps[] = $shard['file'];
+            $filesGenerated[] = '/' . $shard['file'];
+            $sitemapMetrics[] = $shard;
+        }
 
-        // 5. sitemap.xml
-        $subSitemaps = ['sitemap-pages.xml', 'sitemap-images.xml', 'sitemap-collections.xml', 'sitemap-tags.xml'];
+        // 5. sitemap.xml (master index referencing all shards)
         $indexXml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
         foreach ($subSitemaps as $file) {
             $indexXml .= "  <sitemap>\n    <loc>" . self::escapeXml("{$baseUrl}/{$file}") . "</loc>\n    <lastmod>{$nowIso}</lastmod>\n  </sitemap>\n";
@@ -248,10 +329,9 @@ class SeoGeneratorService
         }
         $robots[] = '';
         $robots[] = "Sitemap: {$baseUrl}/sitemap.xml";
-        $robots[] = "Sitemap: {$baseUrl}/sitemap-pages.xml";
-        $robots[] = "Sitemap: {$baseUrl}/sitemap-images.xml";
-        $robots[] = "Sitemap: {$baseUrl}/sitemap-collections.xml";
-        $robots[] = "Sitemap: {$baseUrl}/sitemap-tags.xml";
+        foreach ($subSitemaps as $file) {
+            $robots[] = "Sitemap: {$baseUrl}/{$file}";
+        }
         file_put_contents($publicDir . '/robots.txt', implode("\n", $robots) . "\n");
         $filesGenerated[] = '/robots.txt';
 
@@ -320,6 +400,9 @@ class SeoGeneratorService
                 'tagsCount' => count($uniqueTags),
                 'categoriesCount' => 0,
                 'filesGenerated' => $filesGenerated,
+                'sitemapFiles' => $sitemapMetrics,
+                'maxUrlsPerSitemap' => self::MAX_URLS_PER_SITEMAP,
+                'maxBytesPerSitemap' => self::MAX_BYTES_PER_SITEMAP,
             ],
         ]);
     }

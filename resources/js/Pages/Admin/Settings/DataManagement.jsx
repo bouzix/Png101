@@ -633,6 +633,87 @@ export default function DataManagementPage() {
                             </div>
                         </div>
 
+                        {/* Sitemap Capacity & Auto-Sharding Health */}
+                        <div className="p-4 rounded-xl bg-background border border-card-border space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/80">
+                                        Sitemap Capacity &amp; Auto-Sharding
+                                    </h3>
+                                    <p className="text-[11px] text-foreground/55 mt-0.5">
+                                        Automatically splits any sitemap into numbered shards (-1.xml, -2.xml) before reaching Google&apos;s 50,000 URL / 50 MB cap (splits at 25,000 URLs or 40 MB).
+                                    </p>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 self-start sm:self-auto shrink-0">
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Auto-Sharding Active
+                                </span>
+                            </div>
+
+                            {Array.isArray(seoSettings.lastStats?.sitemapFiles) && seoSettings.lastStats.sitemapFiles.length > 0 ? (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {seoSettings.lastStats.sitemapFiles.map((sf) => {
+                                        const maxUrls = Number(seoSettings.lastStats.maxUrlsPerSitemap) || 25000;
+                                        const maxBytes = Number(seoSettings.lastStats.maxBytesPerSitemap) || 41943040;
+                                        const urlPct = Math.min(100, Math.round(((sf.urls || 0) / maxUrls) * 100));
+                                        const sizePct = Math.min(100, Math.round(((sf.bytes || 0) / maxBytes) * 100));
+                                        const maxPct = Math.max(urlPct, sizePct);
+                                        const sizeLabel =
+                                            sf.bytes >= 1048576
+                                                ? `${(sf.bytes / 1048576).toFixed(2)} MB`
+                                                : `${Math.max(1, Math.round((sf.bytes || 0) / 1024))} KB`;
+
+                                        return (
+                                            <div
+                                                key={sf.file}
+                                                className="p-3 rounded-xl bg-card-bg border border-card-border space-y-2"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <a
+                                                        href={`/${sf.file}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="font-mono text-xs font-bold text-primary-glow hover:underline truncate"
+                                                    >
+                                                        /{sf.file}
+                                                    </a>
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                                                            maxPct >= 85
+                                                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                                                : sf.sharded
+                                                                ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                                                                : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                                        }`}
+                                                    >
+                                                        {maxPct >= 85 ? 'Near Split' : sf.sharded ? 'Sharded' : 'Healthy'}
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-1.5 rounded-full bg-background overflow-hidden">
+                                                    <div
+                                                        className={`h-full rounded-full ${
+                                                            maxPct >= 85 ? 'bg-amber-400' : 'bg-primary-glow'
+                                                        }`}
+                                                        style={{ width: `${Math.max(2, maxPct)}%` }}
+                                                    />
+                                                </div>
+                                                <div className="flex items-center justify-between text-[11px] text-foreground/55 tabular-nums">
+                                                    <span>
+                                                        {(sf.urls || 0).toLocaleString()} / {maxUrls.toLocaleString()} URLs
+                                                    </span>
+                                                    <span>{sizeLabel} / 40 MB</span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <p className="text-xs text-foreground/55 bg-card-bg border border-card-border rounded-xl px-3.5 py-2.5">
+                                    Click <strong>Save &amp; Regenerate All</strong> below once to populate live URL counts and file sizes for each sitemap.
+                                </p>
+                            )}
+                        </div>
+
                         {/* Schedule & SEO Configuration Form */}
                         <form onSubmit={handleSaveSeoSettings} className="space-y-6 pt-4 border-t border-card-border">
                             {/* Schedule Section */}
