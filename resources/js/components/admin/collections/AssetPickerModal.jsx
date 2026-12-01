@@ -149,6 +149,10 @@ export default function AssetPickerModal({
                                     <>
                                         Select Graphics<span className="hidden sm:inline"> from Catalog</span>
                                     </>
+                                ) : title === 'Add Graphics to this Collection' ? (
+                                    <>
+                                        Add Graphics<span className="hidden sm:inline"> to this Collection</span>
+                                    </>
                                 ) : (
                                     title
                                 )}

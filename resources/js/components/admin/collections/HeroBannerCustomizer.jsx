@@ -458,15 +458,17 @@ export default function HeroBannerCustomizer({
                 <button
                     type="button"
                     onClick={() => setVisualExpandedMobile((prev) => !prev)}
-                    className="flex-1 flex items-center justify-between sm:justify-start gap-2 text-left sm:pointer-events-none cursor-pointer sm:cursor-default"
+                    className="flex-1 flex items-center justify-between gap-2 text-left cursor-pointer"
                     aria-expanded={visualExpandedMobile}
                 >
                     <span className="text-xs font-bold uppercase tracking-wider text-primary-glow flex items-center gap-1.5">
                         <Palette className="w-3.5 h-3.5 shrink-0" />
-                        <span>Visual Appearance (Optional)</span>
+                        <span>
+                            Visual Appearance<span className="hidden sm:inline"> (Optional)</span>
+                        </span>
                     </span>
                     <ChevronDown
-                        className={`w-4 h-4 text-primary-glow sm:hidden transition-transform duration-200 shrink-0 ${
+                        className={`w-4 h-4 text-primary-glow transition-transform duration-200 shrink-0 ${
                             visualExpandedMobile ? 'rotate-180' : ''
                         }`}
                     />
@@ -519,14 +521,14 @@ export default function HeroBannerCustomizer({
 
             {/* Switcher between Page Hero Banner, Trending Square Card, and Recommendation Card */}
             <div
-                className={`grid transition-all duration-300 ease-out sm:grid-rows-[1fr] sm:opacity-100 sm:mt-3.5 ${
+                className={`grid transition-all duration-300 ease-out ${
                     visualExpandedMobile
                         ? 'grid-rows-[1fr] opacity-100 mt-3.5'
-                        : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none sm:pointer-events-auto'
+                        : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'
                 }`}
             >
                 <div className="overflow-hidden space-y-3.5">
-            <div className="flex sm:grid sm:grid-cols-3 gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl text-[11px] font-bold">
+            <div className="flex gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl text-[11px] font-bold">
                 {[
                     { id: 'hero', label: 'Hero Banner', icon: PanelTop, hasCustom: hasHeroCustom },
                     { id: 'trending', label: 'Square Card', icon: Square, hasCustom: hasTrendingCustom },
@@ -541,9 +543,9 @@ export default function HeroBannerCustomizer({
                             onClick={() => setActiveSection(tab.id)}
                             title={tab.label}
                             aria-label={tab.label}
-                            className={`py-1.5 px-2.5 sm:px-2 rounded-lg transition-all duration-300 ease-out cursor-pointer flex items-center justify-center ${
+                            className={`py-1.5 px-2.5 rounded-lg transition-all duration-300 ease-out cursor-pointer flex items-center justify-center ${
                                 isActive
-                                    ? 'flex-1 sm:flex-none bg-primary-glow text-white shadow-sm'
+                                    ? 'flex-1 bg-primary-glow text-white shadow-sm'
                                     : 'flex-none text-foreground/60 hover:text-foreground'
                             }`}
                         >
@@ -552,7 +554,7 @@ export default function HeroBannerCustomizer({
                                 className={`grid transition-all duration-300 ease-out ${
                                     isActive
                                         ? 'grid-cols-[1fr] opacity-100 ml-1.5'
-                                        : 'grid-cols-[0fr] opacity-0 ml-0 sm:grid-cols-[1fr] sm:opacity-100 sm:ml-1.5'
+                                        : 'grid-cols-[0fr] opacity-0 ml-0'
                                 }`}
                             >
                                 <span className="overflow-hidden whitespace-nowrap">{tab.label}</span>
@@ -607,7 +609,7 @@ export default function HeroBannerCustomizer({
                             onChange={(e) => handleFileUpload(e, 'heroImagePath')}
                             className="hidden"
                         />
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                        <div className="flex flex-col items-stretch gap-2">
                             <button
                                 type="button"
                                 onClick={() =>
@@ -617,7 +619,7 @@ export default function HeroBannerCustomizer({
                                         targetField: 'heroImagePath',
                                     })
                                 }
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                                className="w-full px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                                 <Sparkles className="w-3.5 h-3.5" />
                                 <span>Create in Studio</span>
@@ -627,7 +629,7 @@ export default function HeroBannerCustomizer({
                                 type="button"
                                 onClick={() => heroFileInputRef.current?.click()}
                                 disabled={uploadingField === 'heroImagePath'}
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 {uploadingField === 'heroImagePath' ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-glow" />
@@ -640,7 +642,7 @@ export default function HeroBannerCustomizer({
                             <button
                                 type="button"
                                 onClick={() => onOpenLibraryPicker?.('heroImagePath')}
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 <ImageIcon className="w-3.5 h-3.5 text-primary-glow" />
                                 <span>Pick from Library</span>
@@ -650,7 +652,7 @@ export default function HeroBannerCustomizer({
                                 <button
                                     type="button"
                                     onClick={() => setHeroImagePath?.('')}
-                                    className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                                 >
                                     <X className="w-3 h-3" />
                                     <span>Remove</span>
@@ -682,7 +684,7 @@ export default function HeroBannerCustomizer({
             ) : activeSection === 'trending' ? (
                 <div className="space-y-3.5">
                     {/* Live Preview of the 1:1 Square Collection Card (Homepage Trending & /collections) */}
-                    <div className="flex flex-col sm:flex-row items-center gap-4 p-3.5 rounded-xl bg-background/70 border border-card-border">
+                    <div className="flex flex-col items-center gap-4 p-3.5 rounded-xl bg-background/70 border border-card-border">
                         <div className="w-36 shrink-0 flex flex-col">
                             <div
                                 className={`relative aspect-square w-full ${trendingCardImagePath ? 'p-0' : 'p-2'
@@ -745,7 +747,7 @@ export default function HeroBannerCustomizer({
                             </div>
                         </div>
 
-                        <div className="flex-1 space-y-2 text-center sm:text-left">
+                        <div className="w-full space-y-2 text-center">
                             <div>
                                 <h5 className="text-xs font-bold text-foreground">
                                     1:1 Square Collection Card (800×800 px)
@@ -763,7 +765,7 @@ export default function HeroBannerCustomizer({
                                 className="hidden"
                             />
 
-                            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center sm:justify-start gap-2 pt-1">
+                            <div className="flex flex-col items-stretch gap-2 pt-1">
                                 <button
                                     type="button"
                                     onClick={() =>
@@ -773,7 +775,7 @@ export default function HeroBannerCustomizer({
                                             targetField: 'trendingCardImagePath',
                                         })
                                     }
-                                    className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                                    className="w-full px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                                 >
                                     <Sparkles className="w-3.5 h-3.5" />
                                     <span>Create in Studio</span>
@@ -783,7 +785,7 @@ export default function HeroBannerCustomizer({
                                     type="button"
                                     onClick={() => trendingCardFileInputRef.current?.click()}
                                     disabled={uploadingField === 'trendingCardImagePath'}
-                                    className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                    className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                                 >
                                     {uploadingField === 'trendingCardImagePath' ? (
                                         <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-glow" />
@@ -796,7 +798,7 @@ export default function HeroBannerCustomizer({
                                 <button
                                     type="button"
                                     onClick={() => onOpenLibraryPicker?.('trendingCardImagePath')}
-                                    className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                    className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                                 >
                                     <ImageIcon className="w-3.5 h-3.5 text-primary-glow" />
                                     <span>Pick from Library</span>
@@ -806,7 +808,7 @@ export default function HeroBannerCustomizer({
                                     <button
                                         type="button"
                                         onClick={() => setTrendingCardImagePath?.('')}
-                                        className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                        className="w-full px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                                     >
                                         <X className="w-3 h-3" />
                                         <span>Use 2×2 Collage</span>
@@ -885,7 +887,7 @@ export default function HeroBannerCustomizer({
                             onChange={(e) => handleFileUpload(e, 'coverImagePath')}
                             className="hidden"
                         />
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                        <div className="flex flex-col items-stretch gap-2">
                             <button
                                 type="button"
                                 onClick={() =>
@@ -895,7 +897,7 @@ export default function HeroBannerCustomizer({
                                         targetField: 'coverImagePath',
                                     })
                                 }
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                                className="w-full px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                                 <Sparkles className="w-3.5 h-3.5" />
                                 <span>Create in Studio</span>
@@ -905,7 +907,7 @@ export default function HeroBannerCustomizer({
                                 type="button"
                                 onClick={() => thumbFileInputRef.current?.click()}
                                 disabled={uploadingField === 'coverImagePath'}
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 {uploadingField === 'coverImagePath' ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-glow" />
@@ -918,7 +920,7 @@ export default function HeroBannerCustomizer({
                             <button
                                 type="button"
                                 onClick={() => onOpenLibraryPicker?.('coverImagePath')}
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 <ImageIcon className="w-3.5 h-3.5 text-primary-glow" />
                                 <span>Pick from Library</span>
@@ -928,7 +930,7 @@ export default function HeroBannerCustomizer({
                                 <button
                                     type="button"
                                     onClick={() => setCoverImagePath?.('')}
-                                    className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                                 >
                                     <X className="w-3 h-3" />
                                     <span>Auto Thumbnail</span>
@@ -949,7 +951,7 @@ export default function HeroBannerCustomizer({
                             onChange={(e) => handleFileUpload(e, 'cardBgImagePath')}
                             className="hidden"
                         />
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                        <div className="flex flex-col items-stretch gap-2">
                             <button
                                 type="button"
                                 onClick={() =>
@@ -959,7 +961,7 @@ export default function HeroBannerCustomizer({
                                         targetField: 'cardBgImagePath',
                                     })
                                 }
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                                className="w-full px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                             >
                                 <Sparkles className="w-3.5 h-3.5" />
                                 <span>Create in Studio</span>
@@ -969,7 +971,7 @@ export default function HeroBannerCustomizer({
                                 type="button"
                                 onClick={() => cardBgFileInputRef.current?.click()}
                                 disabled={uploadingField === 'cardBgImagePath'}
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 {uploadingField === 'cardBgImagePath' ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-glow" />
@@ -982,7 +984,7 @@ export default function HeroBannerCustomizer({
                             <button
                                 type="button"
                                 onClick={() => onOpenLibraryPicker?.('cardBgImagePath')}
-                                className="w-full sm:w-auto px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                                className="w-full px-3 py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                             >
                                 <ImageIcon className="w-3.5 h-3.5 text-primary-glow" />
                                 <span>Pick from Library</span>
@@ -992,7 +994,7 @@ export default function HeroBannerCustomizer({
                                 <button
                                     type="button"
                                     onClick={() => setCardBgImagePath?.('')}
-                                    className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-400 inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
                                 >
                                     <X className="w-3 h-3" />
                                     <span>Remove</span>

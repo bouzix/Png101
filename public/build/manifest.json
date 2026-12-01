@@ -1,6 +1,6 @@
 {
   "node_modules/@imgly/background-removal/dist/index.mjs": {
-    "file": "assets/dist-DlaUFZCu.js",
+    "file": "assets/dist-Mc36x_SY.js",
     "name": "dist",
     "src": "node_modules/@imgly/background-removal/dist/index.mjs",
     "isDynamicEntry": true,
@@ -61,7 +61,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm"
   },
   "node_modules/onnxruntime-web/dist/ort.bundle.min.mjs": {
-    "file": "assets/ort.bundle.min-CyPAc0Oc.js",
+    "file": "assets/ort.bundle.min-DQwHy6Q2.js",
     "name": "ort.bundle.min",
     "src": "node_modules/onnxruntime-web/dist/ort.bundle.min.mjs",
     "isDynamicEntry": true,
@@ -74,7 +74,7 @@
     ]
   },
   "node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs": {
-    "file": "assets/ort.webgpu.bundle.min-8h1gcR2h.js",
+    "file": "assets/ort.webgpu.bundle.min-DhC6McZk.js",
     "name": "ort.webgpu.bundle.min",
     "src": "node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs",
     "isDynamicEntry": true,
@@ -87,7 +87,7 @@
     ]
   },
   "node_modules/upng-js/UPNG.js": {
-    "file": "assets/UPNG-DaW7-9GB.js",
+    "file": "assets/UPNG-DvbBAeYR.js",
     "name": "UPNG",
     "src": "node_modules/upng-js/UPNG.js",
     "isDynamicEntry": true,
@@ -96,7 +96,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-CcRaUZKd.css",
+    "file": "assets/app-CTIO0UMD.css",
     "name": "app",
     "names": [
       "app.css"
@@ -105,7 +105,7 @@
     "isEntry": true
   },
   "resources/js/app.jsx": {
-    "file": "assets/app-CqtiQi7I.js",
+    "file": "assets/app-CiGjCHZl.js",
     "name": "app",
     "src": "resources/js/app.jsx",
     "isEntry": true,
@@ -116,7 +116,7 @@
     ]
   },
   "resources/js/lib/avifCodec.js": {
-    "file": "assets/avifCodec-B0LQOIP4.js",
+    "file": "assets/avifCodec-BUgOINlo.js",
     "name": "avifCodec",
     "src": "resources/js/lib/avifCodec.js",
     "isDynamicEntry": true,

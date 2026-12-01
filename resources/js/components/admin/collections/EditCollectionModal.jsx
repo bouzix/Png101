@@ -13,6 +13,9 @@ import {
     Upload,
     RotateCcw,
     Share2,
+    ChevronDown,
+    Check,
+    Eye,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AssetPickerModal from './AssetPickerModal';
@@ -51,9 +54,14 @@ export default function EditCollectionModal({
     const [pickerTargetField, setPickerTargetField] = useState(null);
 
     const [isAssetPickerOpen, setIsAssetPickerOpen] = useState(false);
+    const [settingsExpandedMobile, setSettingsExpandedMobile] = useState(false);
+    const [selectedAssetIds, setSelectedAssetIds] = useState([]);
+    const [bulkWorking, setBulkWorking] = useState(false);
 
     useEffect(() => {
         if (isOpen && collectionId) {
+            setSettingsExpandedMobile(false);
+            setSelectedAssetIds([]);
             fetchCollectionDetail();
         }
     }, [isOpen, collectionId]);
@@ -61,7 +69,7 @@ export default function EditCollectionModal({
     const fetchCollectionDetail = async () => {
         setLoading(true);
         try {
-            const res = await fetch(`/api/collections/${collectionId}?admin=1&limit=60`);
+            const res = await fetch(`/api/collections/${collectionId}?admin=1&limit=60`, { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
                 setCollection(data.collection);
@@ -260,41 +268,137 @@ export default function EditCollectionModal({
         }
     };
 
+    const toggleAssetSelection = (imageId) => {
+        setSelectedAssetIds((prev) =>
+            prev.includes(imageId)
+                ? prev.filter((id) => id !== imageId)
+                : [...prev, imageId]
+        );
+    };
+
+    const toggleSelectAllAssets = () => {
+        if (images.length === 0) return;
+        if (selectedAssetIds.length === images.length) {
+            setSelectedAssetIds([]);
+        } else {
+            setSelectedAssetIds(images.map((img) => img.id));
+        }
+    };
+
+    const handleBulkPin = async (isPinned) => {
+        if (!collectionId || selectedAssetIds.length === 0) return;
+        setBulkWorking(true);
+        try {
+            const res = await fetch(`/api/collections/${collectionId}/images`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'bulk_pin',
+                    imageIds: selectedAssetIds,
+                    isPinned,
+                }),
+            });
+            if (res.ok) {
+                toast.success(
+                    isPinned
+                        ? `Pinned ${selectedAssetIds.length} ${selectedAssetIds.length === 1 ? 'asset' : 'assets'}`
+                        : `Unpinned ${selectedAssetIds.length} ${selectedAssetIds.length === 1 ? 'asset' : 'assets'}`
+                );
+                setSelectedAssetIds([]);
+                fetchCollectionDetail();
+                onSuccess?.();
+            } else {
+                toast.error('Failed to update selected assets');
+            }
+        } catch {
+            toast.error('Failed to update selected assets');
+        } finally {
+            setBulkWorking(false);
+        }
+    };
+
+    const handleBulkRemove = async () => {
+        if (!collectionId || selectedAssetIds.length === 0) return;
+        setBulkWorking(true);
+        try {
+            const res = await fetch(`/api/collections/${collectionId}/images`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'bulk_remove',
+                    imageIds: selectedAssetIds,
+                }),
+            });
+            if (res.ok) {
+                toast.success(
+                    `Removed ${selectedAssetIds.length} ${selectedAssetIds.length === 1 ? 'asset' : 'assets'} from collection`
+                );
+                setSelectedAssetIds([]);
+                fetchCollectionDetail();
+                onSuccess?.();
+            } else {
+                toast.error('Failed to remove selected assets');
+            }
+        } catch {
+            toast.error('Failed to remove selected assets');
+        } finally {
+            setBulkWorking(false);
+        }
+    };
+
     if (!isOpen || !collectionId) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-            <div className="bg-card-bg border border-card-border rounded-2xl shadow-2xl max-w-5xl w-full h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-                <div className="p-6 border-b border-card-border bg-card-header-bg flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2.5 rounded-xl bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+            <div className="bg-card-bg border border-card-border rounded-none sm:rounded-2xl shadow-2xl w-full h-[100dvh] sm:h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+                <div className="p-4 sm:p-6 border-b border-card-border bg-card-header-bg flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 rounded-xl bg-primary-glow/10 text-primary-glow border border-primary-glow/20 shrink-0">
                             <Layers className="w-5 h-5" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                                <h3 className="text-lg font-bold text-foreground">
+                                <h3 className="text-base sm:text-lg font-bold text-foreground truncate">
                                     {collection?.name || 'Edit Collection'}
                                 </h3>
-                                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary-glow/10 text-primary-glow border border-primary-glow/30">
-                                    {collection?.type}
+                                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary-glow/10 text-primary-glow border border-primary-glow/30 shrink-0">
+                                    <span className="sm:hidden">
+                                        {collection?.type === 'smart_dynamic' ? 'smart' : collection?.type}
+                                    </span>
+                                    <span className="hidden sm:inline">{collection?.type}</span>
                                 </span>
                             </div>
-                            <p className="text-xs text-foreground/60 mt-0.5">
-                                {totalImages} image{totalImages === 1 ? '' : 's'} in collection · {collection?.viewsCount || 0} views
+                            <p className="text-xs text-foreground/60 mt-0.5 flex items-center gap-1.5">
+                                <span className="sm:hidden inline-flex items-center gap-1.5">
+                                    <span className="inline-flex items-center gap-1">
+                                        {totalImages}
+                                        <ImageIcon className="w-3.5 h-3.5" />
+                                    </span>
+                                    <span>·</span>
+                                    <span className="inline-flex items-center gap-1">
+                                        {collection?.viewsCount || 0}
+                                        <Eye className="w-3.5 h-3.5" />
+                                    </span>
+                                </span>
+                                <span className="hidden sm:inline">
+                                    {totalImages} image{totalImages === 1 ? '' : 's'} in collection · {collection?.viewsCount || 0} views
+                                </span>
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                         {collection?.slug && (
                             <a
                                 href={`/collections/${collection.slug}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-card-bg hover:bg-white/5 border border-card-border hover:border-primary-glow/50 text-foreground text-xs font-semibold transition-all shadow-sm"
+                                title="Public View"
+                                aria-label="Public View"
+                                className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-xl bg-card-bg hover:bg-white/5 border border-card-border hover:border-primary-glow/50 text-foreground text-xs font-semibold transition-all shadow-sm"
                             >
                                 <ExternalLink className="w-3.5 h-3.5 text-primary-glow" />
-                                <span>Public View</span>
+                                <span className="hidden sm:inline">Public View</span>
                             </a>
                         )}
                         <button
@@ -306,14 +410,35 @@ export default function EditCollectionModal({
                     </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-[372px_1fr] xl:grid-cols-[412px_1fr] gap-6">
                     <form
                         onSubmit={handleSaveGeneral}
-                        className="lg:col-span-5 space-y-4 p-5 rounded-xl border border-card-border bg-card-header-bg/30 h-fit shadow-lg"
+                        className="p-4 lg:p-5 rounded-xl border border-card-border bg-card-header-bg/30 h-fit shadow-lg"
                     >
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-primary-glow border-b border-card-border pb-2 flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setSettingsExpandedMobile((prev) => !prev)}
+                            aria-expanded={settingsExpandedMobile}
+                            className={`w-full text-xs font-bold uppercase tracking-wider text-primary-glow flex items-center justify-between gap-2 cursor-pointer lg:cursor-default lg:pointer-events-none lg:border-b lg:border-card-border lg:pb-2 ${
+                                settingsExpandedMobile ? 'border-b border-card-border pb-2' : ''
+                            }`}
+                        >
                             <span>Collection Settings</span>
-                        </h4>
+                            <ChevronDown
+                                className={`w-4 h-4 text-foreground/60 transition-transform duration-200 lg:hidden ${
+                                    settingsExpandedMobile ? 'rotate-180' : ''
+                                }`}
+                            />
+                        </button>
+
+                        <div
+                            className={`grid transition-all duration-300 ease-out ${
+                                settingsExpandedMobile
+                                    ? 'grid-rows-[1fr] opacity-100 mt-4'
+                                    : 'grid-rows-[0fr] opacity-0 mt-0 pointer-events-none'
+                            } lg:grid-rows-[1fr] lg:opacity-100 lg:mt-4 lg:pointer-events-auto`}
+                        >
+                            <div className="overflow-hidden space-y-4">
 
                         <div>
                             <label className="block text-xs font-bold text-foreground mb-1 uppercase tracking-wider">
@@ -458,26 +583,129 @@ export default function EditCollectionModal({
                             {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                             <span>Save Changes</span>
                         </button>
+                            </div>
+                        </div>
                     </form>
 
-                    <div className="lg:col-span-7 flex flex-col space-y-4">
-                        <div className="p-4 rounded-xl border border-card-border bg-card-bg flex items-center justify-between shadow-md">
-                            <div>
-                                <h4 className="text-sm font-bold text-foreground">
-                                    Collection Assets ({totalImages})
-                                </h4>
-                                <p className="text-xs text-foreground/60 mt-0.5">
-                                    Hover to star cover, pin to top, or remove
-                                </p>
+                    <div className="flex flex-col space-y-4 min-w-0">
+                        <div className="p-4 rounded-xl border border-card-border bg-card-bg shadow-md">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h4 className="text-sm font-bold text-foreground">
+                                        Collection Assets ({totalImages})
+                                    </h4>
+                                    <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                        Tap assets to select for bulk actions, or hover to star, pin, or remove
+                                    </p>
+                                </div>
+                                <div
+                                    className={`w-full sm:w-auto grid ${
+                                        images.length > 0 ? 'grid-cols-2' : 'grid-cols-1'
+                                    } sm:flex items-center gap-2`}
+                                >
+                                    {images.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={toggleSelectAllAssets}
+                                            className="w-full sm:w-auto px-3 py-2 rounded-xl bg-input-bg hover:bg-foreground/10 border border-input-border text-xs font-semibold text-foreground transition-colors cursor-pointer flex items-center justify-center"
+                                        >
+                                            {selectedAssetIds.length === images.length ? 'Deselect All' : 'Select All'}
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsAssetPickerOpen(true)}
+                                        className="w-full sm:w-auto px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 cursor-pointer hover:scale-[1.02]"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>Add Graphics</span>
+                                    </button>
+                                </div>
                             </div>
-                            <button
-                                type="button"
-                                onClick={() => setIsAssetPickerOpen(true)}
-                                className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-600/20 flex items-center gap-1.5 cursor-pointer hover:scale-[1.02]"
+
+                            <div
+                                className={`grid transition-all duration-300 ease-out ${
+                                    selectedAssetIds.length > 0
+                                        ? 'grid-rows-[1fr] opacity-100 mt-3 pt-3 border-t border-card-border'
+                                        : 'grid-rows-[0fr] opacity-0 mt-0 pt-0 border-t border-transparent pointer-events-none'
+                                }`}
                             >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Add Graphics</span>
-                            </button>
+                                <div className="overflow-hidden">
+                                    <div className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                                            <span className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg border border-transparent bg-primary-glow text-white text-xs leading-3.5 font-bold whitespace-nowrap">
+                                                {selectedAssetIds.length} selected
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedAssetIds([])}
+                                                title="Clear selection"
+                                                aria-label="Clear selection"
+                                                className="p-2 sm:p-0 rounded-lg sm:rounded-none bg-input-bg sm:bg-transparent border sm:border-0 border-input-border text-xs font-semibold text-foreground/70 hover:text-foreground inline-flex items-center justify-center cursor-pointer transition-colors"
+                                            >
+                                                <X className="w-3.5 h-3.5 sm:hidden" />
+                                                <span className="hidden sm:inline">Clear</span>
+                                            </button>
+                                        </div>
+
+                                        <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                                            {selectedAssetIds.length === 1 && (
+                                                <button
+                                                    type="button"
+                                                    disabled={bulkWorking}
+                                                    onClick={() => {
+                                                        handleSetCover(selectedAssetIds[0]);
+                                                        setSelectedAssetIds([]);
+                                                    }}
+                                                    title="Set Cover"
+                                                    aria-label="Set Cover"
+                                                    className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-400 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                                >
+                                                    <Star className="w-3.5 h-3.5 fill-current" />
+                                                    <span className="hidden sm:inline">Set Cover</span>
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                disabled={bulkWorking}
+                                                onClick={() => handleBulkPin(true)}
+                                                title="Pin selected"
+                                                aria-label="Pin selected"
+                                                className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                            >
+                                                <Pin className="w-3.5 h-3.5 text-primary-glow" />
+                                                <span className="hidden sm:inline">Pin</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={bulkWorking}
+                                                onClick={() => handleBulkPin(false)}
+                                                title="Unpin selected"
+                                                aria-label="Unpin selected"
+                                                className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-input-bg hover:bg-foreground/10 border border-input-border text-foreground text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                            >
+                                                <Pin className="w-3.5 h-3.5 text-foreground/50" />
+                                                <span className="hidden sm:inline">Unpin</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={bulkWorking}
+                                                onClick={handleBulkRemove}
+                                                title="Remove selected"
+                                                aria-label="Remove selected"
+                                                className="p-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                            >
+                                                {bulkWorking ? (
+                                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                ) : (
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                )}
+                                                <span className="hidden sm:inline">Remove</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         {loading ? (
@@ -496,37 +724,51 @@ export default function EditCollectionModal({
                                 </p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[58vh] overflow-y-auto p-1">
-                                {images.map((img) => {
-                                    const isCover = collection?.coverImagePath === img.path;
-                                    const isPinned = Boolean(img.isPinned);
+                            <div className="max-h-[68vh] overflow-y-auto p-1">
+                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3">
+                                    {images.map((img) => {
+                                        const isCover = collection?.coverImagePath === img.path;
+                                        const isPinned = Boolean(img.isPinned);
+                                        const isSelected = selectedAssetIds.includes(img.id);
 
-                                    return (
-                                        <div
-                                            key={img.id}
-                                            className={`group relative aspect-square rounded-xl overflow-hidden border bg-card-bg transition-all flex flex-col ${
-                                                isCover
-                                                    ? 'border-amber-500/80 ring-2 ring-amber-500/30'
-                                                    : isPinned
-                                                    ? 'border-primary-glow ring-2 ring-primary-glow/20'
-                                                    : 'border-card-border hover:border-primary-glow/50'
-                                            }`}
-                                        >
+                                        return (
                                             <div
-                                                className="w-full h-full p-2.5 flex items-center justify-center relative"
-                                                style={{
-                                                    backgroundImage:
-                                                        'linear-gradient(45deg, #80808012 25%, transparent 25%), linear-gradient(-45deg, #80808012 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #80808012 75%), linear-gradient(-45deg, transparent 75%, #80808012 75%)',
-                                                    backgroundSize: '10px 10px',
-                                                    backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0px',
+                                                key={img.id}
+                                                role="checkbox"
+                                                aria-checked={isSelected}
+                                                tabIndex={0}
+                                                onClick={() => toggleAssetSelection(img.id)}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === ' ' || e.key === 'Enter') {
+                                                        e.preventDefault();
+                                                        toggleAssetSelection(img.id);
+                                                    }
                                                 }}
+                                                className={`group relative aspect-square rounded-xl overflow-hidden border bg-card-bg transition-all cursor-pointer select-none ${
+                                                    isSelected
+                                                        ? 'border-primary-glow ring-2 ring-primary-glow shadow-md'
+                                                        : isCover
+                                                        ? 'border-amber-500/80 ring-2 ring-amber-500/30'
+                                                        : isPinned
+                                                        ? 'border-primary-glow/70 ring-2 ring-primary-glow/20'
+                                                        : 'border-card-border hover:border-primary-glow/50'
+                                                }`}
                                             >
-                                                <img
-                                                    src={img.path}
-                                                    alt={img.name || img.filename}
-                                                    className="max-w-full max-h-full object-contain pointer-events-none group-hover:scale-105 transition-transform"
-                                                />
-                                            </div>
+                                                <div
+                                                    className="absolute inset-0 p-2.5 flex items-center justify-center"
+                                                    style={{
+                                                        backgroundImage:
+                                                            'linear-gradient(45deg, #80808012 25%, transparent 25%), linear-gradient(-45deg, #80808012 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #80808012 75%), linear-gradient(-45deg, transparent 75%, #80808012 75%)',
+                                                        backgroundSize: '10px 10px',
+                                                        backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0px',
+                                                    }}
+                                                >
+                                                    <img
+                                                        src={img.path}
+                                                        alt={img.name || img.filename}
+                                                        className="max-w-full max-h-full object-contain pointer-events-none group-hover:scale-105 transition-transform"
+                                                    />
+                                                </div>
 
                                             <div className="absolute top-1.5 left-1.5 flex items-center gap-1 z-10">
                                                 {isCover && (
@@ -541,10 +783,25 @@ export default function EditCollectionModal({
                                                 )}
                                             </div>
 
+                                            <div className="absolute top-1.5 right-1.5 z-10">
+                                                <span
+                                                    className={`w-5 h-5 rounded-md border flex items-center justify-center transition-all shadow-sm ${
+                                                        isSelected
+                                                            ? 'bg-primary-glow border-primary-glow text-white opacity-100'
+                                                            : 'bg-black/50 border-white/40 text-transparent opacity-80 sm:opacity-0 sm:group-hover:opacity-100'
+                                                    }`}
+                                                >
+                                                    <Check className="w-3 h-3 stroke-[3]" />
+                                                </span>
+                                            </div>
+
                                             <div className="absolute inset-x-0 bottom-0 bg-black/85 backdrop-blur-sm p-1.5 flex items-center justify-around opacity-0 group-hover:opacity-100 transition-opacity z-10">
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleSetCover(img.id)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleSetCover(img.id);
+                                                    }}
                                                     className={`p-1.5 rounded-lg hover:bg-white/20 transition-colors cursor-pointer ${
                                                         isCover ? 'text-amber-400' : 'text-white/70 hover:text-amber-400'
                                                     }`}
@@ -555,7 +812,10 @@ export default function EditCollectionModal({
 
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleTogglePin(img)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleTogglePin(img);
+                                                    }}
                                                     className={`p-1.5 rounded-lg hover:bg-white/20 transition-colors cursor-pointer ${
                                                         isPinned ? 'text-primary-glow' : 'text-white/70 hover:text-primary-glow'
                                                     }`}
@@ -566,7 +826,10 @@ export default function EditCollectionModal({
 
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleRemoveImage(img.id)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleRemoveImage(img.id);
+                                                    }}
                                                     className="p-1.5 rounded-lg hover:bg-white/20 text-red-400 hover:text-red-300 transition-colors cursor-pointer"
                                                     title="Remove from collection"
                                                 >
@@ -574,8 +837,9 @@ export default function EditCollectionModal({
                                                 </button>
                                             </div>
                                         </div>
-                                    );
-                                })}
+                                        );
+                                    })}
+                                </div>
                             </div>
                         )}
                     </div>

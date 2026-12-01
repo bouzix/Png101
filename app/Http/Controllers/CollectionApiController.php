@@ -274,6 +274,31 @@ class CollectionApiController extends Controller
                 ['collectionId' => $id, 'imageId' => $imageId],
                 ['isExcluded' => (bool) $request->input('isExcluded', true), 'isPinned' => false]
             );
+        } elseif ($action === 'bulk_remove' && is_array($imageIds) && count($imageIds) > 0) {
+            $cleanIds = array_values(array_filter(array_map('strval', $imageIds)));
+            if ($collection->type === 'smart_dynamic') {
+                foreach ($cleanIds as $imgId) {
+                    CollectionImage::updateOrCreate(
+                        ['collectionId' => $id, 'imageId' => $imgId],
+                        ['isExcluded' => true, 'isPinned' => false]
+                    );
+                }
+            } else {
+                CollectionImage::where('collectionId', $id)->whereIn('imageId', $cleanIds)->delete();
+            }
+        } elseif ($action === 'bulk_pin' && is_array($imageIds) && count($imageIds) > 0) {
+            $cleanIds = array_values(array_filter(array_map('strval', $imageIds)));
+            $isPinned = (bool) $request->input('isPinned', true);
+            foreach ($cleanIds as $imgId) {
+                $data = ['isPinned' => $isPinned];
+                if ($isPinned) {
+                    $data['isExcluded'] = false;
+                }
+                CollectionImage::updateOrCreate(
+                    ['collectionId' => $id, 'imageId' => $imgId],
+                    $data
+                );
+            }
         }
 
         return response()->json(['success' => true]);

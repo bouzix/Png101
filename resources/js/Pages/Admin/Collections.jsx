@@ -25,6 +25,7 @@ import {
     Square,
     CheckCheck,
     StarOff,
+    Info,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import StatCard from '@/components/ui/StatCard';
@@ -116,9 +117,25 @@ export default function AdminCollectionsPage() {
     const [isColsMenuOpen, setIsColsMenuOpen] = useState(false);
     const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
     const [isPerPageMenuOpen, setIsPerPageMenuOpen] = useState(false);
+    const [openInfoId, setOpenInfoId] = useState(null);
     const colsMenuRef = useRef(null);
     const filterMenuRef = useRef(null);
     const perPageMenuRef = useRef(null);
+
+    useEffect(() => {
+        if (!openInfoId) return undefined;
+        const handleOutsideInfo = (e) => {
+            if (!e.target?.closest?.('[data-collection-info]')) {
+                setOpenInfoId(null);
+            }
+        };
+        document.addEventListener('mousedown', handleOutsideInfo);
+        document.addEventListener('touchstart', handleOutsideInfo);
+        return () => {
+            document.removeEventListener('mousedown', handleOutsideInfo);
+            document.removeEventListener('touchstart', handleOutsideInfo);
+        };
+    }, [openInfoId]);
 
     useEffect(() => {
         if (!isColsMenuOpen && !isFilterMenuOpen && !isPerPageMenuOpen) return undefined;
@@ -161,7 +178,7 @@ export default function AdminCollectionsPage() {
     const fetchCollections = async () => {
         setLoading(true);
         try {
-            const res = await fetch('/api/collections?admin=1');
+            const res = await fetch('/api/collections?admin=1', { cache: 'no-store' });
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data)) {
@@ -838,11 +855,12 @@ export default function AdminCollectionsPage() {
                             const isDraft = col.status === 'draft';
                             const hasCustomSquareCard = Boolean(col.trendingCardImagePath);
                             const isCompactCard = cardsPerRow >= 6;
-                            const btnSizeClass = isCompactCard ? 'w-7 h-7 rounded-lg' : 'w-8 h-8 rounded-xl';
-                            const edgePosTopLeft = isCompactCard ? 'top-2 left-2' : 'top-3 left-3';
-                            const edgePosTopRight = isCompactCard ? 'top-2 right-2' : 'top-3 right-3';
-                            const edgePosBottomLeft = isCompactCard ? 'bottom-2 left-2' : 'bottom-3 left-3';
-                            const edgePosBottomRight = isCompactCard ? 'bottom-2 right-2' : 'bottom-3 right-3';
+                            const btnSizeClass = isCompactCard
+                                ? 'w-6 h-6 xl:w-7 xl:h-7 rounded-lg'
+                                : 'w-8 h-8 rounded-xl';
+                            const edgePosTopBar = isCompactCard ? 'inset-x-1.5 top-1.5 xl:inset-x-2 xl:top-2' : 'inset-x-3 top-3';
+                            const edgePosBottomLeft = isCompactCard ? 'bottom-1.5 left-1.5 xl:bottom-2 xl:left-2' : 'bottom-3 left-3';
+                            const edgePosBottomRight = isCompactCard ? 'bottom-1.5 right-1.5 xl:bottom-2 xl:right-2' : 'bottom-3 right-3';
                             const typeLabel = isSmartDynamic
                                 ? 'Smart (Live)'
                                 : isSmartSnapshot
@@ -913,13 +931,13 @@ export default function AdminCollectionsPage() {
                                 >
                                     {/* 1:1 Square Visual Card */}
                                     <div
-                                        className={`relative aspect-square w-full ${
-                                            hasCustomSquareCard ? 'p-0' : isCompactCard ? 'p-2' : 'p-3'
-                                        } rounded-2xl overflow-hidden transition-all duration-300 ${cardFrameClass}`}
+                                        className={`relative aspect-square w-full rounded-2xl transition-all duration-300 ${cardFrameClass}`}
                                         style={cardPatternStyle}
                                     >
                                         <div
-                                            className={`w-full h-full transition-all duration-300 ${
+                                            className={`absolute inset-0 ${
+                                                hasCustomSquareCard ? 'p-0' : isCompactCard ? 'p-2' : 'p-3'
+                                            } rounded-2xl overflow-hidden transition-all duration-300 ${
                                                 isDraft
                                                     ? 'opacity-55 grayscale-[40%] group-hover:opacity-85 group-hover:grayscale-0'
                                                     : ''
@@ -972,8 +990,9 @@ export default function AdminCollectionsPage() {
                                             </div>
                                         )}
 
-                                        {/* Top-Left: Selection Checkbox + Icon-Only Type & Status Pills */}
-                                        <div className={`absolute ${edgePosTopLeft} z-20 flex items-center gap-1`}>
+                                        {/* Top Row: Selection Checkbox, Type, Status & Feature This Pack */}
+                                        <div className={`absolute ${edgePosTopBar} z-20 flex items-center justify-between gap-1`}>
+                                            <div className="flex items-center gap-1">
                                             <button
                                                 type="button"
                                                 onClick={(e) => {
@@ -1041,10 +1060,10 @@ export default function AdminCollectionsPage() {
                                                     {statusLabel}
                                                 </span>
                                             </div>
-                                        </div>
+                                            </div>
 
-                                        {/* Top-Right: Feature This Pack Icon Button */}
-                                        <div className={`absolute ${edgePosTopRight} z-20 group/feat`}>
+                                            {/* Top-Right: Feature This Pack Icon Button */}
+                                            <div className="relative group/feat shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => handleToggleFeatured(col)}
@@ -1057,9 +1076,10 @@ export default function AdminCollectionsPage() {
                                             >
                                                 <Star className="w-3.5 h-3.5 fill-current" />
                                             </button>
-                                            <span className="pointer-events-none absolute right-0 top-full mt-1.5 px-2.5 py-1 rounded-full bg-slate-900/95 text-white text-[10px] font-bold uppercase tracking-wider whitespace-nowrap border border-white/15 shadow-lg opacity-0 translate-y-0.5 group-hover/feat:opacity-100 group-hover/feat:translate-y-0 transition-all duration-150 z-30">
-                                                {col.isFeatured ? 'Featured Pack' : 'Feature This Pack'}
-                                            </span>
+                                                <span className="pointer-events-none absolute right-0 top-full mt-1.5 px-2.5 py-1 rounded-full bg-slate-900/95 text-white text-[10px] font-bold uppercase tracking-wider whitespace-nowrap border border-white/15 shadow-lg opacity-0 translate-y-0.5 group-hover/feat:opacity-100 group-hover/feat:translate-y-0 transition-all duration-150 z-30">
+                                                    {col.isFeatured ? 'Featured Pack' : 'Feature This Pack'}
+                                                </span>
+                                            </div>
                                         </div>
 
                                         {/* Bottom-Left: View Public Page & Delete Collection Icons */}
@@ -1094,17 +1114,45 @@ export default function AdminCollectionsPage() {
                                             </div>
                                         </div>
 
-                                        {/* Bottom-Right: Asset Count Pill & Manage Assets Icon */}
+                                        {/* Bottom-Right: Asset Count Pill (xl+) / Info Icon (<xl) & Manage Assets Icon */}
                                         <div className={`absolute ${edgePosBottomRight} z-20 flex items-center gap-1`}>
                                             <span
                                                 className={`${
                                                     isCompactCard
                                                         ? 'h-7 px-2 rounded-lg text-[11px]'
                                                         : 'h-8 px-2.5 rounded-xl text-xs'
-                                                } bg-card-bg/90 border border-card-border backdrop-blur-md text-foreground font-bold shadow-md inline-flex items-center`}
+                                                } bg-card-bg/90 border border-card-border backdrop-blur-md text-foreground font-bold shadow-md hidden xl:inline-flex items-center`}
                                             >
                                                 {col.imageCount} PNG{col.imageCount === 1 ? '' : 's'}
                                             </span>
+
+                                            <div className="relative group/info xl:hidden" data-collection-info>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setOpenInfoId((prev) => (prev === col.id ? null : col.id));
+                                                    }}
+                                                    aria-label={`${col.imageCount} PNG${col.imageCount === 1 ? '' : 's'} in collection`}
+                                                    aria-expanded={openInfoId === col.id}
+                                                    className={`${btnSizeClass} bg-card-bg/90 backdrop-blur-md border ${
+                                                        openInfoId === col.id
+                                                            ? 'border-primary-glow text-primary-glow'
+                                                            : 'border-card-border text-foreground/75 hover:border-primary-glow hover:text-primary-glow'
+                                                    } shadow-md flex items-center justify-center transition-all cursor-pointer`}
+                                                >
+                                                    <Info className="w-3.5 h-3.5" />
+                                                </button>
+                                                <span
+                                                    className={`pointer-events-none absolute right-0 bottom-full mb-1.5 px-2.5 py-1 rounded-full bg-slate-900/95 text-white text-[10px] font-bold uppercase tracking-wider whitespace-nowrap border border-white/15 shadow-lg transition-all duration-150 z-30 ${
+                                                        openInfoId === col.id
+                                                            ? 'opacity-100 translate-y-0'
+                                                            : 'opacity-0 -translate-y-0.5 group-hover/info:opacity-100 group-hover/info:translate-y-0'
+                                                    }`}
+                                                >
+                                                    {col.imageCount} PNG{col.imageCount === 1 ? '' : 's'} in collection
+                                                </span>
+                                            </div>
 
                                             <div className="relative group/manage">
                                                 <button
