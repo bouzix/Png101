@@ -198,6 +198,7 @@ Route::prefix('api')->group(function () {
         Route::get('/analytics/stats', [AnalyticsController::class, 'stats']);
         Route::get('/analytics/downloads', [AnalyticsController::class, 'downloads']);
         Route::get('/analytics/countries', [AnalyticsController::class, 'countries']);
+        Route::get('/analytics/image/{id}', [AnalyticsController::class, 'imageDetail']);
 
         // Admin Settings & Tools
         Route::get('/admin/settings', [AdminController::class, 'getSettings']);

@@ -33,6 +33,8 @@ import {
     ExternalLink,
     AlertCircle,
     ChevronDown,
+    X,
+    BarChart2,
 } from 'lucide-react';
 import AdminLayout from '../../Layouts/AdminLayout';
 import { StatCard } from '../../components/ui/StatCard';
@@ -140,6 +142,49 @@ export default function AnalyticsPage() {
     const [stats, setStats] = useState(null);
     const [chartData, setChartData] = useState(null);
     const [availableCountries, setAvailableCountries] = useState([]);
+    const [demographicsMode, setDemographicsMode] = useState('downloads'); // 'downloads' | 'views'
+
+    // Per-image expanded analytics modal
+    const [detailImage, setDetailImage] = useState(null);
+    const [detailRange, setDetailRange] = useState('7d');
+    const [detailData, setDetailData] = useState(null);
+    const [loadingDetail, setLoadingDetail] = useState(false);
+
+    const fetchImageDetail = useCallback(async (imageId, range) => {
+        setLoadingDetail(true);
+        try {
+            const res = await fetch(`/api/analytics/image/${imageId}?range=${encodeURIComponent(range)}`);
+            if (res.ok) {
+                const data = await res.json();
+                setDetailData(data);
+            }
+        } catch (err) {
+            console.error('Failed to fetch image analytics detail', err);
+        } finally {
+            setLoadingDetail(false);
+        }
+    }, []);
+
+    const openImageDetail = (img) => {
+        setDetailImage(img);
+        setDetailRange(popularTimeRange);
+        setDetailData(null);
+        fetchImageDetail(img.id, popularTimeRange);
+    };
+
+    const closeImageDetail = () => {
+        setDetailImage(null);
+        setDetailData(null);
+    };
+
+    useEffect(() => {
+        if (!detailImage) return;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') closeImageDetail();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [detailImage]);
 
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [page, setPage] = useState(1);
@@ -303,10 +348,14 @@ export default function AnalyticsPage() {
     };
 
     const kpis = stats?.kpis;
+    const activeDeviceBreakdown =
+        demographicsMode === 'views' ? stats?.viewDeviceBreakdown : stats?.deviceBreakdown;
+    const activeTopCountries =
+        demographicsMode === 'views' ? stats?.topViewCountries : stats?.topCountries;
     const totalDeviceDownloads =
-        stats?.deviceBreakdown.reduce((acc, d) => acc + d.count, 0) || 1;
+        activeDeviceBreakdown?.reduce((acc, d) => acc + d.count, 0) || 1;
     const totalCountryDownloads =
-        stats?.topCountries.reduce((acc, c) => acc + c.count, 0) || 1;
+        activeTopCountries?.reduce((acc, c) => acc + c.count, 0) || 1;
 
     return (
         <AdminLayout>
@@ -530,20 +579,50 @@ export default function AnalyticsPage() {
                     {/* Device Breakdown */}
                     <CollapsibleCard
                         title="Device Breakdown"
-                        subtitle="Downloads segmented by client device"
+                        subtitle={
+                            demographicsMode === 'views'
+                                ? 'Image page visits segmented by client device'
+                                : 'Downloads segmented by client device'
+                        }
                         icon={<Smartphone className="w-4 h-4 text-purple-400 shrink-0" />}
                         isOpen={openCards.deviceBreakdown}
                         onToggle={() => toggleCard('deviceBreakdown')}
                         className="lg:col-span-2 xl:col-span-1"
                         bodyClassName="justify-center"
                     >
-                        {stats?.deviceBreakdown && stats.deviceBreakdown.length > 0 ? (
+                        <div className="flex items-center justify-end mb-3">
+                            <div className="inline-flex p-0.5 rounded-lg bg-background border border-card-border text-[11px] font-bold">
+                                <button
+                                    type="button"
+                                    onClick={() => setDemographicsMode('downloads')}
+                                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                        demographicsMode === 'downloads'
+                                            ? 'bg-primary-glow text-white'
+                                            : 'text-foreground/60 hover:text-foreground'
+                                    }`}
+                                >
+                                    Downloads
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setDemographicsMode('views')}
+                                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                        demographicsMode === 'views'
+                                            ? 'bg-primary-glow text-white'
+                                            : 'text-foreground/60 hover:text-foreground'
+                                    }`}
+                                >
+                                    Page Views
+                                </button>
+                            </div>
+                        </div>
+                        {activeDeviceBreakdown && activeDeviceBreakdown.length > 0 ? (
                             <div className="flex flex-col sm:flex-row items-center gap-6 my-auto">
                                 <div className="w-40 h-40 shrink-0">
                                     <ResponsiveContainer width="100%" height="100%">
                                         <PieChart>
                                             <Pie
-                                                data={stats.deviceBreakdown}
+                                                data={activeDeviceBreakdown}
                                                 dataKey="count"
                                                 nameKey="device"
                                                 cx="50%"
@@ -553,7 +632,7 @@ export default function AnalyticsPage() {
                                                 paddingAngle={4}
                                                 stroke="none"
                                             >
-                                                {stats.deviceBreakdown.map((entry, idx) => (
+                                                {activeDeviceBreakdown.map((entry, idx) => (
                                                     <Cell
                                                         key={idx}
                                                         fill={DEVICE_COLORS[entry.device] || DEVICE_COLORS.unknown}
@@ -573,7 +652,7 @@ export default function AnalyticsPage() {
                                 </div>
 
                                 <div className="flex-1 w-full space-y-3">
-                                    {stats.deviceBreakdown.map((d) => {
+                                    {activeDeviceBreakdown.map((d) => {
                                         const pct = Math.round((d.count / totalDeviceDownloads) * 100);
                                         const color = DEVICE_COLORS[d.device] || DEVICE_COLORS.unknown;
                                         const Icon =
@@ -612,14 +691,44 @@ export default function AnalyticsPage() {
                     {/* Top Countries */}
                     <CollapsibleCard
                         title="Top Countries"
-                        subtitle="Geographic download distribution"
+                        subtitle={
+                            demographicsMode === 'views'
+                                ? 'Geographic image page visitor distribution'
+                                : 'Geographic download distribution'
+                        }
                         icon={<Globe className="w-4 h-4 text-emerald-400 shrink-0" />}
                         isOpen={openCards.topCountries}
                         onToggle={() => toggleCard('topCountries')}
                     >
-                        {stats?.topCountries && stats.topCountries.length > 0 ? (
+                        <div className="flex items-center justify-end mb-3">
+                            <div className="inline-flex p-0.5 rounded-lg bg-background border border-card-border text-[11px] font-bold">
+                                <button
+                                    type="button"
+                                    onClick={() => setDemographicsMode('downloads')}
+                                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                        demographicsMode === 'downloads'
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'text-foreground/60 hover:text-foreground'
+                                    }`}
+                                >
+                                    Downloads
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setDemographicsMode('views')}
+                                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                        demographicsMode === 'views'
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'text-foreground/60 hover:text-foreground'
+                                    }`}
+                                >
+                                    Page Views
+                                </button>
+                            </div>
+                        </div>
+                        {activeTopCountries && activeTopCountries.length > 0 ? (
                             <div className="space-y-3.5 flex-1 overflow-y-auto pr-1 custom-scrollbar max-h-[220px]">
-                                {stats.topCountries.map((c) => {
+                                {activeTopCountries.map((c) => {
                                     const pct = Math.round((c.count / totalCountryDownloads) * 100);
                                     return (
                                         <div key={c.country} className="space-y-1.5">
@@ -648,7 +757,9 @@ export default function AnalyticsPage() {
                             </div>
                         ) : (
                             <div className="py-12 text-center text-xs text-foreground/40 my-auto">
-                                No geographic download data yet
+                                {demographicsMode === 'views'
+                                    ? 'No geographic image page view data yet'
+                                    : 'No geographic download data yet'}
                             </div>
                         )}
                     </CollapsibleCard>
@@ -980,6 +1091,7 @@ export default function AnalyticsPage() {
                                             <th className="py-3.5 px-4 text-right whitespace-nowrap">Downloads ({popularTimeRange})</th>
                                             <th className="py-3.5 px-4 text-right whitespace-nowrap">Total Downloads</th>
                                             <th className="py-3.5 px-4 text-right whitespace-nowrap">Views</th>
+                                            <th className="py-3.5 px-4 hidden lg:table-cell whitespace-nowrap">Top Visitor Countries</th>
                                             <th className="py-3.5 px-4 text-right whitespace-nowrap">Conv. Rate</th>
                                             <th className="py-3.5 px-4 hidden md:table-cell whitespace-nowrap">Resolution</th>
                                             <th className="py-3.5 px-4 text-right whitespace-nowrap">Action</th>
@@ -988,7 +1100,7 @@ export default function AnalyticsPage() {
                                     <tbody className="divide-y divide-card-border text-sm">
                                         {loadingStats && !stats ? (
                                             <tr>
-                                                <td colSpan={7} className="py-16 text-center text-foreground/40">
+                                                <td colSpan={8} className="py-16 text-center text-foreground/40">
                                                     <div className="w-6 h-6 border-2 border-primary-glow border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                                                     Loading image analytics...
                                                 </td>
@@ -1034,6 +1146,25 @@ export default function AnalyticsPage() {
                                                     <td className="py-3.5 px-4 text-right font-mono text-foreground/65">
                                                         {img.viewsCount.toLocaleString()}
                                                     </td>
+                                                    <td className="py-3.5 px-4 hidden lg:table-cell">
+                                                        {img.topViewCountries && img.topViewCountries.length > 0 ? (
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                {img.topViewCountries.map((vc) => (
+                                                                    <span
+                                                                        key={vc.country}
+                                                                        title={`${vc.name}: ${vc.count} views`}
+                                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-background border border-card-border text-[11px] font-mono text-foreground/80"
+                                                                    >
+                                                                        <CountryFlag code={vc.country} name={vc.name} fallback={vc.flag} />
+                                                                        <span>{vc.country}</span>
+                                                                        <span className="text-foreground/50">{vc.count}</span>
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-xs text-foreground/35">—</span>
+                                                        )}
+                                                    </td>
                                                     <td className="py-3.5 px-4 text-right">
                                                         <span
                                                             className={`inline-flex px-2 py-0.5 rounded-full text-xs font-mono font-semibold ${img.conversionRate >= 25
@@ -1050,21 +1181,33 @@ export default function AnalyticsPage() {
                                                         {img.width && img.height ? `${img.width}×${img.height}` : '—'}
                                                     </td>
                                                     <td className="py-3.5 px-4 text-right">
-                                                        <a
-                                                            href={`/images/${img.id}`}
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-background border border-card-border text-xs font-medium text-foreground/70 hover:text-primary-glow hover:border-primary-glow/40 transition-colors"
-                                                        >
-                                                            View
-                                                            <ExternalLink className="w-3 h-3" />
-                                                        </a>
+                                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => openImageDetail(img)}
+                                                                title="More analytics"
+                                                                aria-label={`More analytics for ${img.title || img.name}`}
+                                                                className="inline-flex items-center justify-center p-2 rounded-lg bg-primary-glow/10 border border-primary-glow/30 text-primary-glow hover:bg-primary-glow/20 transition-colors cursor-pointer"
+                                                            >
+                                                                <BarChart2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <a
+                                                                href={`/images/${img.id}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                title="View public page"
+                                                                aria-label={`View ${img.title || img.name}`}
+                                                                className="inline-flex items-center justify-center p-2 rounded-lg bg-background border border-card-border text-foreground/70 hover:text-primary-glow hover:border-primary-glow/40 transition-colors"
+                                                            >
+                                                                <ExternalLink className="w-3.5 h-3.5" />
+                                                            </a>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             ))
                                         ) : (
                                             <tr>
-                                                <td colSpan={7} className="py-16 text-center text-foreground/45 text-sm">
+                                                <td colSpan={8} className="py-16 text-center text-foreground/45 text-sm">
                                                     No assets matched the selected filters.
                                                 </td>
                                             </tr>
@@ -1089,6 +1232,374 @@ export default function AnalyticsPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Per-Image Analytics Detail Modal */}
+            {detailImage && (
+                <div
+                    className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
+                    onClick={closeImageDetail}
+                >
+                    <div
+                        className="relative w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[90vh] bg-card-bg border border-card-border sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal Header */}
+                        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-card-border bg-background/50 shrink-0">
+                            <div className="flex items-center gap-3.5 min-w-0">
+                                <div className="w-12 h-12 rounded-xl bg-foreground/5 border border-card-border p-1.5 shrink-0 flex items-center justify-center overflow-hidden">
+                                    <img
+                                        src={detailData?.image?.url || detailImage.url}
+                                        alt={detailData?.image?.title || detailImage.title}
+                                        className="w-full h-full object-contain"
+                                    />
+                                </div>
+                                <div className="min-w-0">
+                                    <h3 className="text-base font-bold text-foreground truncate">
+                                        {detailData?.image?.title || detailImage.title}
+                                    </h3>
+                                    <div className="flex flex-wrap items-center gap-2.5 text-xs text-foreground/50 mt-0.5">
+                                        {(detailData?.image?.width || detailImage.width) > 0 && (
+                                            <span className="font-mono px-1.5 py-0.5 rounded bg-foreground/5 text-foreground/60">
+                                                {detailData?.image?.width || detailImage.width}×{detailData?.image?.height || detailImage.height}
+                                            </span>
+                                        )}
+                                        <a
+                                            href={`/images/${detailImage.id}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 text-primary-glow hover:underline font-medium"
+                                        >
+                                            Open public page
+                                            <ExternalLink className="w-3 h-3" />
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                                <div className="hidden sm:flex items-center bg-background border border-card-border rounded-xl p-1">
+                                    {TIME_RANGES.map((r) => (
+                                        <button
+                                            key={r.key}
+                                            type="button"
+                                            onClick={() => {
+                                                setDetailRange(r.key);
+                                                fetchImageDetail(detailImage.id, r.key);
+                                            }}
+                                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                                detailRange === r.key
+                                                    ? 'bg-primary-glow text-white shadow-sm'
+                                                    : 'text-foreground/55 hover:text-foreground'
+                                            }`}
+                                        >
+                                            {r.label}
+                                        </button>
+                                    ))}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={closeImageDetail}
+                                    aria-label="Close modal"
+                                    className="p-2 rounded-xl border border-card-border bg-background/60 text-foreground/60 hover:text-foreground hover:border-primary-glow/40 transition-colors cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Mobile Time Range Bar */}
+                        <div className="flex sm:hidden items-center justify-center gap-1 px-4 py-2.5 border-b border-card-border bg-background/40 shrink-0">
+                            {TIME_RANGES.map((r) => (
+                                <button
+                                    key={r.key}
+                                    type="button"
+                                    onClick={() => {
+                                        setDetailRange(r.key);
+                                        fetchImageDetail(detailImage.id, r.key);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                                        detailRange === r.key
+                                            ? 'bg-primary-glow text-white shadow-sm'
+                                            : 'text-foreground/55 hover:text-foreground'
+                                    }`}
+                                >
+                                    {r.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Modal Body */}
+                        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 bg-background/20">
+                            {loadingDetail && !detailData ? (
+                                <div className="py-20 text-center text-foreground/45">
+                                    <div className="w-7 h-7 border-2 border-primary-glow border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                                    Loading detailed analytics...
+                                </div>
+                            ) : detailData ? (
+                                <>
+                                    {/* KPI Summary Row */}
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                        <div className="p-3.5 rounded-xl bg-background/60 border border-card-border">
+                                            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground/50">
+                                                <Eye className="w-3.5 h-3.5 text-blue-400" />
+                                                Views ({detailRange})
+                                            </div>
+                                            <div className="text-2xl font-bold font-mono text-foreground mt-1">
+                                                {detailData.kpis.periodViews.toLocaleString()}
+                                            </div>
+                                            <div className="text-[11px] text-foreground/45 mt-0.5">
+                                                {detailData.kpis.totalViews.toLocaleString()} all-time
+                                            </div>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-xl bg-background/60 border border-card-border">
+                                            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground/50">
+                                                <Download className="w-3.5 h-3.5 text-primary-glow" />
+                                                Downloads ({detailRange})
+                                            </div>
+                                            <div className="text-2xl font-bold font-mono text-primary-glow mt-1">
+                                                {detailData.kpis.periodDownloads.toLocaleString()}
+                                            </div>
+                                            <div className="text-[11px] text-foreground/45 mt-0.5">
+                                                {detailData.kpis.customDownloadsCount.toLocaleString()} custom size
+                                            </div>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-xl bg-background/60 border border-card-border">
+                                            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground/50">
+                                                <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                                                Total Downloads
+                                            </div>
+                                            <div className="text-2xl font-bold font-mono text-foreground mt-1">
+                                                {detailData.kpis.totalDownloads.toLocaleString()}
+                                            </div>
+                                            <div className="text-[11px] text-foreground/45 mt-0.5">All-time</div>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-xl bg-background/60 border border-card-border">
+                                            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-foreground/50">
+                                                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                                                Conversion Rate
+                                            </div>
+                                            <div className="text-2xl font-bold font-mono text-emerald-400 mt-1">
+                                                {detailData.kpis.conversionRate}%
+                                            </div>
+                                            <div className="text-[11px] text-foreground/45 mt-0.5">Downloads / Views</div>
+                                        </div>
+                                    </div>
+
+                                    {/* Countries Side-by-Side */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        {/* Top Visitor Countries (Views) */}
+                                        <div className="p-4 rounded-xl bg-background/50 border border-card-border">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground/70 flex items-center gap-1.5">
+                                                    <Globe className="w-3.5 h-3.5 text-blue-400" />
+                                                    Visitor Countries (Page Views)
+                                                </h4>
+                                                <span className="text-[11px] font-mono text-foreground/45">
+                                                    {detailData.viewCountries.length} countries
+                                                </span>
+                                            </div>
+                                            {detailData.viewCountries.length > 0 ? (
+                                                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                                                    {detailData.viewCountries.map((c) => {
+                                                        const max = detailData.viewCountries[0]?.count || 1;
+                                                        const pct = Math.max(4, Math.round((c.count / max) * 100));
+                                                        return (
+                                                            <div key={c.country} className="space-y-1">
+                                                                <div className="flex items-center justify-between text-xs">
+                                                                    <span className="flex items-center gap-2 text-foreground/85 truncate">
+                                                                        <CountryFlag code={c.country} name={c.name} fallback={c.flag} />
+                                                                        <span className="truncate">{c.name}</span>
+                                                                    </span>
+                                                                    <span className="font-mono font-semibold text-foreground/75 shrink-0">
+                                                                        {c.count.toLocaleString()}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="h-1.5 rounded-full bg-foreground/10 overflow-hidden">
+                                                                    <div
+                                                                        className="h-full rounded-full bg-blue-500/80"
+                                                                        style={{ width: `${pct}%` }}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-foreground/40 py-6 text-center">
+                                                    No country data for page views in this period.
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Top Download Countries */}
+                                        <div className="p-4 rounded-xl bg-background/50 border border-card-border">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground/70 flex items-center gap-1.5">
+                                                    <Download className="w-3.5 h-3.5 text-primary-glow" />
+                                                    Download Countries
+                                                </h4>
+                                                <span className="text-[11px] font-mono text-foreground/45">
+                                                    {detailData.downloadCountries.length} countries
+                                                </span>
+                                            </div>
+                                            {detailData.downloadCountries.length > 0 ? (
+                                                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                                                    {detailData.downloadCountries.map((c) => {
+                                                        const max = detailData.downloadCountries[0]?.count || 1;
+                                                        const pct = Math.max(4, Math.round((c.count / max) * 100));
+                                                        return (
+                                                            <div key={c.country} className="space-y-1">
+                                                                <div className="flex items-center justify-between text-xs">
+                                                                    <span className="flex items-center gap-2 text-foreground/85 truncate">
+                                                                        <CountryFlag code={c.country} name={c.name} fallback={c.flag} />
+                                                                        <span className="truncate">{c.name}</span>
+                                                                    </span>
+                                                                    <span className="font-mono font-semibold text-primary-glow shrink-0">
+                                                                        {c.count.toLocaleString()}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="h-1.5 rounded-full bg-foreground/10 overflow-hidden">
+                                                                    <div
+                                                                        className="h-full rounded-full bg-primary-glow"
+                                                                        style={{ width: `${pct}%` }}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-foreground/40 py-6 text-center">
+                                                    No country data for downloads in this period.
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* Device Breakdown (Views vs Downloads) */}
+                                    <div className="p-4 rounded-xl bg-background/50 border border-card-border">
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground/70 mb-3">
+                                            Device Breakdown ({detailRange})
+                                        </h4>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            {[
+                                                { key: 'desktop', label: 'Desktop', Icon: Monitor, color: 'text-blue-400' },
+                                                { key: 'mobile', label: 'Mobile', Icon: Smartphone, color: 'text-purple-400' },
+                                                { key: 'tablet', label: 'Tablet', Icon: Tablet, color: 'text-emerald-400' },
+                                            ].map(({ key, label, Icon, color }) => (
+                                                <div
+                                                    key={key}
+                                                    className="flex items-center justify-between p-3 rounded-lg bg-background/70 border border-card-border"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <Icon className={`w-4 h-4 ${color}`} />
+                                                        <span className="text-xs font-semibold text-foreground/80">{label}</span>
+                                                    </div>
+                                                    <div className="text-right text-xs font-mono">
+                                                        <div className="text-foreground/85">
+                                                            {(detailData.viewDevices?.[key] || 0).toLocaleString()} <span className="text-foreground/45">views</span>
+                                                        </div>
+                                                        <div className="text-primary-glow">
+                                                            {(detailData.downloadDevices?.[key] || 0).toLocaleString()} <span className="text-foreground/45">dl</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    {/* Recent Activity */}
+                                    <div className="p-4 rounded-xl bg-background/50 border border-card-border">
+                                        <h4 className="text-xs font-bold uppercase tracking-wider text-foreground/70 mb-3 flex items-center gap-1.5">
+                                            <Activity className="w-3.5 h-3.5 text-emerald-400" />
+                                            Recent Activity
+                                        </h4>
+                                        {detailData.recentActivity.length > 0 ? (
+                                            <div className="divide-y divide-card-border max-h-56 overflow-y-auto">
+                                                {detailData.recentActivity.map((act) => (
+                                                    <div
+                                                        key={act.id}
+                                                        className="flex items-center justify-between gap-3 py-2 text-xs"
+                                                    >
+                                                        <div className="flex items-center gap-2.5 min-w-0">
+                                                            <span
+                                                                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide shrink-0 ${
+                                                                    act.type === 'download'
+                                                                        ? 'bg-primary-glow/15 text-primary-glow'
+                                                                        : 'bg-blue-500/15 text-blue-400'
+                                                                }`}
+                                                            >
+                                                                {act.type}
+                                                            </span>
+                                                            <span className="flex items-center gap-1.5 text-foreground/80 truncate">
+                                                                <CountryFlag
+                                                                    code={act.countryCode}
+                                                                    name={act.countryName}
+                                                                    fallback={act.countryFlag}
+                                                                />
+                                                                <span className="truncate">{act.countryName}</span>
+                                                            </span>
+                                                            <span className="text-foreground/45 capitalize hidden sm:inline">
+                                                                {act.deviceType}
+                                                            </span>
+                                                            {act.isCustomSize && act.resolution && (
+                                                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-foreground/5 text-foreground/60">
+                                                                    {act.resolution}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className="text-[11px] font-mono text-foreground/45 shrink-0">
+                                                            {act.createdAt
+                                                                ? new Date(act.createdAt).toLocaleString([], {
+                                                                      month: 'short',
+                                                                      day: 'numeric',
+                                                                      hour: '2-digit',
+                                                                      minute: '2-digit',
+                                                                  })
+                                                                : '—'}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-xs text-foreground/40 py-4 text-center">
+                                                No activity recorded in this period.
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Tags */}
+                                    {detailData.image.tags && detailData.image.tags.length > 0 && (
+                                        <div>
+                                            <h4 className="text-xs font-bold uppercase tracking-wider text-foreground/55 mb-2 flex items-center gap-1.5">
+                                                <Tag className="w-3.5 h-3.5" />
+                                                Tags
+                                            </h4>
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {detailData.image.tags.map((t) => (
+                                                    <span
+                                                        key={t}
+                                                        className="text-xs px-2 py-0.5 rounded-md bg-background border border-card-border text-foreground/70"
+                                                    >
+                                                        #{t}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
+                            ) : (
+                                <p className="text-sm text-foreground/45 py-12 text-center">
+                                    Could not load image analytics.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </AdminLayout>
     );
 }

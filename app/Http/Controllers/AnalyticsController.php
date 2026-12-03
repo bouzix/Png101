@@ -128,12 +128,91 @@ class AnalyticsController extends Controller
                 });
 
             $totalViews = ImageView::count();
-            $viewsByImage = ImageView::where('createdAt', '>=', $dateThreshold)
-                ->select('imageId', DB::raw('COUNT(*) as count'))
-                ->groupBy('imageId')
-                ->pluck('count', 'imageId')
-                ->all();
+            $periodViewRows = ImageView::where('createdAt', '>=', $dateThreshold)
+                ->get(['imageId', 'country', 'countryName', 'device']);
+
+            $viewsByImage = [];
+            $viewCountryCounts = [];
+            $viewDeviceCounts = ['desktop' => 0, 'mobile' => 0, 'tablet' => 0];
+            $viewCountriesByImageRaw = [];
+
+            foreach ($periodViewRows as $v) {
+                $imgId = $v->imageId;
+                if ($imgId) {
+                    $viewsByImage[$imgId] = ($viewsByImage[$imgId] ?? 0) + 1;
+                }
+
+                $vDev = strtolower((string) ($v->device ?: 'desktop'));
+                if (isset($viewDeviceCounts[$vDev])) {
+                    $viewDeviceCounts[$vDev]++;
+                } else {
+                    $viewDeviceCounts['desktop']++;
+                }
+
+                $vCode = strtoupper((string) ($v->country ?: 'XX'));
+                if ($vCode !== '' && $vCode !== 'XX' && $vCode !== 'UNKNOWN') {
+                    $vName = $v->countryName ?: AnalyticsService::countryNameFromCode($vCode);
+                    if (!isset($viewCountryCounts[$vCode])) {
+                        $viewCountryCounts[$vCode] = [
+                            'country' => $vCode,
+                            'name' => $vName,
+                            'flag' => $this->countryFlag($vCode),
+                            'count' => 0,
+                        ];
+                    }
+                    $viewCountryCounts[$vCode]['count']++;
+
+                    if ($imgId) {
+                        if (!isset($viewCountriesByImageRaw[$imgId][$vCode])) {
+                            $viewCountriesByImageRaw[$imgId][$vCode] = [
+                                'country' => $vCode,
+                                'name' => $vName,
+                                'flag' => $this->countryFlag($vCode),
+                                'count' => 0,
+                            ];
+                        }
+                        $viewCountriesByImageRaw[$imgId][$vCode]['count']++;
+                    }
+                }
+            }
+
             $periodViews = array_sum($viewsByImage);
+
+            $topViewCountries = array_values($viewCountryCounts);
+            usort($topViewCountries, fn($a, $b) => $b['count'] <=> $a['count']);
+            $topViewCountries = array_slice($topViewCountries, 0, 10);
+
+            $viewDeviceBreakdown = [];
+            foreach ($viewDeviceCounts as $device => $count) {
+                if ($count > 0 || $device === 'desktop' || $device === 'mobile') {
+                    $viewDeviceBreakdown[] = ['device' => $device, 'count' => $count];
+                }
+            }
+
+            $recentViews = DB::table('ImageView as v')
+                ->leftJoin('Image as i', 'v.imageId', '=', 'i.id')
+                ->select([
+                    'v.id', 'v.imageId', 'v.device', 'v.country', 'v.countryName', 'v.createdAt',
+                    'i.name as imageName', 'i.filename as imageFilename', 'i.path as imagePath', 'i.previewPath as imagePreviewPath',
+                ])
+                ->orderByDesc('v.createdAt')
+                ->limit(10)
+                ->get()
+                ->map(function ($r) {
+                    $relPath = $r->imagePreviewPath ?: ($r->imagePath ?: '');
+                    $imgUrl = $relPath ? '/' . ltrim($relPath, '/') : '';
+                    return [
+                        'id' => $r->id,
+                        'imageId' => $r->imageId,
+                        'imageTitle' => $r->imageName ?: ($r->imageFilename ?: 'PNG Image'),
+                        'imageUrl' => $imgUrl,
+                        'deviceType' => $r->device ?: 'desktop',
+                        'countryCode' => $r->country ?: 'XX',
+                        'countryName' => $r->countryName ?: 'Unknown',
+                        'countryFlag' => $this->countryFlag($r->country),
+                        'createdAt' => $r->createdAt,
+                    ];
+                });
 
             $topSearches = SearchLog::where('createdAt', '>=', $dateThreshold)
                 ->select('query', DB::raw('COUNT(*) as count'))
@@ -336,6 +415,13 @@ class AnalyticsController extends Controller
                 $w = (int) ($img->width ?? 0);
                 $h = (int) ($img->height ?? 0);
 
+                $imgTopViewCountries = [];
+                if (!empty($viewCountriesByImageRaw[$img->id])) {
+                    $list = array_values($viewCountriesByImageRaw[$img->id]);
+                    usort($list, fn($a, $b) => $b['count'] <=> $a['count']);
+                    $imgTopViewCountries = array_slice($list, 0, 3);
+                }
+
                 $popularItems[] = [
                     'id' => $img->id,
                     'url' => $relPath ? '/' . ltrim($relPath, '/') : '',
@@ -349,6 +435,7 @@ class AnalyticsController extends Controller
                     'height' => $h,
                     'aspectRatio' => ($w > 0 && $h > 0) ? round($w / $h, 2) . ':1' : '',
                     'tags' => $imgTags,
+                    'topViewCountries' => $imgTopViewCountries,
                     'createdAtTs' => $img->createdAt?->timestamp ?? 0,
                 ];
             }
@@ -393,12 +480,15 @@ class AnalyticsController extends Controller
                     'customDownloadsCount' => $customResizeCount,
                 ],
                 'deviceBreakdown' => $deviceBreakdown,
+                'viewDeviceBreakdown' => $viewDeviceBreakdown,
                 'topCountries' => $topCountries,
+                'topViewCountries' => $topViewCountries,
                 'topCustomResolutions' => $topCustomResolutions,
                 'topTags' => array_slice($tagStats, 0, 12),
                 'topCollections' => array_slice($colStats, 0, 8),
                 'topCategories' => array_slice($colStats, 0, 8),
                 'recentDownloads' => $recentDownloads,
+                'recentViews' => $recentViews,
                 'topSearches' => $topSearches,
                 'zeroResultQueries' => $zeroResultQueries,
                 'popularImages' => $pagedPopular,
@@ -536,6 +626,165 @@ class AnalyticsController extends Controller
         })->values();
 
         return response()->json($result);
+    }
+
+    public function imageDetail(Request $request, string $id)
+    {
+        $session = \App\Services\TeamService::getCurrentSession($request);
+        if (!\App\Services\TeamService::hasPermission($session, 'view_analytics')) {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+
+        $image = Image::find($id);
+        if (!$image) {
+            return response()->json(['error' => 'Image not found'], 404);
+        }
+
+        $range = $request->query('range', '30d');
+        $dateThreshold = AnalyticsService::getRangeStartDate($range);
+
+        $periodViewsCollection = ImageView::where('imageId', $image->id)
+            ->where('createdAt', '>=', $dateThreshold)
+            ->orderByDesc('createdAt')
+            ->get();
+
+        $periodDownloadsCollection = Download::where('imageId', $image->id)
+            ->where('createdAt', '>=', $dateThreshold)
+            ->orderByDesc('createdAt')
+            ->get();
+
+        $totalViews = ImageView::where('imageId', $image->id)->count();
+        $totalDownloads = Download::where('imageId', $image->id)->count();
+        $periodViews = $periodViewsCollection->count();
+        $periodDownloads = $periodDownloadsCollection->count();
+        $customDownloadsCount = $periodDownloadsCollection->where('isCustomSize', true)->count();
+        $conversionRate = $periodViews > 0 ? min(100, (int) round(($periodDownloads / $periodViews) * 100)) : 0;
+
+        // Top visitor countries (views)
+        $viewCountryCounts = [];
+        $viewDeviceCounts = ['desktop' => 0, 'mobile' => 0, 'tablet' => 0, 'unknown' => 0];
+        foreach ($periodViewsCollection as $vw) {
+            $dev = strtolower((string) ($vw->device ?? 'unknown'));
+            if (!isset($viewDeviceCounts[$dev])) {
+                $dev = 'unknown';
+            }
+            $viewDeviceCounts[$dev]++;
+
+            $code = strtoupper(trim((string) ($vw->country ?? '')));
+            if ($code !== '' && $code !== 'XX') {
+                if (!isset($viewCountryCounts[$code])) {
+                    $viewCountryCounts[$code] = [
+                        'country' => $code,
+                        'name' => $vw->countryName ?: AnalyticsService::countryNameFromCode($code),
+                        'flag' => $this->countryFlag($code),
+                        'count' => 0,
+                    ];
+                }
+                $viewCountryCounts[$code]['count']++;
+            }
+        }
+        $viewCountries = array_values($viewCountryCounts);
+        usort($viewCountries, fn($a, $b) => $b['count'] <=> $a['count']);
+        $viewCountries = array_slice($viewCountries, 0, 15);
+
+        // Top download countries & devices
+        $dlCountryCounts = [];
+        $dlDeviceCounts = ['desktop' => 0, 'mobile' => 0, 'tablet' => 0, 'unknown' => 0];
+        foreach ($periodDownloadsCollection as $dl) {
+            $dev = strtolower((string) ($dl->deviceType ?? 'unknown'));
+            if (!isset($dlDeviceCounts[$dev])) {
+                $dev = 'unknown';
+            }
+            $dlDeviceCounts[$dev]++;
+
+            $code = strtoupper(trim((string) ($dl->country ?? '')));
+            if ($code !== '' && $code !== 'XX') {
+                if (!isset($dlCountryCounts[$code])) {
+                    $dlCountryCounts[$code] = [
+                        'country' => $code,
+                        'name' => $dl->countryName ?: AnalyticsService::countryNameFromCode($code),
+                        'flag' => $this->countryFlag($code),
+                        'count' => 0,
+                    ];
+                }
+                $dlCountryCounts[$code]['count']++;
+            }
+        }
+        $downloadCountries = array_values($dlCountryCounts);
+        usort($downloadCountries, fn($a, $b) => $b['count'] <=> $a['count']);
+        $downloadCountries = array_slice($downloadCountries, 0, 15);
+
+        // Merged recent activity (latest 15 views & downloads)
+        $activity = [];
+        foreach ($periodViewsCollection->take(15) as $vw) {
+            $code = strtoupper(trim((string) ($vw->country ?? '')));
+            $activity[] = [
+                'id' => 'v-' . $vw->id,
+                'type' => 'view',
+                'countryCode' => $code ?: null,
+                'countryName' => $code ? ($vw->countryName ?: AnalyticsService::countryNameFromCode($code)) : 'Unknown',
+                'countryFlag' => $this->countryFlag($code),
+                'deviceType' => strtolower((string) ($vw->device ?? 'unknown')),
+                'isCustomSize' => false,
+                'resolution' => null,
+                'createdAt' => $vw->createdAt?->toIso8601String(),
+                'ts' => $vw->createdAt?->timestamp ?? 0,
+            ];
+        }
+        foreach ($periodDownloadsCollection->take(15) as $dl) {
+            $code = strtoupper(trim((string) ($dl->country ?? '')));
+            $activity[] = [
+                'id' => 'd-' . $dl->id,
+                'type' => 'download',
+                'countryCode' => $code ?: null,
+                'countryName' => $code ? ($dl->countryName ?: AnalyticsService::countryNameFromCode($code)) : 'Unknown',
+                'countryFlag' => $this->countryFlag($code),
+                'deviceType' => strtolower((string) ($dl->deviceType ?? 'unknown')),
+                'isCustomSize' => (bool) $dl->isCustomSize,
+                'resolution' => $dl->resolution,
+                'createdAt' => $dl->createdAt?->toIso8601String(),
+                'ts' => $dl->createdAt?->timestamp ?? 0,
+            ];
+        }
+        usort($activity, fn($a, $b) => $b['ts'] <=> $a['ts']);
+        $recentActivity = array_map(function ($item) {
+            unset($item['ts']);
+            return $item;
+        }, array_slice($activity, 0, 15));
+
+        $relPath = $image->thumbPath ?: $image->filepath;
+        $rawTags = $image->tags;
+        if (is_array($rawTags)) {
+            $tags = array_values(array_filter(array_map(fn($t) => trim((string) $t), $rawTags)));
+        } else {
+            $tags = array_values(array_filter(array_map('trim', explode(',', (string) ($rawTags ?? '')))));
+        }
+
+        return response()->json([
+            'image' => [
+                'id' => $image->id,
+                'title' => $image->name ?: $image->filename,
+                'url' => $relPath ? '/' . ltrim($relPath, '/') : '',
+                'width' => (int) ($image->width ?? 0),
+                'height' => (int) ($image->height ?? 0),
+                'tags' => $tags,
+                'createdAt' => $image->createdAt?->toIso8601String(),
+            ],
+            'range' => $range,
+            'kpis' => [
+                'periodViews' => $periodViews,
+                'totalViews' => $totalViews,
+                'periodDownloads' => $periodDownloads,
+                'totalDownloads' => $totalDownloads,
+                'customDownloadsCount' => $customDownloadsCount,
+                'conversionRate' => $conversionRate,
+            ],
+            'viewCountries' => $viewCountries,
+            'downloadCountries' => $downloadCountries,
+            'viewDevices' => $viewDeviceCounts,
+            'downloadDevices' => $dlDeviceCounts,
+            'recentActivity' => $recentActivity,
+        ]);
     }
 }
 

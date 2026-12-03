@@ -15,7 +15,7 @@ class ImageView extends Model
     const CREATED_AT = 'createdAt';
     const UPDATED_AT = null;
 
-    protected $fillable = ['id', 'imageId'];
+    protected $fillable = ['id', 'imageId', 'country', 'countryName', 'device'];
 
     public function image()
     {

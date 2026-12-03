@@ -277,13 +277,22 @@ class AnalyticsService
         return null;
     }
 
-    public static function recordImageView(string $imageId): void
+    public static function recordImageView(string $imageId, ?Request $request = null): void
     {
         if (!$imageId) {
             return;
         }
         try {
-            ImageView::create(['imageId' => $imageId]);
+            $req = $request ?? request();
+            $geo = $req ? self::detectCountryForRequest($req) : ['countryCode' => 'UNKNOWN', 'countryName' => 'Unknown'];
+            $device = $req ? self::detectDevice($req->userAgent()) : 'desktop';
+
+            ImageView::create([
+                'imageId' => $imageId,
+                'country' => $geo['countryCode'] ?? 'UNKNOWN',
+                'countryName' => $geo['countryName'] ?? 'Unknown',
+                'device' => $device,
+            ]);
         } catch (\Throwable $e) {
             // Ignore
         }
