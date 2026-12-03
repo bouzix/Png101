@@ -24,6 +24,7 @@ import {
     Image as ImageIcon,
     Sparkles,
     X,
+    ChevronDown,
 } from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { StatCard } from '../../../components/ui/StatCard';
@@ -37,6 +38,11 @@ import {
 } from '../../../lib/colorPickerConfig';
 
 export default function SettingsPage() {
+    const [mobileOpenCards, setMobileOpenCards] = useState({});
+    const toggleMobileCard = (key) =>
+        setMobileOpenCards((prev) => ({ ...prev, [key]: !prev[key] }));
+    const isMobileCardOpen = (key) => Boolean(mobileOpenCards[key]);
+
     const [formData, setFormData] = useState({
         websiteName: '',
         websiteUrl: '',
@@ -50,6 +56,7 @@ export default function SettingsPage() {
         logoUrl: '',
         iconUrl: '',
         faviconUrl: '',
+        iconGlowEnabled: true,
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -76,6 +83,7 @@ export default function SettingsPage() {
                     logoUrl: data.logoUrl ?? prev.logoUrl,
                     iconUrl: data.iconUrl ?? prev.iconUrl,
                     faviconUrl: data.faviconUrl ?? prev.faviconUrl,
+                    iconGlowEnabled: data.iconGlowEnabled ?? prev.iconGlowEnabled,
                 }));
                 setBrandStudioTarget(null);
                 toast.success(updatedLabel);
@@ -132,6 +140,7 @@ export default function SettingsPage() {
                     logoUrl: data.logoUrl || '',
                     iconUrl: data.iconUrl || '',
                     faviconUrl: data.faviconUrl || '',
+                    iconGlowEnabled: data.iconGlowEnabled !== false,
                 });
                 if (typeof trashData.retentionDays === 'number') {
                     setRetentionDays(trashData.retentionDays);
@@ -280,11 +289,11 @@ export default function SettingsPage() {
             ) : (
                 <div className="space-y-6 pb-24">
                     {/* Page Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                        <div>
+                    <div className="flex items-center justify-between gap-3 sm:gap-4">
+                        <div className="min-w-0">
                             <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2.5 sm:gap-3">
                                 <Settings className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                                <span>General Settings</span>
+                                <span className="truncate">General Settings</span>
                             </h1>
                             <p className="hidden xl:block text-foreground/60 text-sm">
                                 Configure global brand metadata, public contact gateways, and organization legal attributes.
@@ -292,29 +301,32 @@ export default function SettingsPage() {
                         </div>
 
                         {formData.websiteUrl && (
-                            <div className="inline-flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                            <div className="inline-flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                                 <a
                                     href={formData.websiteUrl}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="h-8 inline-flex items-center gap-2 px-3 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/85 hover:text-foreground transition-all shadow-sm"
+                                    title="Visit Live Website"
+                                    aria-label="Visit Live Website"
+                                    className="h-8 w-8 sm:w-auto inline-flex items-center justify-center gap-2 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/85 hover:text-foreground transition-all shadow-sm"
                                 >
-                                    <ExternalLink className="w-3.5 h-3.5 text-primary-glow" />
-                                    <span className="sm:hidden">Live Site</span>
+                                    <ExternalLink className="w-3.5 h-3.5 text-primary-glow shrink-0" />
                                     <span className="hidden sm:inline">Visit Live Website</span>
                                 </a>
                             </div>
                         )}
                     </div>
 
-                    {/* Primary Stat Cards Grid (Desktop / Laptop >= 1280px only) */}
-                    <div className="hidden xl:grid xl:grid-cols-4 gap-6">
-                        <StatCard
-                            title="Brand Identity"
-                            value={formData.websiteName || 'Png101'}
-                            subtitle={formData.tagline ? 'Tagline & description active' : 'Default brand title in use'}
-                            icon={<Globe className="w-6 h-6" />}
-                        />
+                    {/* Primary Stat Cards Grid (Hidden on tablet landscape & smaller < 1280px; 3 cards on laptop xl, 4 on 2xl) */}
+                    <div className="hidden xl:grid xl:grid-cols-3 2xl:grid-cols-4 gap-6">
+                        <div className="hidden 2xl:block">
+                            <StatCard
+                                title="Brand Identity"
+                                value={formData.websiteName || 'Png101'}
+                                subtitle={formData.tagline ? 'Tagline & description active' : 'Default brand title in use'}
+                                icon={<Globe className="w-6 h-6" />}
+                            />
+                        </div>
                         <StatCard
                             title="Canonical URL"
                             value={formData.websiteUrl ? 'Configured' : 'Missing'}
@@ -346,19 +358,34 @@ export default function SettingsPage() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {/* Brand & Identity Card */}
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                            <div className="p-6 border-b border-card-border flex items-start gap-3">
-                                <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5">
-                                    <Globe className="w-5 h-5" />
+                            <button
+                                type="button"
+                                onClick={() => toggleMobileCard('brand')}
+                                aria-expanded={isMobileCardOpen('brand')}
+                                className={`w-full text-left p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 cursor-pointer sm:cursor-default sm:pointer-events-none sm:border-b sm:border-card-border ${
+                                    isMobileCardOpen('brand') ? 'border-b border-card-border' : ''
+                                }`}
+                            >
+                                <div className="flex items-start gap-3 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
+                                        <Globe className="w-5 h-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Brand &amp; Website Identity</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                            Core branding details displayed in the browser tab, header, hero, footer, and informational pages.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-foreground">Brand &amp; Website Identity</h2>
-                                    <p className="text-xs text-foreground/60 mt-0.5">
-                                        Core branding details displayed in the browser tab, header, hero, footer, and informational pages.
-                                    </p>
-                                </div>
-                            </div>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('brand') ? 'rotate-180' : ''
+                                    }`}
+                                />
+                            </button>
 
-                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className={`${isMobileCardOpen('brand') ? 'block' : 'hidden'} sm:block`}>
+                            <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
                                         Website Name / Title *
@@ -530,10 +557,41 @@ export default function SettingsPage() {
                                                         iconUrl={formData.iconUrl}
                                                         alt={`${formData.websiteName || 'Png101'} icon preview`}
                                                         sizeClass="w-10 h-10"
+                                                        glowEnabled={formData.iconGlowEnabled !== false}
                                                     />
                                                     <span className="text-[11px] text-foreground/60">
                                                         {formData.iconUrl ? 'Custom Icon' : 'Default Blue Shield'}
                                                     </span>
+                                                </div>
+                                                <div className="flex items-center justify-between gap-2 rounded-lg bg-foreground/[0.03] border border-card-border/70 px-2.5 py-2">
+                                                    <div className="min-w-0">
+                                                        <p className="text-[11px] font-bold text-foreground">Blue Outer Glow</p>
+                                                        <p className="text-[10px] text-foreground/55">Applies resting &amp; hover glow to the icon</p>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        role="switch"
+                                                        aria-checked={formData.iconGlowEnabled !== false}
+                                                        aria-label="Toggle Website Icon Blue Outer Glow"
+                                                        onClick={() => {
+                                                            const nextVal = !(formData.iconGlowEnabled !== false);
+                                                            persistBrandFields(
+                                                                { iconGlowEnabled: nextVal },
+                                                                nextVal ? 'Icon outer glow enabled.' : 'Icon outer glow disabled.'
+                                                            );
+                                                        }}
+                                                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                                                            formData.iconGlowEnabled !== false
+                                                                ? 'bg-primary-glow border-primary-glow'
+                                                                : 'bg-card-header-bg border-card-border'
+                                                        }`}
+                                                    >
+                                                        <span
+                                                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                                                formData.iconGlowEnabled !== false ? 'translate-x-4' : 'translate-x-0.5'
+                                                            }`}
+                                                        />
+                                                    </button>
                                                 </div>
                                                 <p className="text-[11px] text-foreground/55 leading-snug">
                                                     Used in navigation menu, admin sidebar, and image editor top bar.
@@ -659,23 +717,39 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
                             </div>
+                            </div>
                         </div>
 
                         {/* Contact & Support Emails Card */}
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                            <div className="p-6 border-b border-card-border flex items-start gap-3">
-                                <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 mt-0.5">
-                                    <Mail className="w-5 h-5" />
+                            <button
+                                type="button"
+                                onClick={() => toggleMobileCard('contact')}
+                                aria-expanded={isMobileCardOpen('contact')}
+                                className={`w-full text-left p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 cursor-pointer sm:cursor-default sm:pointer-events-none sm:border-b sm:border-card-border ${
+                                    isMobileCardOpen('contact') ? 'border-b border-card-border' : ''
+                                }`}
+                            >
+                                <div className="flex items-start gap-3 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 mt-0.5 shrink-0">
+                                        <Mail className="w-5 h-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Contact &amp; Support Channels</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                            Public and legal email addresses displayed across the Contact Us, DMCA Takedown, Privacy Policy, and Terms of Service documents.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-foreground">Contact &amp; Support Channels</h2>
-                                    <p className="text-xs text-foreground/60 mt-0.5">
-                                        Public and legal email addresses displayed across the Contact Us, DMCA Takedown, Privacy Policy, and Terms of Service documents.
-                                    </p>
-                                </div>
-                            </div>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('contact') ? 'rotate-180' : ''
+                                    }`}
+                                />
+                            </button>
 
-                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className={`${isMobileCardOpen('contact') ? 'block' : 'hidden'} sm:block`}>
+                            <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
                                         General Support Email *
@@ -704,23 +778,39 @@ export default function SettingsPage() {
                                     />
                                 </div>
                             </div>
+                            </div>
                         </div>
 
                         {/* Organization & Legal Details Card */}
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                            <div className="p-6 border-b border-card-border flex items-start gap-3">
-                                <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 mt-0.5">
-                                    <Building2 className="w-5 h-5" />
+                            <button
+                                type="button"
+                                onClick={() => toggleMobileCard('organization')}
+                                aria-expanded={isMobileCardOpen('organization')}
+                                className={`w-full text-left p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 cursor-pointer sm:cursor-default sm:pointer-events-none sm:border-b sm:border-card-border ${
+                                    isMobileCardOpen('organization') ? 'border-b border-card-border' : ''
+                                }`}
+                            >
+                                <div className="flex items-start gap-3 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 mt-0.5 shrink-0">
+                                        <Building2 className="w-5 h-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Organization &amp; Legal Entity</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                            Legal entity information populated into dynamic policy disclaimers and footer rights.
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-foreground">Organization &amp; Legal Entity</h2>
-                                    <p className="text-xs text-foreground/60 mt-0.5">
-                                        Legal entity information populated into dynamic policy disclaimers and footer rights.
-                                    </p>
-                                </div>
-                            </div>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('organization') ? 'rotate-180' : ''
+                                    }`}
+                                />
+                            </button>
 
-                            <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className={`${isMobileCardOpen('organization') ? 'block' : 'hidden'} sm:block`}>
+                            <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <div>
                                     <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
                                         Company / Legal Name
@@ -773,32 +863,45 @@ export default function SettingsPage() {
                                     />
                                 </div>
                             </div>
+                            </div>
                         </div>
 
                         {/* Trash Bin Retention Policy Card */}
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                            <div className="p-6 border-b border-card-border flex items-start justify-between gap-4 flex-wrap">
-                                <div className="flex items-start gap-3">
-                                    <div className="p-2.5 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 mt-0.5">
+                            <div
+                                onClick={() => toggleMobileCard('trash')}
+                                className={`p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 sm:gap-4 flex-wrap cursor-pointer sm:cursor-default sm:border-b sm:border-card-border ${
+                                    isMobileCardOpen('trash') ? 'border-b border-card-border' : ''
+                                }`}
+                            >
+                                <div className="flex items-start gap-3 flex-1 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 mt-0.5 shrink-0">
                                         <Trash2 className="w-5 h-5" />
                                     </div>
-                                    <div>
-                                        <h2 className="text-lg font-bold text-foreground">Trash Bin &amp; Auto-Purge Retention</h2>
-                                        <p className="text-xs text-foreground/60 mt-0.5">
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Trash Bin &amp; Auto-Purge Retention</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
                                             Deleted PNG files move safely into the Trash Bin before being permanently removed from disk. Choose how long trashed files are kept.
                                         </p>
                                     </div>
                                 </div>
                                 <Link
                                     href="/admin/dashboard/files"
-                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-glow hover:underline"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-primary-glow hover:underline"
                                 >
                                     <span>Open Files &amp; Trash ({trashedCount})</span>
                                     <ExternalLink className="w-3.5 h-3.5" />
                                 </Link>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('trash') ? 'rotate-180' : ''
+                                    }`}
+                                />
                             </div>
 
-                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                            <div className={`${isMobileCardOpen('trash') ? 'block' : 'hidden'} sm:block`}>
+                            <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                                 <div>
                                     <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
                                         Auto-Delete Trashed Images After
@@ -825,18 +928,24 @@ export default function SettingsPage() {
                                         : `Images left in the Trash Bin for more than ${retentionDays} days are automatically purged along with their PNG/thumbnail files.`}
                                 </p>
                             </div>
+                            </div>
                         </div>
 
                         {/* Upload Drafts Server-Side Pagination Card */}
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                            <div className="p-6 flex items-center justify-between gap-4">
-                                <div className="flex items-start gap-3">
+                            <div
+                                onClick={() => toggleMobileCard('pagination')}
+                                className={`p-4 sm:p-6 flex items-center justify-between gap-3 sm:gap-4 cursor-pointer sm:cursor-default ${
+                                    isMobileCardOpen('pagination') ? 'border-b border-card-border sm:border-b-0' : ''
+                                }`}
+                            >
+                                <div className="flex items-start gap-3 min-w-0">
                                     <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
                                         <Zap className="w-5 h-5" />
                                     </div>
-                                    <div>
-                                        <h2 className="text-lg font-bold text-foreground">Upload Drafts Server-Side Pagination</h2>
-                                        <p className="text-xs text-foreground/60 mt-0.5 max-w-2xl">
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Upload Drafts Server-Side Pagination</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5 max-w-2xl">
                                             {uploadServerPagination
                                                 ? 'Enabled: /admin/upload fetches only the current page of pending drafts (24–96 rows) from the server for fast loading with large queues.'
                                                 : 'Disabled: /admin/upload loads all pending drafts at once into the browser (legacy mode).'}
@@ -844,6 +953,39 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
 
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={uploadServerPagination}
+                                    aria-label="Toggle Upload Drafts Server-Side Pagination"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setUploadServerPagination((prev) => !prev);
+                                    }}
+                                    className={`hidden sm:inline-flex relative h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                                        uploadServerPagination
+                                            ? 'bg-primary-glow border-primary-glow'
+                                            : 'bg-card-header-bg border-card-border'
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                                            uploadServerPagination ? 'translate-x-6' : 'translate-x-1'
+                                        }`}
+                                    />
+                                </button>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('pagination') ? 'rotate-180' : ''
+                                    }`}
+                                />
+                            </div>
+                            <div className={`${isMobileCardOpen('pagination') ? 'flex' : 'hidden'} sm:hidden items-center justify-between gap-3 p-4`}>
+                                <p className="text-xs text-foreground/60">
+                                    {uploadServerPagination
+                                        ? 'Enabled: /admin/upload fetches only the current page of pending drafts (24–96 rows).'
+                                        : 'Disabled: /admin/upload loads all pending drafts at once (legacy mode).'}
+                                </p>
                                 <button
                                     type="button"
                                     role="switch"
@@ -867,14 +1009,19 @@ export default function SettingsPage() {
 
                         {/* Collections Page Grid Layout Card */}
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                            <div className="p-6 border-b border-card-border flex items-start justify-between gap-4 flex-wrap">
-                                <div className="flex items-start gap-3">
-                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5">
+                            <div
+                                onClick={() => toggleMobileCard('collectionsGrid')}
+                                className={`p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 sm:gap-4 flex-wrap cursor-pointer sm:cursor-default sm:border-b sm:border-card-border ${
+                                    isMobileCardOpen('collectionsGrid') ? 'border-b border-card-border' : ''
+                                }`}
+                            >
+                                <div className="flex items-start gap-3 flex-1 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
                                         <LayoutGrid className="w-5 h-5" />
                                     </div>
-                                    <div>
-                                        <h2 className="text-lg font-bold text-foreground">Collections Page Grid Layout</h2>
-                                        <p className="text-xs text-foreground/60 mt-0.5">
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Collections Page Grid Layout</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
                                             Choose how many collection cards appear per row on the public <span className="font-mono text-foreground/80">/collections</span> page for each screen size.
                                         </p>
                                     </div>
@@ -883,14 +1030,21 @@ export default function SettingsPage() {
                                     href="/collections"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-glow hover:underline"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-primary-glow hover:underline"
                                 >
                                     <span>View /collections</span>
                                     <ExternalLink className="w-3.5 h-3.5" />
                                 </a>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('collectionsGrid') ? 'rotate-180' : ''
+                                    }`}
+                                />
                             </div>
 
-                            <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className={`${isMobileCardOpen('collectionsGrid') ? 'block' : 'hidden'} sm:block`}>
+                            <div className="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <div>
                                     <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider mb-2">
                                         Mobile (&lt; 640px)
@@ -983,32 +1137,45 @@ export default function SettingsPage() {
                                     </StudioSelect>
                                 </div>
                             </div>
+                            </div>
                         </div>
 
                         {/* Global Color Picker Defaults */}
-                        <div className="bg-card-bg border border-card-border rounded-xl p-6 space-y-5">
-                            <div className="flex items-start justify-between gap-3 flex-wrap">
-                                <div className="flex items-start gap-3">
-                                    <div className="p-2.5 rounded-lg bg-pink-500/10 text-pink-400 border border-pink-500/20 mt-0.5">
+                        <div className="bg-card-bg border border-card-border rounded-xl p-4 sm:p-6 space-y-5">
+                            <div
+                                onClick={() => toggleMobileCard('colorPicker')}
+                                className="flex items-center sm:items-start justify-between gap-3 flex-wrap cursor-pointer sm:cursor-default"
+                            >
+                                <div className="flex items-start gap-3 flex-1 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-pink-500/10 text-pink-400 border border-pink-500/20 mt-0.5 shrink-0">
                                         <Palette className="w-5 h-5" />
                                     </div>
-                                    <div>
-                                        <h2 className="text-lg font-bold text-foreground">Color Picker Defaults</h2>
-                                        <p className="text-sm text-foreground/60">
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Color Picker Defaults</h2>
+                                        <p className="hidden sm:block text-sm text-foreground/60">
                                             Configure the global default solid color and default gradient used across all color pickers in the frontend, admin dashboard, and image editor. Changing a color shows a Reset button in every picker to return to these defaults.
                                         </p>
                                     </div>
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={() => setColorPickerDefaults(DEFAULT_COLOR_PICKER_CONFIG)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-card-border bg-foreground/[0.03] hover:bg-foreground/[0.08] text-xs font-semibold text-foreground/75 transition-colors cursor-pointer"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setColorPickerDefaults(DEFAULT_COLOR_PICKER_CONFIG);
+                                    }}
+                                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-card-border bg-foreground/[0.03] hover:bg-foreground/[0.08] text-xs font-semibold text-foreground/75 transition-colors cursor-pointer"
                                 >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     Restore Factory Defaults
                                 </button>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('colorPicker') ? 'rotate-180' : ''
+                                    }`}
+                                />
                             </div>
 
+                            <div className={`${isMobileCardOpen('colorPicker') ? 'block' : 'hidden'} sm:block`}>
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                                 {/* Default Solid Color */}
                                 <div className="rounded-xl border border-card-border bg-foreground/[0.02] p-4 space-y-3">
@@ -1060,10 +1227,10 @@ export default function SettingsPage() {
                                         />
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                        <div className="space-y-1.5">
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1.5 min-w-0">
                                             <label className="block text-[11px] font-bold text-foreground/65 uppercase tracking-wider">
-                                                Color 1 (Start)
+                                                Color 1<span className="hidden sm:inline"> (Start)</span>
                                             </label>
                                             <StudioColorPicker
                                                 value={colorPickerDefaults.defaultGradientFrom}
@@ -1081,9 +1248,9 @@ export default function SettingsPage() {
                                                 enableEyedropper={true}
                                             />
                                         </div>
-                                        <div className="space-y-1.5">
+                                        <div className="space-y-1.5 min-w-0">
                                             <label className="block text-[11px] font-bold text-foreground/65 uppercase tracking-wider">
-                                                Color 2 (End)
+                                                Color 2<span className="hidden sm:inline"> (End)</span>
                                             </label>
                                             <StudioColorPicker
                                                 value={colorPickerDefaults.defaultGradientTo}
@@ -1152,40 +1319,59 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
                             </div>
+                            </div>
                         </div>
 
                         {/* Save Changes Bar */}
-                        <div className="flex items-center justify-between p-4 rounded-xl bg-card-bg border border-card-border">
-                            <p className="text-xs text-foreground/50">
-                                Changes update automatically across header, footer, SEO metadata, and legal policies.
+                        <div className="sticky -bottom-4 sm:bottom-4 z-30 flex items-center justify-between gap-3 p-4 rounded-xl bg-card-bg/95 backdrop-blur-md border border-card-border shadow-xl">
+                            <p className="text-[11px] lg:text-xs text-foreground/50">
+                                <span className="lg:hidden">Changes sync site-wide.</span>
+                                <span className="hidden lg:inline">
+                                    Changes update automatically across header, footer, SEO metadata, and legal policies.
+                                </span>
                             </p>
                             <button
                                 type="submit"
                                 disabled={saving}
-                                className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 shrink-0"
                             >
                                 <Save className="w-4 h-4" />
-                                <span>{saving ? 'Saving Changes...' : 'Save Changes'}</span>
+                                <span>
+                                    {saving ? (
+                                        <>
+                                            Saving<span className="hidden sm:inline"> Changes</span>...
+                                        </>
+                                    ) : (
+                                        <>
+                                            Save<span className="hidden sm:inline"> Changes</span>
+                                        </>
+                                    )}
+                                </span>
                             </button>
                         </div>
                     </form>
 
                     {/* Background Remover Engine Settings (Synced with Bonus Tools) */}
-                    <BgRemoverSettingsCard showStandaloneSave />
+                    <BgRemoverSettingsCard showStandaloneSave collapsibleOnMobile />
 
                     {/* System Health Check Diagnostics Panel */}
                     <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                        <div className="p-6 border-b border-card-border flex items-start justify-between gap-4 flex-wrap">
-                            <div className="flex items-start gap-3">
-                                <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mt-0.5">
+                        <div
+                            onClick={() => toggleMobileCard('health')}
+                            className={`p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 sm:gap-4 flex-wrap cursor-pointer sm:cursor-default sm:border-b sm:border-card-border ${
+                                isMobileCardOpen('health') ? 'border-b border-card-border' : ''
+                            }`}
+                        >
+                            <div className="flex items-start gap-3 flex-1 min-w-0">
+                                <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mt-0.5 shrink-0">
                                     <Activity className="w-5 h-5" />
                                 </div>
-                                <div>
+                                <div className="min-w-0">
                                     <div className="flex items-center gap-2.5 flex-wrap">
-                                        <h2 className="text-lg font-bold text-foreground">System Health Check</h2>
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">System Health Check</h2>
                                         {health && (
                                             <span
-                                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${health.overall === 'ok'
+                                                className={`hidden sm:inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${health.overall === 'ok'
                                                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                                                         : health.overall === 'warn'
                                                             ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
@@ -1196,13 +1382,13 @@ export default function SettingsPage() {
                                             </span>
                                         )}
                                     </div>
-                                    <p className="text-xs text-foreground/60 mt-0.5">
+                                    <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
                                         Live server diagnostics covering storage writability, database latency, PHP extensions, thumbnails, sitemaps, and security posture.
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="flex items-center gap-2">
+                            <div className="hidden sm:flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                 <button
                                     type="button"
                                     disabled={backfilling}
@@ -1239,9 +1425,15 @@ export default function SettingsPage() {
                                     <span>Run Check</span>
                                 </button>
                             </div>
+                            <ChevronDown
+                                className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                    isMobileCardOpen('health') ? 'rotate-180' : ''
+                                }`}
+                            />
                         </div>
 
-                        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div className={`${isMobileCardOpen('health') ? 'block' : 'hidden'} sm:block`}>
+                        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-3.5">
                             {health?.checks?.map((item) => (
                                 <div
                                     key={item.id}
@@ -1260,6 +1452,7 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
                             ))}
+                        </div>
                         </div>
                     </div>
                 </div>

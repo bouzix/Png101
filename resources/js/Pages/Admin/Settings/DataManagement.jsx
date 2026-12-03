@@ -942,28 +942,48 @@ export default function DataManagementPage() {
                             </div>
 
                             {/* Save Actions Bar */}
-                            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-card-border">
-                                <p className="text-xs text-foreground/50">
-                                    Sitemaps link automatically to Google, Bing, and major search engine webmaster tools.
+                            <div className="sticky -bottom-4 sm:bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-card-bg/95 backdrop-blur-md border border-card-border shadow-xl">
+                                <p className="text-[11px] lg:text-xs text-foreground/50">
+                                    <span className="lg:hidden">Sitemaps sync automatically.</span>
+                                    <span className="hidden lg:inline">
+                                        Sitemaps link automatically to Google, Bing, and major search engine webmaster tools.
+                                    </span>
                                 </p>
-                                <div className="flex flex-wrap items-center gap-3">
+                                <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
                                     <button
                                         type="submit"
                                         disabled={savingSeo}
-                                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-background border border-card-border hover:border-primary-glow/50 text-foreground font-semibold text-xs rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+                                        className="inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 bg-background border border-card-border hover:border-primary-glow/50 text-foreground font-semibold text-xs rounded-xl transition-all disabled:opacity-50 cursor-pointer"
                                     >
                                         <Save className="w-3.5 h-3.5 text-primary-glow" />
-                                        <span>{savingSeo ? 'Saving...' : 'Save Schedule Settings'}</span>
+                                        <span>
+                                            {savingSeo ? (
+                                                'Saving...'
+                                            ) : (
+                                                <>
+                                                    Save<span className="hidden sm:inline"> Schedule Settings</span>
+                                                </>
+                                            )}
+                                        </span>
                                     </button>
 
                                     <button
                                         type="button"
                                         onClick={handleGenerateNow}
                                         disabled={generatingSeo}
-                                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-xs rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
+                                        className="inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-xs rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
                                     >
                                         <RefreshCw className={`w-3.5 h-3.5 ${generatingSeo ? 'animate-spin' : ''}`} />
-                                        <span>{generatingSeo ? 'Generating...' : 'Save & Regenerate All'}</span>
+                                        <span>
+                                            {generatingSeo ? (
+                                                'Generating...'
+                                            ) : (
+                                                <>
+                                                    <span className="sm:hidden">Regenerate</span>
+                                                    <span className="hidden sm:inline">Save &amp; Regenerate All</span>
+                                                </>
+                                            )}
+                                        </span>
                                     </button>
                                 </div>
                             </div>

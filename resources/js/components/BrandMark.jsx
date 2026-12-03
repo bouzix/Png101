@@ -9,13 +9,16 @@ export function BrandIcon({
     sizeClass = 'w-9 h-9',
     roundedClass = 'rounded-xl',
     svgClass = 'w-5 h-5',
+    glowEnabled = true,
     className = '',
 }) {
+    const restingGlowClass = glowEnabled ? 'shadow-[0_0_15px_rgba(59,130,246,0.4)]' : '';
+
     if (iconUrl) {
         return (
             <div
                 data-testid="brand-icon-custom"
-                className={`${sizeClass} ${roundedClass} flex items-center justify-center overflow-hidden shrink-0 ${className}`}
+                className={`${sizeClass} ${roundedClass} ${restingGlowClass} flex items-center justify-center overflow-hidden shrink-0 ${className}`}
             >
                 <img
                     src={iconUrl}
@@ -29,7 +32,7 @@ export function BrandIcon({
     return (
         <div
             data-testid="brand-icon-default"
-            className={`${sizeClass} ${roundedClass} bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-[0_0_15px_rgba(59,130,246,0.4)] shrink-0 ${className}`}
+            className={`${sizeClass} ${roundedClass} bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 flex items-center justify-center text-white ${restingGlowClass} shrink-0 ${className}`}
         >
             <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -62,6 +65,7 @@ export function BrandLogo({
     const resolvedName = siteName || websiteInfo?.websiteName || 'Png101';
     const logoUrl = websiteInfo?.logoUrl || '';
     const iconUrl = websiteInfo?.iconUrl || '';
+    const glowEnabled = websiteInfo?.iconGlowEnabled !== false;
 
     if (logoUrl) {
         const imgClass =
@@ -95,7 +99,7 @@ export function BrandLogo({
 
     const iconHoverClass =
         size === 'header' || size === 'footer'
-            ? 'group-hover:shadow-[0_0_22px_rgba(59,130,246,0.7)] group-hover:scale-105 transition-all duration-300'
+            ? `${glowEnabled ? 'group-hover:shadow-[0_0_22px_rgba(59,130,246,0.7)] ' : ''}group-hover:scale-105 transition-all duration-300`
             : '';
 
     const TitleTag = asHeading ? 'h1' : 'span';
@@ -110,6 +114,7 @@ export function BrandLogo({
                 alt={`${resolvedName} icon`}
                 sizeClass={iconProps.sizeClass}
                 svgClass={iconProps.svgClass}
+                glowEnabled={glowEnabled}
                 className={iconHoverClass}
             />
             <TitleTag className={titleClass}>{resolvedName}</TitleTag>

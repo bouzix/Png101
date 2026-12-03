@@ -259,6 +259,24 @@ export function PersistentAdminLayout({ children }) {
 
     const [session, setSession] = useState(null);
     const mainRef = useRef(null);
+    const tabletNavRef = useRef(null);
+    const [tabletNavFade, setTabletNavFade] = useState({ top: false, bottom: false });
+    const updateTabletNavFade = () => {
+        const el = tabletNavRef.current;
+        if (!el) return;
+        const canScrollUp = el.scrollTop > 4;
+        const canScrollDown = el.scrollTop + el.clientHeight < el.scrollHeight - 4;
+        setTabletNavFade((prev) =>
+            prev.top === canScrollUp && prev.bottom === canScrollDown
+                ? prev
+                : { top: canScrollUp, bottom: canScrollDown }
+        );
+    };
+    useEffect(() => {
+        if (tabletMenuOpen) {
+            requestAnimationFrame(updateTabletNavFade);
+        }
+    }, [tabletMenuOpen]);
     const navListRef = useRef(null);
     const itemWrapperRefs = useRef({});
     const itemRowRefs = useRef({});
@@ -270,17 +288,22 @@ export function PersistentAdminLayout({ children }) {
         animate: false,
     });
 
-    // Fetch session once on mount so the sidebar never refreshes or re-fetches on page transitions
+    // Fetch session once on mount and refresh when profile is updated
     useEffect(() => {
         let isMounted = true;
-        fetch('/api/auth/me')
-            .then((res) => res.json())
-            .then((data) => {
-                if (isMounted) setSession(data);
-            })
-            .catch(() => {});
+        const loadMe = () => {
+            fetch('/api/auth/me', { cache: 'no-store' })
+                .then((res) => res.json())
+                .then((data) => {
+                    if (isMounted) setSession(data);
+                })
+                .catch(() => {});
+        };
+        loadMe();
+        window.addEventListener('png101-profile-updated', loadMe);
         return () => {
             isMounted = false;
+            window.removeEventListener('png101-profile-updated', loadMe);
         };
     }, []);
 
@@ -879,12 +902,10 @@ export function PersistentAdminLayout({ children }) {
                                             )}
                                         </div>
 
-                                        {isCollapsed && (
+                                        {isCollapsed && hasChildren && (
                                             <div
                                                 data-testid={`collapsed-submenu-${item.name.toLowerCase()}`}
-                                                className={`absolute left-full ${
-                                                    hasChildren ? 'bottom-0' : 'top-0'
-                                                } pl-2 z-50 transition-opacity duration-200 ${
+                                                className={`absolute left-full bottom-0 pl-2 z-50 transition-opacity duration-200 ${
                                                     collapsedPopoverItem === item.name
                                                         ? 'opacity-100 pointer-events-auto'
                                                         : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'
@@ -899,37 +920,48 @@ export function PersistentAdminLayout({ children }) {
                                                             </span>
                                                         )}
                                                     </div>
-                                                    {hasChildren && (
-                                                        <div className="space-y-0.5">
-                                                            {item.children.map((child) =>
-                                                                child.permitted ? (
-                                                                    <Link
-                                                                        key={child.name}
-                                                                        href={child.href}
-                                                                        onClick={() => {
-                                                                            setOptimisticPath(child.href);
-                                                                            setCollapsedPopoverItem(null);
-                                                                        }}
-                                                                        className={`block px-3 py-2 text-xs rounded-lg transition-colors whitespace-nowrap ${
-                                                                            activePath === child.href
-                                                                                ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-300 font-semibold'
-                                                                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-white'
-                                                                        }`}
-                                                                    >
-                                                                        {child.name}
-                                                                    </Link>
-                                                                ) : (
-                                                                    <div
-                                                                        key={child.name}
-                                                                        title={child.reason}
-                                                                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-lg text-slate-400 dark:text-slate-500 opacity-55 cursor-not-allowed whitespace-nowrap"
-                                                                    >
-                                                                        <span>{child.name}</span>
-                                                                        <Lock className="w-3 h-3" />
-                                                                    </div>
-                                                                )
-                                                            )}
-                                                        </div>
+                                                    <div className="space-y-0.5">
+                                                        {item.children.map((child) =>
+                                                            child.permitted ? (
+                                                                <Link
+                                                                    key={child.name}
+                                                                    href={child.href}
+                                                                    onClick={() => {
+                                                                        setOptimisticPath(child.href);
+                                                                        setCollapsedPopoverItem(null);
+                                                                    }}
+                                                                    className={`block px-3 py-2 text-xs rounded-lg transition-colors whitespace-nowrap ${
+                                                                        activePath === child.href
+                                                                            ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-300 font-semibold'
+                                                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-white'
+                                                                    }`}
+                                                                >
+                                                                    {child.name}
+                                                                </Link>
+                                                            ) : (
+                                                                <div
+                                                                    key={child.name}
+                                                                    title={child.reason}
+                                                                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-lg text-slate-400 dark:text-slate-500 opacity-55 cursor-not-allowed whitespace-nowrap"
+                                                                >
+                                                                    <span>{child.name}</span>
+                                                                    <Lock className="w-3 h-3" />
+                                                                </div>
+                                                            )
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {isCollapsed && !hasChildren && (
+                                            <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                                                <div className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-blue-700 rounded-lg shadow-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap flex items-center gap-2">
+                                                    <span>{item.name}</span>
+                                                    {!item.permitted && (
+                                                        <span className="inline-flex items-center gap-1 text-[10px] font-normal text-amber-500">
+                                                            <Lock className="w-3 h-3" /> Restricted
+                                                        </span>
                                                     )}
                                                 </div>
                                             </div>
@@ -958,8 +990,55 @@ export function PersistentAdminLayout({ children }) {
                         </div>
                     </nav>
 
-                    {/* Bottom Bar: Theme Toggle & Sign Out */}
+                    {/* Bottom Bar: Profile, Theme Toggle & Sign Out */}
                     <div className="p-4 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+                        <Link
+                            href="/admin/dashboard/profile"
+                            title={session?.name || 'My Profile'}
+                            className={`w-full flex items-center ${
+                                isCollapsed ? 'justify-center px-0 py-1' : 'gap-2.5 px-2.5 py-2'
+                            } rounded-xl transition-colors group relative ${
+                                pathname === '/admin/dashboard/profile'
+                                    ? isCollapsed
+                                        ? 'text-blue-600 dark:text-blue-400'
+                                        : 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400'
+                                    : isCollapsed
+                                    ? 'text-slate-700 dark:text-slate-200'
+                                    : 'hover:bg-slate-100 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200'
+                            }`}
+                        >
+                            <span
+                                className={`w-8 h-8 rounded-full overflow-hidden bg-blue-500/15 flex items-center justify-center shrink-0 transition-all ${
+                                    pathname === '/admin/dashboard/profile' && isCollapsed
+                                        ? 'border-2 border-blue-500 ring-2 ring-blue-500/30'
+                                        : 'border border-blue-500/40 group-hover:border-blue-500'
+                                }`}
+                            >
+                                {session?.avatarPath ? (
+                                    <img src={session.avatarPath} alt={session?.name || 'Profile'} className="w-full h-full object-cover" />
+                                ) : (
+                                    <span className="text-[11px] font-black text-blue-600 dark:text-blue-400">
+                                        {((session?.name || session?.email || 'AD').trim().slice(0, 2)).toUpperCase()}
+                                    </span>
+                                )}
+                            </span>
+                            {!isCollapsed && (
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-bold truncate">{session?.name || 'My Profile'}</p>
+                                    <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                        {session?.role === 'super_admin' ? 'Super Admin' : 'Team Member'}
+                                    </p>
+                                </div>
+                            )}
+                            {isCollapsed && (
+                                <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 z-50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                                    <div className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-blue-700 rounded-lg shadow-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">
+                                        {session?.name || 'My Profile'}
+                                    </div>
+                                </div>
+                            )}
+                        </Link>
+
                         <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'justify-between px-1'} py-1`}>
                             {!isCollapsed && (
                                 <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -1046,7 +1125,7 @@ export function PersistentAdminLayout({ children }) {
                     {/* Floating Sidebar Icon Bar */}
                     <aside
                         data-testid="admin-tablet-floating-sidebar"
-                        className={`fixed bottom-[88px] left-6 z-50 w-16 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex flex-col items-center py-3 overflow-visible transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-left ${
+                        className={`fixed bottom-[88px] left-4 z-50 w-16 max-h-[calc(100dvh-108px)] bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex flex-col items-center py-3 overflow-visible transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-left ${
                             tabletMenuOpen
                                 ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
                                 : 'opacity-0 scale-90 translate-y-4 pointer-events-none'
@@ -1072,8 +1151,18 @@ export function PersistentAdminLayout({ children }) {
                             </Link>
                         </div>
 
-                        {/* Navigation List - Icon Only */}
-                        <nav className="w-full px-2 py-1 space-y-2 flex flex-col items-center overflow-visible">
+                        {/* Navigation List - Icon Only (Scrollable vertically with visible thin scrollbar + blue top/bottom fade cues) */}
+                        <div className="relative flex-1 min-h-0 w-full flex flex-col">
+                        <div
+                            className={`pointer-events-none absolute inset-x-0 top-0 h-6 z-10 bg-gradient-to-b from-blue-500/30 via-blue-500/10 to-transparent transition-opacity duration-200 ${
+                                tabletNavFade.top ? 'opacity-100' : 'opacity-0'
+                            }`}
+                        />
+                        <nav
+                            ref={tabletNavRef}
+                            onScroll={updateTabletNavFade}
+                            className="w-full px-1.5 py-1 pb-4 space-y-2 flex-1 min-h-0 flex flex-col items-center overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:rgba(59,130,246,0.5)_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-blue-500/50"
+                        >
                             {navItems.map((item) => {
                                 const isParentActive = activeParentName === item.name;
                                 const hasChildren = item.children && item.children.length > 0;
@@ -1138,70 +1227,98 @@ export function PersistentAdminLayout({ children }) {
                                             )}
                                         </button>
 
-                                        {hasChildren && (
-                                            <div
-                                                data-testid={`tablet-submenu-${item.name.toLowerCase()}`}
-                                                className={`absolute left-full bottom-0 pl-3 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-left ${
-                                                    isSubmenuOpen
-                                                        ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
-                                                        : 'opacity-0 scale-95 -translate-x-2 pointer-events-none'
-                                                }`}
-                                            >
-                                                <div className="bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-700/90 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] py-2 px-1.5 min-w-[210px] max-h-[calc(100vh-6rem)] overflow-y-auto">
-                                                    <div className="px-3 py-1.5 font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800/80 mb-1 whitespace-nowrap text-xs flex items-center justify-between gap-2">
-                                                        <span>{item.name}</span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setTabletSubmenuItem(null);
-                                                            }}
-                                                            className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-0.5 rounded cursor-pointer"
-                                                        >
-                                                            <X className="w-3 h-3" />
-                                                        </button>
-                                                    </div>
-                                                    <div className="space-y-0.5">
-                                                        {item.children.map((child) =>
-                                                            child.permitted ? (
-                                                                <Link
-                                                                    key={child.name}
-                                                                    href={child.href}
-                                                                    onClick={() => {
-                                                                        setOptimisticPath(child.href);
-                                                                        setTabletMenuOpen(false);
-                                                                        setTabletSubmenuItem(null);
-                                                                    }}
-                                                                    className={`block px-3 py-2 text-xs rounded-lg transition-colors whitespace-nowrap ${
-                                                                        activePath === child.href
-                                                                            ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-300 font-bold'
-                                                                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-white'
-                                                                    }`}
-                                                                >
-                                                                    {child.name}
-                                                                </Link>
-                                                            ) : (
-                                                                <div
-                                                                    key={child.name}
-                                                                    title={child.reason}
-                                                                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-lg text-slate-400 dark:text-slate-500 opacity-55 cursor-not-allowed whitespace-nowrap"
-                                                                >
-                                                                    <span>{child.name}</span>
-                                                                    <Lock className="w-3 h-3" />
-                                                                </div>
-                                                            )
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
                                     </div>
                                 );
                             })}
                         </nav>
+                        <div
+                            className={`pointer-events-none absolute inset-x-0 bottom-0 h-6 z-10 bg-gradient-to-t from-blue-500/30 via-blue-500/10 to-transparent transition-opacity duration-200 ${
+                                tabletNavFade.bottom ? 'opacity-100' : 'opacity-0'
+                            }`}
+                        />
+                        </div>
 
-                        {/* Bottom Actions: Theme Toggle & Sign Out */}
+                        {/* Tablet Submenu Flyout (Rendered outside scrollable nav so it is never clipped) */}
+                        {(() => {
+                            const activeSubItem = navItems.find(
+                                (item) => item.name === tabletSubmenuItem && item.children && item.children.length > 0
+                            );
+                            if (!activeSubItem) return null;
+                            return (
+                                <div
+                                    data-testid={`tablet-submenu-${activeSubItem.name.toLowerCase()}`}
+                                    className="absolute left-full bottom-0 pl-3 z-50 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] origin-bottom-left opacity-100 scale-100 translate-x-0 pointer-events-auto"
+                                >
+                                    <div className="bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200/90 dark:border-slate-700/90 rounded-2xl shadow-[0_16px_40px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)] py-2 px-1.5 min-w-[210px] max-h-[calc(100dvh-6rem)] overflow-y-auto">
+                                        <div className="px-3 py-1.5 font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800/80 mb-1 whitespace-nowrap text-xs flex items-center justify-between gap-2">
+                                            <span>{activeSubItem.name}</span>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setTabletSubmenuItem(null);
+                                                }}
+                                                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-0.5 rounded cursor-pointer"
+                                            >
+                                                <X className="w-3 h-3" />
+                                            </button>
+                                        </div>
+                                        <div className="space-y-0.5">
+                                            {activeSubItem.children.map((child) =>
+                                                child.permitted ? (
+                                                    <Link
+                                                        key={child.name}
+                                                        href={child.href}
+                                                        onClick={() => {
+                                                            setOptimisticPath(child.href);
+                                                            setTabletMenuOpen(false);
+                                                            setTabletSubmenuItem(null);
+                                                        }}
+                                                        className={`block px-3 py-2 text-xs rounded-lg transition-colors whitespace-nowrap ${
+                                                            activePath === child.href
+                                                                ? 'bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-300 font-bold'
+                                                                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-white'
+                                                        }`}
+                                                    >
+                                                        {child.name}
+                                                    </Link>
+                                                ) : (
+                                                    <div
+                                                        key={child.name}
+                                                        title={child.reason}
+                                                        className="flex items-center justify-between gap-2 px-3 py-2 text-xs rounded-lg text-slate-400 dark:text-slate-500 opacity-55 cursor-not-allowed whitespace-nowrap"
+                                                    >
+                                                        <span>{child.name}</span>
+                                                        <Lock className="w-3 h-3" />
+                                                    </div>
+                                                )
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
+                        {/* Bottom Actions: Profile, Theme Toggle & Sign Out */}
                         <div className="pt-2 mt-1 border-t border-slate-200/80 dark:border-slate-800/80 w-full flex flex-col items-center gap-2 shrink-0">
+                            <Link
+                                href="/admin/dashboard/profile"
+                                onClick={() => setTabletMenuOpen(false)}
+                                title={session?.name || 'My Profile'}
+                                className={`w-9 h-9 rounded-full overflow-hidden border transition-all flex items-center justify-center ${
+                                    pathname === '/admin/dashboard/profile'
+                                        ? 'border-blue-500 ring-2 ring-blue-500/30'
+                                        : 'border-blue-500/40 hover:border-blue-500'
+                                } bg-blue-500/15`}
+                            >
+                                {session?.avatarPath ? (
+                                    <img src={session.avatarPath} alt={session?.name || 'Profile'} className="w-full h-full object-cover" />
+                                ) : (
+                                    <span className="text-[11px] font-black text-blue-600 dark:text-blue-400">
+                                        {((session?.name || session?.email || 'AD').trim().slice(0, 2)).toUpperCase()}
+                                    </span>
+                                )}
+                            </Link>
                             <ThemeToggle
                                 size="sm"
                                 className="bg-slate-100 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700"
@@ -1313,6 +1430,30 @@ export function PersistentAdminLayout({ children }) {
                                     </>
                                 ) : (
                                     <>
+                                        {/* Profile Pill above Quick Utility Pills */}
+                                        <div className="pointer-events-auto flex items-center justify-center">
+                                            <Link
+                                                href="/admin/dashboard/profile"
+                                                onClick={() => setMobileSheetOpen(false)}
+                                                className={`inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1.5 rounded-full border text-xs font-bold shadow-[0_10px_24px_rgba(2,6,23,0.45)] backdrop-blur-xl active:scale-95 ${
+                                                    pathname === '/admin/dashboard/profile'
+                                                        ? 'bg-blue-600 border-blue-400 text-white'
+                                                        : 'bg-white/95 dark:bg-[#121c32]/95 border-slate-200/95 dark:border-blue-400/40 text-slate-800 dark:text-slate-100'
+                                                }`}
+                                            >
+                                                <span className="w-6 h-6 rounded-full overflow-hidden border border-blue-500/40 bg-blue-500/15 flex items-center justify-center shrink-0">
+                                                    {session?.avatarPath ? (
+                                                        <img src={session.avatarPath} alt={session?.name || 'Profile'} className="w-full h-full object-cover" />
+                                                    ) : (
+                                                        <span className="text-[10px] font-black text-blue-600 dark:text-blue-400">
+                                                            {((session?.name || session?.email || 'AD').trim().slice(0, 2)).toUpperCase()}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <span>{session?.name || 'Profile'}</span>
+                                            </Link>
+                                        </div>
+
                                         {/* Top Floating Quick Utility Pills (Live Site, Theme Toggle, Sign Out) */}
                                         <div className="pointer-events-auto flex items-center justify-center gap-2 flex-wrap">
                                             <Link

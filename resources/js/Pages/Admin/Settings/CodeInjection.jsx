@@ -237,9 +237,12 @@ export default function CodeInjectionPage() {
                         </div>
 
                         {/* Save Bar */}
-                        <div className="flex items-center justify-between p-4 rounded-xl bg-card-bg border border-card-border">
-                            <p className="text-xs text-foreground/50">
-                                Injected scripts take effect on all public website pages immediately upon saving.
+                        <div className="sticky -bottom-4 sm:bottom-4 z-30 flex items-center justify-between gap-3 p-4 rounded-xl bg-card-bg/95 backdrop-blur-md border border-card-border shadow-xl">
+                            <p className="text-[11px] lg:text-xs text-foreground/50">
+                                <span className="lg:hidden">Scripts apply immediately.</span>
+                                <span className="hidden lg:inline">
+                                    Injected scripts take effect on all public website pages immediately upon saving.
+                                </span>
                             </p>
                             <div className="inline-flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                                 <button
@@ -248,7 +251,15 @@ export default function CodeInjectionPage() {
                                     className="h-8 inline-flex items-center gap-2 px-4 bg-primary-glow hover:bg-blue-600 text-white font-bold text-xs rounded-lg shadow-sm transition-all cursor-pointer disabled:opacity-50"
                                 >
                                     <Save className="w-3.5 h-3.5" />
-                                    <span>{saving ? 'Saving...' : 'Save Script Settings'}</span>
+                                    <span>
+                                        {saving ? (
+                                            'Saving...'
+                                        ) : (
+                                            <>
+                                                Save<span className="hidden sm:inline"> Script Settings</span>
+                                            </>
+                                        )}
+                                    </span>
                                 </button>
                             </div>
                         </div>

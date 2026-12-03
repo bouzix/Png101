@@ -25,6 +25,7 @@
         "lottie-web": "^5.13.0",
         "lucide-react": "^1.72.0",
         "onnxruntime-web": "^1.21.0",
+        "qrcode": "^1.5.4",
         "react": "^19.3.1",
         "react-colorful": "^5.8.1",
         "react-dom": "^19.3.1",

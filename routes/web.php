@@ -9,6 +9,8 @@ use App\Http\Controllers\CollectionApiController;
 use App\Http\Controllers\EditorAdminController;
 use App\Http\Controllers\EditorController;
 use App\Http\Controllers\ImageApiController;
+use App\Http\Controllers\PasskeyController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ToolsController;
 use Illuminate\Support\Facades\Route;
@@ -61,6 +63,7 @@ Route::get('/api/uploads/{path}', [PublicController::class, 'serveUpload'])
 // Auth pages
 Route::get('/admin', [AuthController::class, 'adminLoginPage'])->name('admin.login');
 Route::get('/team/login', [AuthController::class, 'teamLoginPage'])->name('team.login');
+Route::get('/team/reset-password', [AuthController::class, 'teamResetPasswordPage'])->name('team.reset-password');
 
 // Admin Dashboard (protected by admin.auth middleware)
 Route::middleware(['admin.auth'])->get('/admin/upload', [AdminController::class, 'dashboard'])->name('admin.upload');
@@ -74,6 +77,7 @@ Route::middleware(['admin.auth'])->prefix('admin/dashboard')->group(function () 
     Route::get('/analytics', [AdminController::class, 'analytics'])->name('admin.analytics');
     Route::get('/team', [AdminController::class, 'team'])->name('admin.team');
     Route::get('/tools', [AdminController::class, 'tools'])->name('admin.tools');
+    Route::get('/profile', [ProfileController::class, 'page'])->name('admin.profile');
 
     // Collapsible Editor Admin Suite
     Route::prefix('editor')->group(function () {
@@ -104,6 +108,12 @@ Route::prefix('api')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/team/login', [AuthController::class, 'teamLogin'])->middleware('throttle:10,1');
+    Route::post('/team/forgot-password', [AuthController::class, 'teamForgotPassword'])->middleware('throttle:5,1');
+    Route::post('/team/reset-password', [AuthController::class, 'teamResetPassword'])->middleware('throttle:10,1');
+    Route::post('/auth/2fa/verify', [AuthController::class, 'verifyTwoFactor'])->middleware('throttle:15,1');
+    Route::post('/auth/2fa/email-otp', [AuthController::class, 'sendTwoFactorEmailOtp'])->middleware('throttle:5,1');
+    Route::post('/auth/passkey/login-options', [PasskeyController::class, 'loginOptions'])->middleware('throttle:20,1');
+    Route::post('/auth/passkey/login-verify', [PasskeyController::class, 'loginVerify'])->middleware('throttle:20,1');
     Route::get('/auth/me', [AuthController::class, 'me']);
 
     // Public Captcha API
@@ -134,6 +144,21 @@ Route::prefix('api')->group(function () {
 
     // Protected Admin & Upload APIs
     Route::middleware(['admin.auth'])->group(function () {
+        // Profile & Account Security
+        Route::get('/profile', [ProfileController::class, 'show']);
+        Route::put('/profile/info', [ProfileController::class, 'updateInfo']);
+        Route::post('/profile/avatar', [ProfileController::class, 'uploadAvatar']);
+        Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar']);
+        Route::put('/profile/password', [ProfileController::class, 'changePassword']);
+        Route::post('/profile/2fa/setup', [ProfileController::class, 'setupTotp']);
+        Route::post('/profile/2fa/enable', [ProfileController::class, 'enableTotp']);
+        Route::post('/profile/2fa/disable', [ProfileController::class, 'disableTotp']);
+        Route::post('/profile/2fa/recovery-codes', [ProfileController::class, 'regenerateRecoveryCodes']);
+        Route::post('/profile/email-otp', [ProfileController::class, 'toggleEmailOtp']);
+        Route::post('/profile/sessions/revoke-all', [ProfileController::class, 'signOutAllDevices']);
+        Route::post('/profile/passkeys/register-options', [PasskeyController::class, 'registerOptions']);
+        Route::post('/profile/passkeys/register-verify', [PasskeyController::class, 'registerVerify']);
+        Route::delete('/profile/passkeys/{id}', [PasskeyController::class, 'deletePasskey']);
         // Upload & Image Management
         Route::post('/upload', [ImageApiController::class, 'upload']);
         Route::post('/images/upload', [ImageApiController::class, 'redirectUpload']);

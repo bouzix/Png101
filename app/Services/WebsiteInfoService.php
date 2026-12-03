@@ -25,6 +25,7 @@ class WebsiteInfoService
             'logoUrl' => '',
             'iconUrl' => '',
             'faviconUrl' => '',
+            'iconGlowEnabled' => true,
         ];
     }
 
@@ -34,6 +35,7 @@ class WebsiteInfoService
             'logoUrl' => '',
             'iconUrl' => '',
             'faviconUrl' => '',
+            'iconGlowEnabled' => true,
         ];
     }
 
@@ -74,6 +76,9 @@ class WebsiteInfoService
                 'logoUrl' => self::sanitizeBrandAssetUrl($decoded['logoUrl'] ?? ''),
                 'iconUrl' => self::sanitizeBrandAssetUrl($decoded['iconUrl'] ?? ''),
                 'faviconUrl' => self::sanitizeBrandAssetUrl($decoded['faviconUrl'] ?? ''),
+                'iconGlowEnabled' => array_key_exists('iconGlowEnabled', $decoded)
+                    ? (bool) $decoded['iconGlowEnabled']
+                    : true,
             ];
         } catch (\Throwable) {
             return $defaults;
@@ -93,6 +98,9 @@ class WebsiteInfoService
             'faviconUrl' => array_key_exists('faviconUrl', $data)
                 ? self::sanitizeBrandAssetUrl($data['faviconUrl'])
                 : $current['faviconUrl'],
+            'iconGlowEnabled' => array_key_exists('iconGlowEnabled', $data)
+                ? (bool) $data['iconGlowEnabled']
+                : (bool) ($current['iconGlowEnabled'] ?? true),
         ];
 
         Setting::updateOrCreate(

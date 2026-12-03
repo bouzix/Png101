@@ -486,17 +486,30 @@ export default function AdminCaptchaSettings() {
                     </div>
 
                     {/* Save Bar */}
-                    <div className="flex items-center justify-between p-4 rounded-xl bg-card-bg border border-card-border">
-                        <p className="text-xs text-foreground/55">
-                            Changes apply immediately across Download Popups, Admin Login, and Team Login.
+                    <div className="sticky -bottom-4 sm:bottom-4 z-30 flex items-center justify-between gap-3 p-4 rounded-xl bg-card-bg/95 backdrop-blur-md border border-card-border shadow-xl">
+                        <p className="text-[11px] lg:text-xs text-foreground/55">
+                            <span className="lg:hidden">Changes apply immediately.</span>
+                            <span className="hidden lg:inline">
+                                Changes apply immediately across Download Popups, Admin Login, and Team Login.
+                            </span>
                         </p>
                         <button
                             type="submit"
                             disabled={saving}
-                            className="inline-flex items-center gap-2 px-6 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50"
+                            className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 shrink-0"
                         >
                             <Save className="w-4 h-4" />
-                            <span>{saving ? 'Saving Captcha Rules...' : 'Save Captcha Settings'}</span>
+                            <span>
+                                {saving ? (
+                                    <>
+                                        Saving<span className="hidden sm:inline"> Captcha Rules</span>...
+                                    </>
+                                ) : (
+                                    <>
+                                        Save<span className="hidden sm:inline"> Captcha Settings</span>
+                                    </>
+                                )}
+                            </span>
                         </button>
                     </div>
                     </form>

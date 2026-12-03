@@ -16,12 +16,29 @@ class TeamMember extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $fillable = [
-        'id', 'name', 'email', 'passwordHash', 'permissions', 'isActive', 'lastLoginAt',
+        'id',
+        'name',
+        'email',
+        'avatarPath',
+        'passwordHash',
+        'permissions',
+        'isActive',
+        'twoFactorEnabled',
+        'twoFactorSecret',
+        'twoFactorRecoveryCodes',
+        'emailOtpEnabled',
+        'sessionVersion',
+        'lastLoginAt',
+        'lastLoginIp',
     ];
 
     protected $casts = [
         'permissions' => 'array',
         'isActive' => 'boolean',
+        'twoFactorEnabled' => 'boolean',
+        'twoFactorRecoveryCodes' => 'array',
+        'emailOtpEnabled' => 'boolean',
+        'sessionVersion' => 'integer',
         'lastLoginAt' => 'datetime',
     ];
 }

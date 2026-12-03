@@ -441,6 +441,19 @@ export default function TeamWorkspace() {
                         </div>
                     </div>
 
+                    {/* Mobile-only active tab title */}
+                    <div className="sm:hidden px-4 py-2.5 border-b border-card-border/60 bg-background/30">
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-primary-glow">
+                            {activeTab === 'gaps'
+                                ? 'Content Gaps (0 Results)'
+                                : activeTab === 'low'
+                                ? 'Under-Served (1-3 Results)'
+                                : activeTab === 'top'
+                                ? 'All Top Searches'
+                                : 'Catalog Quality Queue'}
+                        </h2>
+                    </div>
+
                     {/* Tab Body */}
                     {activeTab !== 'queue' ? (
                         <div className="overflow-x-auto">
@@ -524,7 +537,7 @@ export default function TeamWorkspace() {
                                                             <span className="hidden xl:inline">Copy</span>
                                                         </button>
 
-                                                        {canBrowseFiles && (
+                                                        {canBrowseFiles && activeTab !== 'gaps' && row.status !== 'gap' && Number(row.avgResults) > 0 && (
                                                             <Link
                                                                 href={`/admin/dashboard/files?search=${encodeURIComponent(row.query)}`}
                                                                 className="inline-flex items-center justify-center w-7 h-7 p-0 xl:w-auto xl:h-auto xl:px-2.5 xl:py-1.5 xl:gap-1 rounded-lg bg-background hover:bg-white/10 border border-card-border text-xs font-semibold text-foreground/80"
@@ -538,7 +551,7 @@ export default function TeamWorkspace() {
 
                                                         {canUpload ? (
                                                             <Link
-                                                                href={`/admin/dashboard?keyword=${encodeURIComponent(row.query)}`}
+                                                                href="/admin/upload"
                                                                 className="inline-flex items-center justify-center w-7 h-7 p-0 xl:w-auto xl:h-auto xl:px-2.5 xl:py-1.5 xl:gap-1 rounded-lg bg-primary-glow/15 hover:bg-primary-glow/25 border border-primary-glow/30 text-xs font-bold text-primary-glow"
                                                                 title="Upload PNG"
                                                                 aria-label="Upload PNG"
@@ -687,7 +700,7 @@ export default function TeamWorkspace() {
                                     <div className="px-4 py-3 border-b border-card-border flex items-center justify-between gap-2">
                                         <div className="min-w-0">
                                             <h3 className="text-sm font-bold text-foreground">
-                                                Low-SEO Published PNGs ({summary.lowSeoImages ?? 0})
+                                                Low-SEO <span className="hidden sm:inline">Published </span>PNGs ({summary.lowSeoImages ?? 0})
                                             </h3>
                                             <p className="text-[11px] text-foreground/50 truncate">
                                                 <span className="xl:hidden">Missing alt, desc, or &lt;5 tags</span>
@@ -763,12 +776,12 @@ export default function TeamWorkspace() {
                                 <div className="bg-background/60 border border-card-border rounded-xl p-4">
                                     <div className="flex items-center justify-between mb-3">
                                         <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/70 flex items-center gap-1.5">
-                                            <Tags className="w-4 h-4 text-primary-glow" />
-                                            Top Existing Tags (Click to copy for consistent tagging)
+                                            <Tags className="w-4 h-4 text-primary-glow shrink-0" />
+                                            <span>
+                                                Top Existing Tags
+                                                <span className="hidden lg:inline"> (Click to copy for consistent tagging)</span>
+                                            </span>
                                         </h3>
-                                        <span className="text-[11px] text-foreground/50">
-                                            {summary.uncategorizedImages ?? 0} published PNGs without category
-                                        </span>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         {catalogQueue.popularTags.map((t) => (
@@ -778,6 +791,7 @@ export default function TeamWorkspace() {
                                                 onClick={() => copyKeyword(t.tag)}
                                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card-bg hover:bg-primary-glow/10 border border-card-border hover:border-primary-glow/30 text-xs text-foreground/80 cursor-pointer transition-all"
                                             >
+                                                <Copy className="w-3 h-3 text-foreground/45 shrink-0" />
                                                 <span>#{t.tag}</span>
                                                 <span className="text-[10px] text-foreground/40 font-mono">{t.count}</span>
                                             </button>

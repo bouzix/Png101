@@ -4,6 +4,7 @@ import {
     BookOpen,
     Check,
     CheckCircle2,
+    ChevronDown,
     Copy,
     Cpu,
     Eraser,
@@ -98,7 +99,9 @@ export default function BgRemoverSettingsCard({
     onChange = null,
     diagnostics = null,
     showStandaloneSave = false,
+    collapsibleOnMobile = false,
 }) {
+    const [mobileExpanded, setMobileExpanded] = useState(!collapsibleOnMobile);
     const [localConfig, setLocalConfig] = useState(value || DEFAULT_BG_REMOVER_CONFIG);
     const [localDiagnostics, setLocalDiagnostics] = useState(diagnostics);
     const [loading, setLoading] = useState(!value && showStandaloneSave);
@@ -278,11 +281,20 @@ export default function BgRemoverSettingsCard({
 
     return (
         <div id="bg-remover-engines" className="bg-card-bg border border-card-border rounded-2xl overflow-hidden">
-            <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
+            <div
+                onClick={collapsibleOnMobile ? () => setMobileExpanded((prev) => !prev) : undefined}
+                className={`p-4 sm:p-6 flex items-center justify-between gap-3 sm:gap-4 ${
+                    collapsibleOnMobile
+                        ? `cursor-pointer sm:cursor-default sm:border-b sm:border-card-border ${
+                              mobileExpanded ? 'border-b border-card-border' : ''
+                          }`
+                        : 'border-b border-card-border flex-col sm:flex-row sm:items-center'
+                }`}
+            >
+                <div className="min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
                         <Sparkles className="w-5 h-5 text-blue-500 shrink-0" />
-                        <h2 className="text-lg font-bold text-foreground">
+                        <h2 className="text-base sm:text-lg font-bold text-foreground">
                             <span className="sm:hidden">Cutout Engines</span>
                             <span className="hidden sm:inline">Background Remover Cutout Engines</span>
                         </h2>
@@ -298,17 +310,30 @@ export default function BgRemoverSettingsCard({
                 {showStandaloneSave && (
                     <button
                         type="button"
-                        onClick={handleSaveStandalone}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleSaveStandalone();
+                        }}
                         disabled={saving}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/25 cursor-pointer disabled:opacity-50 shrink-0 transition-all"
+                        className={`${
+                            collapsibleOnMobile ? 'hidden sm:inline-flex' : 'inline-flex'
+                        } items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/25 cursor-pointer disabled:opacity-50 shrink-0 transition-all`}
                     >
                         <Save className="w-4 h-4" />
                         <span>{saving ? 'Saving...' : 'Save Engine Settings'}</span>
                     </button>
                 )}
+
+                {collapsibleOnMobile && (
+                    <ChevronDown
+                        className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                            mobileExpanded ? 'rotate-180' : ''
+                        }`}
+                    />
+                )}
             </div>
 
-            <div className="p-6">
+            <div className={`${collapsibleOnMobile && !mobileExpanded ? 'hidden' : 'block'} sm:block p-4 sm:p-6`}>
                 {/* 3 Engine Option Cards */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* Option 1: Browser AI */}

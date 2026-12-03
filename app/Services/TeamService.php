@@ -30,13 +30,23 @@ class TeamService
         $req = $request ?? request();
         $authToken = $req->cookie('auth_token') ?: session('auth_token');
         $teamMemberId = $req->cookie('team_member_id') ?: session('team_member_id');
+        $cookieSv = $req->cookie('auth_sv');
 
         if ($authToken === 'authenticated') {
+            $profile = ProfileSecurityService::getSuperAdminProfile();
+            $expectedSv = (int) ($profile['sessionVersion'] ?? 1);
+            if (($cookieSv !== null && (int) $cookieSv !== $expectedSv) || ($cookieSv === null && $expectedSv > 1)) {
+                return ['authenticated' => false, 'role' => null, 'permissions' => []];
+            }
             return [
                 'authenticated' => true,
                 'role' => 'super_admin',
-                'name' => 'Super Admin',
-                'email' => null,
+                'id' => 'super_admin',
+                'name' => $profile['name'],
+                'email' => $profile['email'],
+                'avatarPath' => $profile['avatarPath'],
+                'twoFactorEnabled' => (bool) ($profile['twoFactorEnabled'] ?? false),
+                'emailOtpEnabled' => (bool) ($profile['emailOtpEnabled'] ?? false),
                 'permissions' => ['*'],
             ];
         }
@@ -45,12 +55,19 @@ class TeamService
             try {
                 $member = TeamMember::find($teamMemberId);
                 if ($member && $member->isActive) {
+                    $expectedSv = max(1, (int) ($member->sessionVersion ?? 1));
+                    if (($cookieSv !== null && (int) $cookieSv !== $expectedSv) || ($cookieSv === null && $expectedSv > 1)) {
+                        return ['authenticated' => false, 'role' => null, 'permissions' => []];
+                    }
                     return [
                         'authenticated' => true,
                         'role' => 'team_member',
                         'id' => $member->id,
                         'name' => $member->name,
                         'email' => $member->email,
+                        'avatarPath' => $member->avatarPath,
+                        'twoFactorEnabled' => (bool) ($member->twoFactorEnabled ?? false),
+                        'emailOtpEnabled' => (bool) ($member->emailOtpEnabled ?? false),
                         'permissions' => is_array($member->permissions) ? $member->permissions : [],
                     ];
                 }
@@ -219,7 +236,7 @@ class TeamService
         );
     }
 
-    public static function sendDynamicMail(string $to, string $subject, string $html): array
+    public static function sendDynamicMail(string $to, string $subject, string $html, ?string $plainText = null): array
     {
         $smtp = self::getSmtpConfig();
         $host = trim((string) ($smtp['host'] ?? ''));
@@ -229,6 +246,7 @@ class TeamService
         if ($host === '') {
             return [
                 'sent' => false,
+                'success' => false,
                 'mode' => 'manual_only',
                 'error' => 'SMTP host is not configured',
             ];
@@ -238,6 +256,7 @@ class TeamService
         if ($hasAuth && $pass === '') {
             return [
                 'sent' => false,
+                'success' => false,
                 'mode' => 'manual_only',
                 'error' => 'SMTP password is required when a username is specified',
             ];
@@ -268,18 +287,31 @@ class TeamService
             if ($fromEmail === '') {
                 $fromEmail = $hasAuth ? $user : 'noreply@png101.local';
             }
-            $fromName = trim((string) ($smtp['fromName'] ?? '')) ?: 'Png101 Admin';
+            $fromName = trim((string) ($smtp['fromName'] ?? '')) ?: 'Png101';
 
-            Mail::mailer('dynamic_smtp')->html($html, function ($message) use ($fromEmail, $fromName, $to, $subject) {
+            $brand = EmailTemplateService::getBrandContext();
+            $replyTo = !empty($brand['supportEmail']) && filter_var($brand['supportEmail'], FILTER_VALIDATE_EMAIL)
+                ? $brand['supportEmail']
+                : $fromEmail;
+
+            $textBody = $plainText !== null && trim($plainText) !== ''
+                ? $plainText
+                : trim(preg_replace('/\n{3,}/', "\n\n", html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>', '</tr>'], "\n", $html)), ENT_QUOTES, 'UTF-8')));
+
+            Mail::mailer('dynamic_smtp')->send([], [], function ($message) use ($fromEmail, $fromName, $replyTo, $to, $subject, $html, $textBody) {
                 $message->from($fromEmail, $fromName)
+                    ->replyTo($replyTo, $fromName)
                     ->to($to)
-                    ->subject($subject);
+                    ->subject($subject)
+                    ->html($html)
+                    ->text($textBody);
             });
 
-            return ['sent' => true, 'mode' => 'smtp'];
+            return ['sent' => true, 'success' => true, 'mode' => 'smtp'];
         } catch (\Throwable $e) {
             return [
                 'sent' => false,
+                'success' => false,
                 'mode' => 'manual_only',
                 'error' => $e->getMessage(),
             ];
@@ -288,73 +320,20 @@ class TeamService
 
     public static function sendTestEmail(string $toEmail): array
     {
-        $smtp = self::getSmtpConfig();
-        $host = htmlspecialchars((string) ($smtp['host'] ?? ''), ENT_QUOTES, 'UTF-8');
-        $port = (int) ($smtp['port'] ?? 587);
-        $sentAt = htmlspecialchars(now()->toDateTimeString(), ENT_QUOTES, 'UTF-8');
-
-        $html = <<<HTML
-<div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 32px; border: 1px solid #1e293b;">
-    <h2 style="margin-top: 0; color: #10b981; font-size: 20px;">Png101 SMTP Test Successful</h2>
-    <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">
-        Your SMTP configuration is working properly and can deliver team invitations and notifications.
-    </p>
-    <div style="background: #1e293b; border-radius: 12px; padding: 16px; margin: 16px 0; border: 1px solid #334155; font-size: 13px; color: #cbd5e1;">
-        <div><strong>Host:</strong> {$host}:{$port}</div>
-        <div style="margin-top: 6px;"><strong>Timestamp:</strong> {$sentAt}</div>
-    </div>
-</div>
-HTML;
-
-        return self::sendDynamicMail($toEmail, 'Png101 SMTP Configuration Test', $html);
+        $tpl = EmailTemplateService::smtpTest();
+        return self::sendDynamicMail($toEmail, $tpl['subject'], $tpl['html'], $tpl['text']);
     }
 
     public static function sendTeamInviteEmail(array $params): array
     {
-        $name = htmlspecialchars($params['name'] ?: $params['email'], ENT_QUOTES, 'UTF-8');
-        $email = htmlspecialchars($params['email'], ENT_QUOTES, 'UTF-8');
-        $pass = htmlspecialchars($params['passwordPlain'], ENT_QUOTES, 'UTF-8');
-        $loginUrl = htmlspecialchars($params['loginUrl'], ENT_QUOTES, 'UTF-8');
+        $tpl = EmailTemplateService::teamInvite(
+            (string) ($params['name'] ?? $params['email'] ?? ''),
+            (string) ($params['email'] ?? ''),
+            (string) ($params['passwordPlain'] ?? ''),
+            (string) ($params['loginUrl'] ?? '')
+        );
 
-        $permMap = collect(self::PERMISSIONS)->pluck('label', 'key')->all();
-        $permListHtml = '';
-        foreach ($params['permissions'] as $key) {
-            $label = htmlspecialchars($permMap[$key] ?? $key, ENT_QUOTES, 'UTF-8');
-            $permListHtml .= "<li style=\"margin-bottom: 4px;\">{$label}</li>";
-        }
-
-        $html = <<<HTML
-<div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #0f172a; color: #f8fafc; border-radius: 16px; padding: 32px; border: 1px solid #1e293b;">
-    <h2 style="margin-top: 0; color: #3b82f6; font-size: 22px;">You've Been Invited to the Png101 Team</h2>
-    <p style="color: #cbd5e1; font-size: 14px; line-height: 1.6;">
-        Hi <strong>{$name}</strong>, the Super Admin has created a team account for you on Png101.
-        Use the credentials below to sign in to the Team Portal:
-    </p>
-    <div style="background: #1e293b; border-radius: 12px; padding: 20px; margin: 20px 0; border: 1px solid #334155;">
-        <p style="margin: 0 0 10px 0; font-size: 13px; color: #94a3b8;">
-            <strong style="color: #f8fafc;">Team Login URL:</strong><br/>
-            <a href="{$loginUrl}" style="color: #60a5fa; text-decoration: none;">{$loginUrl}</a>
-        </p>
-        <p style="margin: 0 0 10px 0; font-size: 13px; color: #94a3b8;">
-            <strong style="color: #f8fafc;">Email:</strong> <code style="color: #38bdf8;">{$email}</code>
-        </p>
-        <p style="margin: 0; font-size: 13px; color: #94a3b8;">
-            <strong style="color: #f8fafc;">Temporary Password:</strong> <code style="color: #34d399;">{$pass}</code>
-        </p>
-    </div>
-    <p style="color: #94a3b8; font-size: 12px; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em;">
-        Granted Permissions:
-    </p>
-    <ul style="color: #cbd5e1; font-size: 13px; padding-left: 20px; margin-top: 0;">{$permListHtml}</ul>
-    <div style="margin-top: 28px;">
-        <a href="{$loginUrl}" style="display: inline-block; background: #2563eb; color: #ffffff; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 10px; font-size: 14px;">
-            Log In to Team Dashboard →
-        </a>
-    </div>
-</div>
-HTML;
-
-        return self::sendDynamicMail($params['email'], 'Your Png101 Team Account Credentials', $html);
+        return self::sendDynamicMail((string) $params['email'], $tpl['subject'], $tpl['html'], $tpl['text']);
     }
 }
 
