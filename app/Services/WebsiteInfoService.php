@@ -26,6 +26,7 @@ class WebsiteInfoService
             'iconUrl' => '',
             'faviconUrl' => '',
             'iconGlowEnabled' => true,
+            'cookieConsentEnabled' => true,
         ];
     }
 
@@ -36,6 +37,7 @@ class WebsiteInfoService
             'iconUrl' => '',
             'faviconUrl' => '',
             'iconGlowEnabled' => true,
+            'cookieConsentEnabled' => true,
         ];
     }
 
@@ -79,6 +81,9 @@ class WebsiteInfoService
                 'iconGlowEnabled' => array_key_exists('iconGlowEnabled', $decoded)
                     ? (bool) $decoded['iconGlowEnabled']
                     : true,
+                'cookieConsentEnabled' => array_key_exists('cookieConsentEnabled', $decoded)
+                    ? (bool) $decoded['cookieConsentEnabled']
+                    : true,
             ];
         } catch (\Throwable) {
             return $defaults;
@@ -101,6 +106,9 @@ class WebsiteInfoService
             'iconGlowEnabled' => array_key_exists('iconGlowEnabled', $data)
                 ? (bool) $data['iconGlowEnabled']
                 : (bool) ($current['iconGlowEnabled'] ?? true),
+            'cookieConsentEnabled' => array_key_exists('cookieConsentEnabled', $data)
+                ? (bool) $data['cookieConsentEnabled']
+                : (bool) ($current['cookieConsentEnabled'] ?? true),
         ];
 
         Setting::updateOrCreate(

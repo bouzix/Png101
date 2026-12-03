@@ -57,6 +57,7 @@ export default function SettingsPage() {
         iconUrl: '',
         faviconUrl: '',
         iconGlowEnabled: true,
+        cookieConsentEnabled: true,
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -141,6 +142,7 @@ export default function SettingsPage() {
                     iconUrl: data.iconUrl || '',
                     faviconUrl: data.faviconUrl || '',
                     iconGlowEnabled: data.iconGlowEnabled !== false,
+                    cookieConsentEnabled: data.cookieConsentEnabled !== false,
                 });
                 if (typeof trashData.retentionDays === 'number') {
                     setRetentionDays(trashData.retentionDays);
@@ -718,6 +720,40 @@ export default function SettingsPage() {
                                 </div>
                             </div>
                             </div>
+                        </div>
+
+                        {/* Cookie Consent Banner Card */}
+                        <div className="bg-card-bg border border-card-border rounded-xl p-5 flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                                <h3 className="text-sm font-semibold text-foreground">Cookie Consent Banner</h3>
+                                <p className="text-xs text-foreground/55 mt-0.5 leading-relaxed">
+                                    Displays a responsive Accept / Decline cookie banner with Google Consent Mode v2 for Google Analytics &amp; AdSense. Turn off if you later enable AdSense&apos;s built-in CMP.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={formData.cookieConsentEnabled !== false}
+                                aria-label="Toggle Cookie Consent Banner"
+                                onClick={() => {
+                                    const nextVal = !(formData.cookieConsentEnabled !== false);
+                                    persistBrandFields(
+                                        { cookieConsentEnabled: nextVal },
+                                        nextVal ? 'Cookie consent banner enabled.' : 'Cookie consent banner disabled.'
+                                    );
+                                }}
+                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                                    formData.cookieConsentEnabled !== false
+                                        ? 'bg-primary-glow border-primary-glow'
+                                        : 'bg-card-header-bg border-card-border'
+                                }`}
+                            >
+                                <span
+                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                        formData.cookieConsentEnabled !== false ? 'translate-x-5' : 'translate-x-1'
+                                    }`}
+                                />
+                            </button>
                         </div>
 
                         {/* Contact & Support Emails Card */}

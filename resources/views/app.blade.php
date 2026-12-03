@@ -64,6 +64,28 @@
         })();
     </script>
 
+    @if(($websiteInfo['cookieConsentEnabled'] ?? true) && !request()->is('admin*'))
+    <script>
+        (function() {
+            try {
+                window.dataLayer = window.dataLayer || [];
+                window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); };
+                var consent = localStorage.getItem('png101_cookie_consent');
+                var granted = consent === 'accepted' ? 'granted' : 'denied';
+                window.gtag('consent', 'default', {
+                    ad_storage: granted,
+                    ad_user_data: granted,
+                    ad_personalization: granted,
+                    analytics_storage: granted,
+                    functionality_storage: 'granted',
+                    security_storage: 'granted',
+                    wait_for_update: 500
+                });
+            } catch(e) {}
+        })();
+    </script>
+    @endif
+
     {!! $codeInjection['headCode'] ?? '' !!}
 
     @viteReactRefresh

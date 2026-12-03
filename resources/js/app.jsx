@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import Footer from './components/Footer';
 import MobileBottomNav from './components/MobileBottomNav';
 import ScrollToTopButton from './components/ScrollToTopButton';
+import CookieConsentBanner from './components/CookieConsentBanner';
 import { UploadManagerProvider, FloatingUploadTracker, useUploadManager } from './components/admin/UploadManager';
 import { BulkEditProvider, GlobalBulkEditSidebar } from './components/admin/BulkEditSidebar';
 import { PersistentAdminLayout } from './Layouts/AdminLayout';
@@ -281,6 +282,9 @@ createInertiaApp({
                                 )}
                                 {isPublicFrontend && <ScrollToTopButton currentPath={currentUrl} />}
                                 {isPublicFrontend && <MobileBottomNav currentPath={currentUrl} />}
+                                {isPublicFrontend && (
+                                    <CookieConsentBanner enabled={websiteInfo?.cookieConsentEnabled !== false} />
+                                )}
                                 <GlobalBulkEditSidebar />
                                 <FloatingUploadTracker />
                                 {!isEditorRoute && <SmartToaster />}
