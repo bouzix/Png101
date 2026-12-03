@@ -35,13 +35,29 @@ class SearchService
         return $tokens;
     }
 
+    private static function hasTokenMatch(string $normalizedHaystack, string $token): bool
+    {
+        if ($normalizedHaystack === '' || $token === '') {
+            return false;
+        }
+        return str_contains(' ' . $normalizedHaystack, ' ' . $token);
+    }
+
+    private static function hasPhraseMatch(string $normalizedHaystack, string $normalizedPhrase): bool
+    {
+        if ($normalizedHaystack === '' || $normalizedPhrase === '') {
+            return false;
+        }
+        return str_contains(' ' . $normalizedHaystack . ' ', ' ' . $normalizedPhrase . ' ');
+    }
+
     private static function containsAllTokens(string $haystack, array $tokens): bool
     {
         if ($haystack === '' || empty($tokens)) {
             return false;
         }
         foreach ($tokens as $tok) {
-            if (!str_contains($haystack, $tok)) {
+            if (!self::hasTokenMatch($haystack, $tok)) {
                 return false;
             }
         }
@@ -94,7 +110,7 @@ class SearchService
         foreach ($tagNorms as $nt) {
             if ($nt === $normQ) {
                 $bestTagScore = max($bestTagScore, 1000);
-            } elseif (str_contains($nt, $normQ)) {
+            } elseif (self::hasPhraseMatch($nt, $normQ)) {
                 $bestTagScore = max($bestTagScore, 500);
             } elseif (self::containsAllTokens($nt, $tokens)) {
                 $bestTagScore = max($bestTagScore, 360);
@@ -108,7 +124,7 @@ class SearchService
         foreach ($tokens as $tok) {
             if (self::hasWholeWord($allTagsJoined, $tok)) {
                 $score += 35;
-            } elseif (str_contains($allTagsJoined, $tok)) {
+            } elseif (self::hasTokenMatch($allTagsJoined, $tok)) {
                 $score += 20;
             }
         }
@@ -117,7 +133,7 @@ class SearchService
         if ($nameNorm !== '') {
             if ($nameNorm === $normQ) {
                 $score += 320;
-            } elseif (str_contains($nameNorm, $normQ)) {
+            } elseif (self::hasPhraseMatch($nameNorm, $normQ)) {
                 $score += 220;
             } elseif (self::containsAllTokens($nameNorm, $tokens)) {
                 $score += 150;
@@ -125,7 +141,7 @@ class SearchService
             foreach ($tokens as $tok) {
                 if (self::hasWholeWord($nameNorm, $tok)) {
                     $score += 20;
-                } elseif (str_contains($nameNorm, $tok)) {
+                } elseif (self::hasTokenMatch($nameNorm, $tok)) {
                     $score += 10;
                 }
             }
@@ -133,13 +149,13 @@ class SearchService
 
         // 3. Alt Text
         if ($altNorm !== '') {
-            if (str_contains($altNorm, $normQ)) {
+            if (self::hasPhraseMatch($altNorm, $normQ)) {
                 $score += 110;
             } elseif (self::containsAllTokens($altNorm, $tokens)) {
                 $score += 75;
             }
             foreach ($tokens as $tok) {
-                if (str_contains($altNorm, $tok)) {
+                if (self::hasTokenMatch($altNorm, $tok)) {
                     $score += 8;
                 }
             }
@@ -147,13 +163,13 @@ class SearchService
 
         // 4. Description
         if ($descNorm !== '') {
-            if (str_contains($descNorm, $normQ)) {
+            if (self::hasPhraseMatch($descNorm, $normQ)) {
                 $score += 80;
             } elseif (self::containsAllTokens($descNorm, $tokens)) {
                 $score += 50;
             }
             foreach ($tokens as $tok) {
-                if (str_contains($descNorm, $tok)) {
+                if (self::hasTokenMatch($descNorm, $tok)) {
                     $score += 5;
                 }
             }
@@ -161,7 +177,7 @@ class SearchService
 
         // 5. Filename
         if ($fileNorm !== '') {
-            if (str_contains($fileNorm, $normQ)) {
+            if (self::hasPhraseMatch($fileNorm, $normQ)) {
                 $score += 45;
             } elseif (self::containsAllTokens($fileNorm, $tokens)) {
                 $score += 25;

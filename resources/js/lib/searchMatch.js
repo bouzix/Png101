@@ -20,9 +20,19 @@ export function tokenizeSearchQuery(normalizedQuery) {
     return out;
 }
 
+function hasTokenMatch(haystack, token) {
+    if (!haystack || !token) return false;
+    return ` ${haystack}`.includes(` ${token}`);
+}
+
+function hasPhraseMatch(haystack, phrase) {
+    if (!haystack || !phrase) return false;
+    return ` ${haystack} `.includes(` ${phrase} `);
+}
+
 function containsAllTokens(haystack, tokens) {
     if (!haystack || tokens.length === 0) return false;
-    return tokens.every((t) => haystack.includes(t));
+    return tokens.every((t) => hasTokenMatch(haystack, t));
 }
 
 function hasWholeWord(haystack, token) {
@@ -53,7 +63,7 @@ export function scoreImageMatch(img, rawQuery) {
     let bestTagScore = 0;
     for (const nt of tagNorms) {
         if (nt === normQ) bestTagScore = Math.max(bestTagScore, 1000);
-        else if (nt.includes(normQ)) bestTagScore = Math.max(bestTagScore, 500);
+        else if (hasPhraseMatch(nt, normQ)) bestTagScore = Math.max(bestTagScore, 500);
         else if (containsAllTokens(nt, tokens)) bestTagScore = Math.max(bestTagScore, 360);
     }
     if (bestTagScore === 0 && containsAllTokens(allTagsJoined, tokens)) {
@@ -63,37 +73,37 @@ export function scoreImageMatch(img, rawQuery) {
 
     for (const tok of tokens) {
         if (hasWholeWord(allTagsJoined, tok)) score += 35;
-        else if (allTagsJoined.includes(tok)) score += 20;
+        else if (hasTokenMatch(allTagsJoined, tok)) score += 20;
     }
 
     if (nameNorm) {
         if (nameNorm === normQ) score += 320;
-        else if (nameNorm.includes(normQ)) score += 220;
+        else if (hasPhraseMatch(nameNorm, normQ)) score += 220;
         else if (containsAllTokens(nameNorm, tokens)) score += 150;
         for (const tok of tokens) {
             if (hasWholeWord(nameNorm, tok)) score += 20;
-            else if (nameNorm.includes(tok)) score += 10;
+            else if (hasTokenMatch(nameNorm, tok)) score += 10;
         }
     }
 
     if (altNorm) {
-        if (altNorm.includes(normQ)) score += 110;
+        if (hasPhraseMatch(altNorm, normQ)) score += 110;
         else if (containsAllTokens(altNorm, tokens)) score += 75;
         for (const tok of tokens) {
-            if (altNorm.includes(tok)) score += 8;
+            if (hasTokenMatch(altNorm, tok)) score += 8;
         }
     }
 
     if (descNorm) {
-        if (descNorm.includes(normQ)) score += 80;
+        if (hasPhraseMatch(descNorm, normQ)) score += 80;
         else if (containsAllTokens(descNorm, tokens)) score += 50;
         for (const tok of tokens) {
-            if (descNorm.includes(tok)) score += 5;
+            if (hasTokenMatch(descNorm, tok)) score += 5;
         }
     }
 
     if (fileNorm) {
-        if (fileNorm.includes(normQ)) score += 45;
+        if (hasPhraseMatch(fileNorm, normQ)) score += 45;
         else if (containsAllTokens(fileNorm, tokens)) score += 25;
     }
 
