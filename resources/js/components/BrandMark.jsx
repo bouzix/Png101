@@ -78,7 +78,15 @@ export function BrandLogo({
         return (
             <div data-testid="brand-logo-custom" className={`inline-flex items-center ${className}`}>
                 {asHeading && <h1 className="sr-only">{resolvedName}</h1>}
-                <img src={logoUrl} alt={resolvedName} className={imgClass} />
+                <img
+                    src={logoUrl}
+                    alt={resolvedName}
+                    className={`${imgClass} ${
+                        size === 'header' || size === 'footer'
+                            ? 'scale-100 group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform'
+                            : ''
+                    }`}
+                />
             </div>
         );
     }
@@ -99,7 +107,7 @@ export function BrandLogo({
 
     const iconHoverClass =
         size === 'header' || size === 'footer'
-            ? `${glowEnabled ? 'group-hover:shadow-[0_0_22px_rgba(59,130,246,0.7)] ' : ''}group-hover:scale-105 transition-all duration-300`
+            ? `${glowEnabled ? 'group-hover:shadow-[0_0_22px_rgba(59,130,246,0.7)] ' : ''}scale-100 group-hover:scale-105 transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform`
             : '';
 
     const TitleTag = asHeading ? 'h1' : 'span';
