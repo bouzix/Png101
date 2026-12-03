@@ -99,11 +99,18 @@ class SearchService
         $allTagsJoined = implode(' ', $tagNorms);
 
         $combined = trim($allTagsJoined . ' ' . $nameNorm . ' ' . $altNorm . ' ' . $descNorm . ' ' . $fileNorm);
-        if (!self::containsAllTokens($combined, $tokens)) {
+        $matchedCount = 0;
+        foreach ($tokens as $tok) {
+            if (self::hasTokenMatch($combined, $tok)) {
+                $matchedCount++;
+            }
+        }
+        if ($matchedCount === 0) {
             return 0;
         }
 
-        $score = 20; // Base score for matching all tokens across fields
+        $allMatched = ($matchedCount === count($tokens));
+        $score = $allMatched ? 2000 : ($matchedCount * 200);
 
         // 1. Tags (highest priority)
         $bestTagScore = 0;
@@ -112,11 +119,19 @@ class SearchService
                 $bestTagScore = max($bestTagScore, 1000);
             } elseif (self::hasPhraseMatch($nt, $normQ)) {
                 $bestTagScore = max($bestTagScore, 500);
-            } elseif (self::containsAllTokens($nt, $tokens)) {
+            } elseif ($allMatched && self::containsAllTokens($nt, $tokens)) {
                 $bestTagScore = max($bestTagScore, 360);
+            } else {
+                foreach ($tokens as $tok) {
+                    if ($nt === $tok) {
+                        $bestTagScore = max($bestTagScore, 120);
+                    } elseif (self::hasWholeWord($nt, $tok)) {
+                        $bestTagScore = max($bestTagScore, 80);
+                    }
+                }
             }
         }
-        if ($bestTagScore === 0 && self::containsAllTokens($allTagsJoined, $tokens)) {
+        if ($allMatched && $bestTagScore < 300 && self::containsAllTokens($allTagsJoined, $tokens)) {
             $bestTagScore = 300;
         }
         $score += $bestTagScore;
@@ -135,7 +150,7 @@ class SearchService
                 $score += 320;
             } elseif (self::hasPhraseMatch($nameNorm, $normQ)) {
                 $score += 220;
-            } elseif (self::containsAllTokens($nameNorm, $tokens)) {
+            } elseif ($allMatched && self::containsAllTokens($nameNorm, $tokens)) {
                 $score += 150;
             }
             foreach ($tokens as $tok) {

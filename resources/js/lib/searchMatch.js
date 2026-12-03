@@ -56,17 +56,28 @@ export function scoreImageMatch(img, rawQuery) {
     const allTagsJoined = tagNorms.join(' ');
 
     const combined = `${allTagsJoined} ${nameNorm} ${altNorm} ${descNorm} ${fileNorm}`.trim();
-    if (!containsAllTokens(combined, tokens)) return 0;
+    let matchedCount = 0;
+    for (const tok of tokens) {
+        if (hasTokenMatch(combined, tok)) matchedCount += 1;
+    }
+    if (matchedCount === 0) return 0;
 
-    let score = 20;
+    const allMatched = matchedCount === tokens.length;
+    let score = allMatched ? 2000 : matchedCount * 200;
 
     let bestTagScore = 0;
     for (const nt of tagNorms) {
         if (nt === normQ) bestTagScore = Math.max(bestTagScore, 1000);
         else if (hasPhraseMatch(nt, normQ)) bestTagScore = Math.max(bestTagScore, 500);
-        else if (containsAllTokens(nt, tokens)) bestTagScore = Math.max(bestTagScore, 360);
+        else if (allMatched && containsAllTokens(nt, tokens)) bestTagScore = Math.max(bestTagScore, 360);
+        else {
+            for (const tok of tokens) {
+                if (nt === tok) bestTagScore = Math.max(bestTagScore, 120);
+                else if (hasWholeWord(nt, tok)) bestTagScore = Math.max(bestTagScore, 80);
+            }
+        }
     }
-    if (bestTagScore === 0 && containsAllTokens(allTagsJoined, tokens)) {
+    if (allMatched && bestTagScore < 300 && containsAllTokens(allTagsJoined, tokens)) {
         bestTagScore = 300;
     }
     score += bestTagScore;
@@ -79,7 +90,7 @@ export function scoreImageMatch(img, rawQuery) {
     if (nameNorm) {
         if (nameNorm === normQ) score += 320;
         else if (hasPhraseMatch(nameNorm, normQ)) score += 220;
-        else if (containsAllTokens(nameNorm, tokens)) score += 150;
+        else if (allMatched && containsAllTokens(nameNorm, tokens)) score += 150;
         for (const tok of tokens) {
             if (hasWholeWord(nameNorm, tok)) score += 20;
             else if (hasTokenMatch(nameNorm, tok)) score += 10;
