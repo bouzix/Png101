@@ -9,6 +9,7 @@ import Pagination from '@/components/ui/Pagination';
 import StudioSelect from '@/components/ui/StudioSelect';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatCard } from '@/components/ui/StatCard';
+import { filterAndRankImages } from '@/lib/searchMatch';
 import { toast } from 'sonner';
 import { CheckSquare, CheckCheck, Square, Trash2, Pencil, RotateCcw, AlertTriangle, FolderOpen, Image as ImageIcon, Search, X, Loader2 } from 'lucide-react';
 
@@ -126,17 +127,8 @@ export default function AdminFiles() {
     const currentDataset = viewMode === 'trash' ? trashedImages : images;
 
     const filteredImages = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        if (!q) return currentDataset;
-
-        return currentDataset.filter((img) => {
-            const nameMatch = (img.name || img.filename || '').toLowerCase().includes(q);
-            const filenameMatch = (img.filename || '').toLowerCase().includes(q);
-            const altMatch = (img.altText || '').toLowerCase().includes(q);
-            const descMatch = (img.description || '').toLowerCase().includes(q);
-            const tagMatch = Array.isArray(img.tags) && img.tags.some(t => String(t).toLowerCase().includes(q));
-            return nameMatch || filenameMatch || altMatch || descMatch || tagMatch;
-        });
+        if (!search.trim()) return currentDataset;
+        return filterAndRankImages(currentDataset, search);
     }, [currentDataset, search]);
 
     const totalPages = Math.max(1, Math.ceil(filteredImages.length / itemsPerPage));

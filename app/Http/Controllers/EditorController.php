@@ -274,36 +274,16 @@ class EditorController extends Controller
         }
 
         if ($q !== '') {
-            $qLower = strtolower($q);
             $all = $query->orderByDesc('createdAt')->get([
-                'id', 'name', 'filename', 'path', 'previewPath', 'thumbPath', 'width', 'height', 'tags', 'description', 'createdAt'
+                'id', 'name', 'filename', 'path', 'previewPath', 'thumbPath', 'width', 'height', 'tags', 'altText', 'description', 'createdAt'
             ]);
 
-            $matched = $all->filter(function ($img) use ($qLower) {
-                if ($img->name && str_contains(strtolower($img->name), $qLower)) {
-                    return true;
-                }
-                if ($img->filename && str_contains(strtolower($img->filename), $qLower)) {
-                    return true;
-                }
-                if ($img->description && str_contains(strtolower($img->description), $qLower)) {
-                    return true;
-                }
-                if (is_array($img->tags)) {
-                    foreach ($img->tags as $tag) {
-                        if (is_string($tag) && str_contains(strtolower($tag), $qLower)) {
-                            return true;
-                        }
-                    }
-                }
-                return false;
-            });
-
             $dlCounts = $this->getDownloadCountsMap();
-            if ($sort === 'popular') {
-                $matched = $matched->sortByDesc(fn ($img) => $dlCounts[$img->id] ?? 0);
-            }
-            $matched = $matched->values();
+            $matched = \App\Services\SearchService::filterAndRank(
+                $all,
+                $q,
+                $sort === 'popular' ? fn ($img) => $dlCounts[$img->id] ?? 0 : null
+            );
             $total = $matched->count();
             $slice = $matched->slice($offset, $limit)->values();
 

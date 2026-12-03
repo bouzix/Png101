@@ -157,25 +157,10 @@ class ImageApiController extends Controller
             if ($paginated) {
                 $pageSize = $limit ?: 30;
                 if ($qParam !== '') {
-                    $qLower = strtolower($qParam);
                     $allMatching = $query->orderByDesc('createdAt')
-                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'altText', 'description', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
-                    $filtered = $allMatching->filter(function ($img) use ($qLower) {
-                        if ($img->name && str_contains(strtolower($img->name), $qLower)) {
-                            return true;
-                        }
-                        if ($img->filename && str_contains(strtolower($img->filename), $qLower)) {
-                            return true;
-                        }
-                        $tags = is_array($img->tags) ? $img->tags : [];
-                        foreach ($tags as $t) {
-                            if (is_string($t) && str_contains(strtolower($t), $qLower)) {
-                                return true;
-                            }
-                        }
-                        return false;
-                    })->values();
+                    $filtered = \App\Services\SearchService::filterAndRank($allMatching, $qParam);
 
                     $total = $filtered->count();
                     $images = $filtered->slice($offset, $pageSize)->values();
@@ -809,10 +794,20 @@ class ImageApiController extends Controller
             });
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('filename', 'like', "%{$search}%");
-            });
+            $all = $query->orderByDesc('createdAt')->get();
+            $ranked = \App\Services\SearchService::filterAndRank($all, $search);
+            $total = $ranked->count();
+            $totalPages = max(1, (int) ceil($total / $limit));
+            $page = min($page, $totalPages);
+            $images = $ranked->slice(($page - 1) * $limit, $limit)->values();
+
+            return response()->json([
+                'images' => $images,
+                'total' => $total,
+                'page' => $page,
+                'totalPages' => $totalPages,
+                'limit' => $limit,
+            ]);
         }
 
         $total = $query->count();
