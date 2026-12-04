@@ -8,6 +8,7 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CollectionApiController;
 use App\Http\Controllers\EditorAdminController;
 use App\Http\Controllers\EditorController;
+use App\Http\Controllers\GoogleSearchConsoleController;
 use App\Http\Controllers\ImageApiController;
 use App\Http\Controllers\PasskeyController;
 use App\Http\Controllers\ProfileController;
@@ -100,6 +101,12 @@ Route::middleware(['admin.auth'])->prefix('admin/dashboard')->group(function () 
     Route::get('/settings/team', [AdminController::class, 'settingsTeam'])->name('admin.settings.team');
     Route::get('/settings/website-info', [AdminController::class, 'websiteInfo'])->name('admin.settings.website-info');
     Route::get('/settings/update-app', [AdminController::class, 'updateApp'])->name('admin.settings.update-app');
+});
+
+// Google Search Console OAuth 2.0 Redirects
+Route::middleware(['admin.auth'])->group(function () {
+    Route::get('/admin/gsc/connect', [GoogleSearchConsoleController::class, 'connect'])->name('admin.gsc.connect');
+    Route::get('/admin/gsc/callback', [GoogleSearchConsoleController::class, 'callback'])->name('admin.gsc.callback');
 });
 
 // API Routes
@@ -199,6 +206,12 @@ Route::prefix('api')->group(function () {
         Route::get('/analytics/downloads', [AnalyticsController::class, 'downloads']);
         Route::get('/analytics/countries', [AnalyticsController::class, 'countries']);
         Route::get('/analytics/image/{id}', [AnalyticsController::class, 'imageDetail']);
+
+        // Google Search Console API
+        Route::get('/analytics/gsc/status', [GoogleSearchConsoleController::class, 'status']);
+        Route::post('/analytics/gsc/credentials', [GoogleSearchConsoleController::class, 'saveCredentials']);
+        Route::post('/analytics/gsc/disconnect', [GoogleSearchConsoleController::class, 'disconnect']);
+        Route::get('/analytics/gsc/data', [GoogleSearchConsoleController::class, 'data']);
 
         // Admin Settings & Tools
         Route::get('/admin/settings', [AdminController::class, 'getSettings']);

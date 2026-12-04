@@ -42,6 +42,7 @@ import { StatCard } from '../../components/ui/StatCard';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { CountryFlag } from '../../components/ui/CountryFlag';
 import { FilterSidebar } from '../../components/admin/analytics/FilterSidebar';
+import { GoogleSearchConsoleSection } from '../../components/admin/analytics/GoogleSearchConsoleSection';
 import Pagination from '../../components/ui/Pagination';
 import ResponsiveTableWrapper from '../../components/admin/ResponsiveTableWrapper';
 
@@ -1326,6 +1327,11 @@ export default function AnalyticsPage() {
                             )}
                         </GlassCard>
                     </div>
+                </div>
+
+                {/* Dedicated Google Search Console Section */}
+                <div className="pt-2">
+                    <GoogleSearchConsoleSection />
                 </div>
             </div>
 
