@@ -2283,40 +2283,38 @@ export function GlobalBulkEditSidebar() {
                                                         )}
                                                     </button>
 
-                                                    {/* Lightbulb AI Hints Button (Bottom-Right of Preview Box — appears after initial metadata populates) */}
-                                                    {hasPopulatedMeta && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setActiveHintPopupId((prev) =>
-                                                                    prev === data.id ? null : data.id
-                                                                )
-                                                            }
-                                                            title={
-                                                                itemHints.length > 0
-                                                                    ? `AI Hints (${itemHints.length}) — Click to edit hints`
-                                                                    : 'Give AI hints if metadata is inaccurate'
-                                                            }
-                                                            aria-label="AI Hints"
-                                                            className={`group absolute -right-2 -bottom-2 p-2 rounded-full shadow-lg transition-all hover:scale-110 flex items-center justify-center cursor-pointer animate-in zoom-in-90 fade-in duration-200 ${
-                                                                isHintPopupOpen || itemHints.length > 0
-                                                                    ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/30 ring-2 ring-amber-300/60'
-                                                                    : 'bg-card-bg/95 hover:bg-amber-500/20 border border-amber-500/50 text-amber-400 shadow-black/30'
-                                                            }`}
-                                                        >
-                                                            <Lightbulb className="w-4 h-4" />
-                                                            {itemHints.length > 0 && (
-                                                                <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-slate-950 text-amber-400 border border-amber-400/60 text-[9px] font-extrabold flex items-center justify-center">
-                                                                    {itemHints.length}
-                                                                </span>
-                                                            )}
-                                                            <span className="pointer-events-none absolute -bottom-8 right-0 px-2 py-1 rounded-md bg-slate-900 text-white text-[10px] font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-lg border border-white/10 z-30">
-                                                                {itemHints.length > 0
-                                                                    ? `AI Hints (${itemHints.length})`
-                                                                    : 'Add AI Hints'}
+                                                    {/* Lightbulb AI Hints Button (Bottom-Right of Preview Box — always visible) */}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setActiveHintPopupId((prev) =>
+                                                                prev === data.id ? null : data.id
+                                                            )
+                                                        }
+                                                        title={
+                                                            itemHints.length > 0
+                                                                ? `AI Hints (${itemHints.length}) — Click to edit hints`
+                                                                : 'Add AI hints before or after generating metadata'
+                                                        }
+                                                        aria-label="AI Hints"
+                                                        className={`group absolute -right-2 -bottom-2 p-2 rounded-full shadow-lg transition-all hover:scale-110 flex items-center justify-center cursor-pointer animate-in zoom-in-90 fade-in duration-200 ${
+                                                            isHintPopupOpen || itemHints.length > 0
+                                                                ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 shadow-amber-500/30 ring-2 ring-amber-300/60'
+                                                                : 'bg-card-bg/95 hover:bg-amber-500/20 border border-amber-500/50 text-amber-400 shadow-black/30'
+                                                        }`}
+                                                    >
+                                                        <Lightbulb className="w-4 h-4" />
+                                                        {itemHints.length > 0 && (
+                                                            <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-slate-950 text-amber-400 border border-amber-400/60 text-[9px] font-extrabold flex items-center justify-center">
+                                                                {itemHints.length}
                                                             </span>
-                                                        </button>
-                                                    )}
+                                                        )}
+                                                        <span className="pointer-events-none absolute -bottom-8 right-0 px-2 py-1 rounded-md bg-slate-900 text-white text-[10px] font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity shadow-lg border border-white/10 z-30">
+                                                            {itemHints.length > 0
+                                                                ? `AI Hints (${itemHints.length})`
+                                                                : 'Add AI Hints'}
+                                                        </span>
+                                                    </button>
                                                 </div>
 
                                                 {/* Mode Indicator & Quick Switch Pills */}
