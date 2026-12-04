@@ -30,6 +30,7 @@ import {
     Pipette,
     KeyRound,
     Power,
+    Zap,
 } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import StudioSelect from '../ui/StudioSelect';
@@ -3444,25 +3445,25 @@ export function GlobalBulkEditSidebar() {
 
                                                 {keyItem.isActive ? (
                                                     <span
-                                                        title="Active API Key"
-                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-xs font-bold shrink-0"
+                                                        title="Active in Production"
+                                                        aria-label="Active in Production"
+                                                        className="inline-flex items-center justify-center p-2 rounded-xl bg-emerald-500/10 text-emerald-400 cursor-default shrink-0"
                                                     >
-                                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                                        <span>Active</span>
+                                                        <CheckCircle2 className="w-4 h-4 shrink-0" />
                                                     </span>
                                                 ) : (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleActivateApiKey(keyItem)}
                                                         disabled={Boolean(activatingKeyId)}
-                                                        title={`Activate ${keyItem.name}`}
+                                                        title={isActivating ? 'Activating...' : `Activate ${keyItem.name}`}
                                                         aria-label={`Activate ${keyItem.name}`}
-                                                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-card-header-bg hover:bg-emerald-500/15 text-foreground/60 hover:text-emerald-400 border border-card-border hover:border-emerald-500/30 transition-all disabled:opacity-50 cursor-pointer shrink-0"
+                                                        className="inline-flex items-center justify-center p-2 rounded-xl text-foreground/60 hover:text-primary-glow hover:bg-primary-glow/10 transition-all disabled:opacity-50 cursor-pointer shrink-0"
                                                     >
                                                         {isActivating ? (
-                                                            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                                            <Loader2 className="w-4 h-4 animate-spin text-primary-glow shrink-0" />
                                                         ) : (
-                                                            <Power className="w-3.5 h-3.5 shrink-0" />
+                                                            <Zap className="w-4 h-4 shrink-0" />
                                                         )}
                                                     </button>
                                                 )}

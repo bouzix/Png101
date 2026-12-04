@@ -65,6 +65,7 @@ const BREAKPOINT_CARDS = [
         label: 'Desktop (1280px+)',
         shortLabel: 'Desktop',
         widthHint: '100%',
+        virtualWidth: 1280,
         icon: Monitor,
         cardsField: 'cardsDesktop',
         stepField: 'stepDesktop',
@@ -77,6 +78,7 @@ const BREAKPOINT_CARDS = [
         label: 'Laptop (1024px–1279px)',
         shortLabel: 'Laptop (1024px)',
         widthHint: '1024px',
+        virtualWidth: 1024,
         icon: Laptop,
         cardsField: 'cardsLaptop',
         stepField: 'stepLaptop',
@@ -89,6 +91,7 @@ const BREAKPOINT_CARDS = [
         label: 'Tablet (768px–1023px)',
         shortLabel: 'Tablet (768px)',
         widthHint: '768px',
+        virtualWidth: 768,
         icon: Tablet,
         cardsField: 'cardsTablet',
         stepField: 'stepTablet',
@@ -101,6 +104,7 @@ const BREAKPOINT_CARDS = [
         label: 'Small Tablet (640px–767px)',
         shortLabel: 'Small Tablet (640px)',
         widthHint: '640px',
+        virtualWidth: 640,
         icon: Tablet,
         cardsField: 'cardsSmallTablet',
         stepField: 'stepSmallTablet',
@@ -113,6 +117,7 @@ const BREAKPOINT_CARDS = [
         label: 'Mobile (< 640px)',
         shortLabel: 'Mobile (390px)',
         widthHint: '390px',
+        virtualWidth: 390,
         icon: Smartphone,
         cardsField: 'cardsMobile',
         stepField: 'stepMobile',
@@ -338,6 +343,16 @@ function DraggableMiniColorPicker({ label, value, fallback = '#0f172a', onChange
     );
 }
 
+function detectCurrentViewportBreakpoint() {
+    if (typeof window === 'undefined') return 'desktop';
+    const w = window.innerWidth;
+    if (w >= 1280) return 'desktop';
+    if (w >= 1024) return 'laptop';
+    if (w >= 768) return 'tablet';
+    if (w >= 640) return 'small_tablet';
+    return 'mobile';
+}
+
 export default function AdminSliderSettings({ initialSliders = {} }) {
     const [sliders, setSliders] = useState(() => ({
         related_collections: {
@@ -360,23 +375,86 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
     }));
     const [activeKey, setActiveKey] = useState('related_collections');
     const [saving, setSaving] = useState(false);
-    const [previewViewport, setPreviewViewport] = useState('desktop');
+    const [previewViewport, setPreviewViewport] = useState(() => detectCurrentViewportBreakpoint());
     const [isRegistryMinimized, setIsRegistryMinimized] = useState(true);
     const [isTestingGroundSticky, setIsTestingGroundSticky] = useState(false);
+
+    const previewStageRef = useRef(null);
+    const previewInnerRef = useRef(null);
+    const registryScrollRef = useRef(null);
+    const [stageWidth, setStageWidth] = useState(0);
+    const [innerHeight, setInnerHeight] = useState(0);
+    const [registryScrollState, setRegistryScrollState] = useState({ left: false, right: false });
+
+    const updateRegistryScrollState = () => {
+        const el = registryScrollRef.current;
+        if (!el) {
+            setRegistryScrollState({ left: false, right: false });
+            return;
+        }
+        setRegistryScrollState({
+            left: el.scrollLeft > 2,
+            right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2,
+        });
+    };
+
+    useEffect(() => {
+        if (isRegistryMinimized) return;
+        const el = registryScrollRef.current;
+        if (!el) return;
+        updateRegistryScrollState();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', updateRegistryScrollState);
+            return () => window.removeEventListener('resize', updateRegistryScrollState);
+        }
+        const ro = new ResizeObserver(updateRegistryScrollState);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [isRegistryMinimized, sliders]);
+
+    useEffect(() => {
+        const stageEl = previewStageRef.current;
+        if (!stageEl || typeof ResizeObserver === 'undefined') return;
+        const update = () => setStageWidth(stageEl.clientWidth);
+        update();
+        const ro = new ResizeObserver(update);
+        ro.observe(stageEl);
+        return () => ro.disconnect();
+    }, []);
+
+    useEffect(() => {
+        const innerEl = previewInnerRef.current;
+        if (!innerEl || typeof ResizeObserver === 'undefined') return;
+        const update = () => setInnerHeight(innerEl.offsetHeight);
+        update();
+        const ro = new ResizeObserver(update);
+        ro.observe(innerEl);
+        return () => ro.disconnect();
+    }, [activeKey, previewViewport]);
     const testingGroundRef = useRef(null);
+    const testingGroundSentinelRef = useRef(null);
     const [realCollections, setRealCollections] = useState([]);
 
     useEffect(() => {
+        const el = testingGroundRef.current;
+        if (!el) return;
+        const scrollRoot = el.closest('main') || window;
         const checkSticky = () => {
-            const el = testingGroundRef.current;
-            if (!el) return;
-            const rect = el.getBoundingClientRect();
-            setIsTestingGroundSticky(rect.top <= 18 && window.scrollY > 10);
+            const sentinel = testingGroundSentinelRef.current;
+            if (!sentinel) return;
+            const rootTop =
+                scrollRoot instanceof HTMLElement
+                    ? scrollRoot.getBoundingClientRect().top
+                    : 0;
+            const sentinelRect = sentinel.getBoundingClientRect();
+            setIsTestingGroundSticky(sentinelRect.top < rootTop + 16);
         };
         checkSticky();
+        scrollRoot.addEventListener('scroll', checkSticky, { passive: true });
         window.addEventListener('scroll', checkSticky, { passive: true });
         window.addEventListener('resize', checkSticky, { passive: true });
         return () => {
+            scrollRoot.removeEventListener('scroll', checkSticky);
             window.removeEventListener('scroll', checkSticky);
             window.removeEventListener('resize', checkSticky);
         };
@@ -498,26 +576,22 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
 
             <div className="space-y-6 pb-20">
                 {/* Page Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
-                            <SlidersHorizontal className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                            <span>Sliders &amp; Carousels</span>
-                        </h1>
-                        <p className="hidden xl:block text-sm text-foreground/60 mt-1">
-                            Configure visible cards per screen size, per-device auto-scroll steps, side chevron button placement/size, and test everything live below.
-                        </p>
-                    </div>
+                <div className="flex items-center justify-between gap-3">
+                    <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <SlidersHorizontal className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
+                        <span className="sm:hidden truncate">Sliders</span>
+                        <span className="hidden sm:inline truncate">Sliders &amp; Carousels</span>
+                    </h1>
 
-                    <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                    <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                         <button
                             type="button"
                             onClick={handleResetDefaults}
                             title="Reset Defaults"
-                            className="h-8 px-2.5 sm:px-3 rounded-lg bg-card-bg hover:text-primary-glow text-xs font-bold text-foreground/80 shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                            aria-label="Reset Defaults"
+                            className="h-8 w-8 sm:w-auto sm:px-3 rounded-lg bg-card-bg hover:text-primary-glow text-xs font-bold text-foreground/80 shadow-sm inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                         >
                             <RotateCcw className="w-3.5 h-3.5" />
-                            <span className="sm:hidden">Reset</span>
                             <span className="hidden sm:inline">Reset Defaults</span>
                         </button>
 
@@ -526,14 +600,14 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                             onClick={handleSave}
                             disabled={saving}
                             title="Save Slider Settings"
-                            className="h-8 px-3 sm:px-3.5 rounded-lg bg-primary-glow hover:bg-blue-500 text-white text-xs font-bold shadow-sm inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                            aria-label="Save Slider Settings"
+                            className="h-8 w-8 sm:w-auto sm:px-3.5 rounded-lg bg-primary-glow hover:bg-blue-500 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                         >
                             {saving ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
                                 <Save className="w-3.5 h-3.5" />
                             )}
-                            <span className="sm:hidden">{saving ? '...' : 'Save'}</span>
                             <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save Slider Settings'}</span>
                         </button>
                     </div>
@@ -551,23 +625,30 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                 setIsRegistryMinimized((prev) => !prev);
                             }
                         }}
-                        className="flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none"
+                        className="flex flex-nowrap items-center justify-between gap-2 cursor-pointer select-none"
                     >
-                        <div className="flex items-center gap-2.5">
-                            <span className="text-xs font-bold uppercase tracking-wider text-foreground/60">
-                                Registered Sliders ({sliderKeys.length})
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-glow/10 text-primary-glow border border-primary-glow/25">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-xs font-bold uppercase tracking-wider text-foreground/60 shrink-0">
                                 <span
-                                    className={`w-2 h-2 rounded-full ${
+                                    title={`Registered Sliders (${sliderKeys.length})`}
+                                    className="sm:hidden inline-flex items-center gap-1 text-foreground/75"
+                                >
+                                    <Layers className="w-3.5 h-3.5 text-primary-glow" />
+                                    <span>{sliderKeys.length}</span>
+                                </span>
+                                <span className="hidden sm:inline">Registered Sliders ({sliderKeys.length})</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-glow/10 text-primary-glow border border-primary-glow/25 min-w-0">
+                                <span
+                                    className={`w-2 h-2 rounded-full shrink-0 ${
                                         activeSlider.enabled ? 'bg-emerald-400' : 'bg-slate-500'
                                     }`}
                                 />
-                                <span>{activeSlider.name}</span>
+                                <span className="truncate">{activeSlider.name}</span>
                             </span>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                             <span className="text-[11px] text-foreground/45 hidden sm:inline">
                                 {isRegistryMinimized ? 'Click to expand' : 'Click to minimize'}
                             </span>
@@ -584,50 +665,77 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                 }
                                 className="w-7 h-7 rounded-lg bg-background border border-card-border flex items-center justify-center text-foreground/65 hover:text-foreground transition-colors cursor-pointer"
                             >
-                                {isRegistryMinimized ? (
-                                    <ChevronDown className="w-4 h-4" />
-                                ) : (
-                                    <ChevronUp className="w-4 h-4" />
-                                )}
+                                <ChevronDown
+                                    className={`w-4 h-4 transition-transform duration-300 ${
+                                        isRegistryMinimized ? 'rotate-0' : 'rotate-180'
+                                    }`}
+                                />
                             </button>
                         </div>
                     </div>
 
-                    {!isRegistryMinimized && (
-                        <div className="flex flex-wrap gap-2 pt-3.5 mt-3 border-t border-card-border animate-in fade-in duration-150">
-                            {sliderKeys.map((key) => {
-                                const item = sliders[key];
-                                const isActive = key === activeKey;
-                                return (
-                                    <button
-                                        key={key}
-                                        type="button"
-                                        onClick={() => setActiveKey(key)}
-                                        className={`px-4 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
-                                            isActive
-                                                ? 'bg-primary-glow/10 border-primary-glow text-foreground shadow-sm'
-                                                : 'bg-background border-card-border text-foreground/70 hover:text-foreground hover:border-primary-glow/40'
-                                        }`}
-                                    >
-                                        <div
-                                            className={`w-2.5 h-2.5 rounded-full ${
-                                                item.enabled ? 'bg-emerald-400' : 'bg-slate-500'
-                                            }`}
-                                        />
-                                        <div>
-                                            <div className="text-xs font-bold">{item.name}</div>
-                                            <div className="text-[10px] text-foreground/50">
-                                                {item.location}
-                                            </div>
-                                        </div>
-                                    </button>
-                                );
-                            })}
+                    <div
+                        className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                            isRegistryMinimized
+                                ? 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                                : 'grid-rows-[1fr] opacity-100'
+                        }`}
+                    >
+                        <div className="overflow-hidden">
+                            <div className="relative pt-3.5 mt-3 border-t border-card-border">
+                                <div
+                                    aria-hidden="true"
+                                    className={`pointer-events-none absolute top-3.5 bottom-1 left-0 w-10 bg-gradient-to-r from-primary-glow/40 via-primary-glow/15 to-transparent z-10 rounded-l-xl transition-opacity duration-200 ${
+                                        registryScrollState.left ? 'opacity-100' : 'opacity-0'
+                                    }`}
+                                />
+                                <div
+                                    aria-hidden="true"
+                                    className={`pointer-events-none absolute top-3.5 bottom-1 right-0 w-10 bg-gradient-to-l from-primary-glow/40 via-primary-glow/15 to-transparent z-10 rounded-r-xl transition-opacity duration-200 ${
+                                        registryScrollState.right ? 'opacity-100' : 'opacity-0'
+                                    }`}
+                                />
+                                <div
+                                    ref={registryScrollRef}
+                                    onScroll={updateRegistryScrollState}
+                                    className="flex flex-nowrap items-stretch gap-2.5 overflow-x-auto pb-1"
+                                >
+                                    {sliderKeys.map((key) => {
+                                        const item = sliders[key];
+                                        const isActive = key === activeKey;
+                                        return (
+                                            <button
+                                                key={key}
+                                                type="button"
+                                                onClick={() => setActiveKey(key)}
+                                                className={`px-4 py-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 shrink-0 whitespace-nowrap ${
+                                                    isActive
+                                                        ? 'bg-primary-glow/10 border-primary-glow text-foreground shadow-sm'
+                                                        : 'bg-background border-card-border text-foreground/70 hover:text-foreground hover:border-primary-glow/40'
+                                                }`}
+                                            >
+                                                <div
+                                                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                                                        item.enabled ? 'bg-emerald-400' : 'bg-slate-500'
+                                                    }`}
+                                                />
+                                                <div>
+                                                    <div className="text-xs font-bold">{item.name}</div>
+                                                    <div className="text-[10px] text-foreground/50">
+                                                        {item.location}
+                                                    </div>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
                         </div>
-                    )}
+                    </div>
                 </div>
 
                 {/* Interactive Multi-Viewport Live Testing Ground (Sticky with scroll-activated shadow) */}
+                <div ref={testingGroundSentinelRef} className="h-0 -mb-6" aria-hidden="true" />
                 <div
                     ref={testingGroundRef}
                     className={`sticky top-4 z-30 bg-card-bg/95 backdrop-blur-md border border-card-border rounded-xl p-5 space-y-4 transition-shadow duration-200 ${
@@ -637,21 +745,20 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-card-border pb-3.5">
                         <div>
                             <div className="flex items-center gap-2">
-                                <Sparkles className="w-4 h-4 text-primary-glow" />
+                                <Sparkles className="w-4 h-4 text-primary-glow shrink-0" />
                                 <h3 className="text-base font-bold text-foreground">
-                                    Interactive Live Slider Testing Ground
+                                    <span className="sm:hidden">Live Slider Testing</span>
+                                    <span className="hidden sm:inline lg:hidden">Live Slider Testing Ground</span>
+                                    <span className="hidden lg:inline">Interactive Live Slider Testing Ground</span>
                                 </h3>
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
                                     Live Sandbox
                                 </span>
                             </div>
-                            <p className="text-xs text-foreground/55 mt-0.5">
-                                Test auto-scrolling, drag physics, exact card-index snapping, and side chevron button placement across different screen sizes before saving.
-                            </p>
                         </div>
 
                         {/* Viewport Simulator Switcher Buttons (Icons Only with Tooltip, Coherent Toolbar Style) */}
-                        <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start md:self-auto">
+                        <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl w-full md:w-auto">
                             {BREAKPOINT_CARDS.map((bp) => {
                                 const Icon = bp.icon;
                                 const isSelected = previewViewport === bp.id;
@@ -664,7 +771,7 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                         onClick={() => setPreviewViewport(bp.id)}
                                         title={`${bp.label} — ${count} visible cards, ${step} step`}
                                         aria-label={bp.label}
-                                        className={`w-7 h-7 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
+                                        className={`flex-1 md:flex-none md:w-7 h-7 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
                                             isSelected
                                                 ? 'bg-primary-glow text-white shadow-sm'
                                                 : 'bg-card-bg text-foreground/65 hover:text-primary-glow shadow-sm'
@@ -684,57 +791,87 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                     </div>
 
                     {/* Simulated Viewport Container */}
-                    <div className="w-full bg-background/60 border border-dashed border-card-border rounded-2xl p-6 flex flex-col items-center overflow-x-auto">
-                        <div className="text-[11px] font-mono text-foreground/50 mb-3 flex items-center gap-2">
-                            <span>Simulating:</span>
-                            <strong className="text-primary-glow">{activeBpMeta.label}</strong>
-                            <span>·</span>
-                            <span>
-                                {activeSlider[activeBpMeta.cardsField]} visible cards, advancing by{' '}
-                                {activeSlider[activeBpMeta.stepField] || 1} per tick
-                            </span>
-                        </div>
+                    {(() => {
+                        const targetVirtualWidth =
+                            activeKey === 'part_of_collections' && previewViewport !== 'mobile'
+                                ? 384
+                                : activeBpMeta.virtualWidth || 1280;
+                        const availableStageWidth = Math.max(240, stageWidth);
+                        const previewScale =
+                            stageWidth > 0 && targetVirtualWidth > availableStageWidth
+                                ? availableStageWidth / targetVirtualWidth
+                                : 1;
+                        const scaledWidth = Math.round(targetVirtualWidth * previewScale);
+                        const scaledHeight = innerHeight > 0 ? Math.ceil(innerHeight * previewScale) : undefined;
 
-                        <div
-                            style={{
-                                width: '100%',
-                                maxWidth:
-                                    activeKey === 'part_of_collections' && previewViewport !== 'mobile'
-                                        ? '384px'
-                                        : activeBpMeta.widthHint,
-                                transition: 'max-width 300ms cubic-bezier(0.22, 1, 0.36, 1)',
-                            }}
-                            className="px-4"
-                        >
-                            {activeKey === 'part_of_collections' ? (
-                                <div className="bg-card-bg border border-card-border rounded-xl shadow-lg">
-                                    <div className="bg-slate-100 dark:bg-card-header-bg px-4 py-3 border-b border-card-border rounded-t-xl flex items-center justify-between">
-                                        <span className="font-semibold text-foreground text-sm">Part of Collections</span>
-                                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500">
-                                            {previewCollections.length}
+                        return (
+                            <div className="w-full bg-background/60 border border-dashed border-card-border rounded-2xl p-4 sm:p-6 flex flex-col items-center overflow-hidden">
+                                <div className="hidden lg:flex text-[11px] font-mono text-foreground/50 mb-3 flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
+                                    <span>Simulating:</span>
+                                    <strong className="text-primary-glow">{activeBpMeta.label}</strong>
+                                    <span>·</span>
+                                    <span>
+                                        {activeSlider[activeBpMeta.cardsField]} visible cards, advancing by{' '}
+                                        {activeSlider[activeBpMeta.stepField] || 1} per tick
+                                    </span>
+                                    {previewScale < 0.99 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-primary-glow/10 text-primary-glow border border-primary-glow/20 text-[10px]">
+                                            {Math.round(previewScale * 100)}% scale
                                         </span>
-                                    </div>
-                                    <div className="px-4 py-3.5">
-                                        <CollectionCarouselSlider
-                                            collections={previewCollections}
-                                            sliderConfig={activeSlider}
-                                            variant="part_of_collections"
-                                            forcedViewport={previewViewport}
-                                            isPreview={true}
-                                            hideHeader={true}
-                                        />
+                                    )}
+                                </div>
+
+                                <div ref={previewStageRef} className="w-full flex justify-center">
+                                    <div
+                                        style={{
+                                            width: `${scaledWidth}px`,
+                                            height: scaledHeight ? `${scaledHeight}px` : 'auto',
+                                            position: 'relative',
+                                            overflow: 'visible',
+                                        }}
+                                    >
+                                        <div
+                                            ref={previewInnerRef}
+                                            style={{
+                                                width: `${targetVirtualWidth}px`,
+                                                transform: previewScale < 1 ? `scale(${previewScale})` : 'none',
+                                                transformOrigin: 'top left',
+                                            }}
+                                            className="px-4"
+                                        >
+                                            {activeKey === 'part_of_collections' ? (
+                                                <div className="bg-card-bg border border-card-border rounded-xl shadow-lg">
+                                                    <div className="bg-slate-100 dark:bg-card-header-bg px-4 py-3 border-b border-card-border rounded-t-xl flex items-center justify-between">
+                                                        <span className="font-semibold text-foreground text-sm">Part of Collections</span>
+                                                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-500">
+                                                            {previewCollections.length}
+                                                        </span>
+                                                    </div>
+                                                    <div className="px-4 py-3.5">
+                                                        <CollectionCarouselSlider
+                                                            collections={previewCollections}
+                                                            sliderConfig={activeSlider}
+                                                            variant="part_of_collections"
+                                                            forcedViewport={previewViewport}
+                                                            isPreview={true}
+                                                            hideHeader={true}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <CollectionCarouselSlider
+                                                    collections={previewCollections}
+                                                    sliderConfig={activeSlider}
+                                                    forcedViewport={previewViewport}
+                                                    isPreview={true}
+                                                />
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
-                            ) : (
-                                <CollectionCarouselSlider
-                                    collections={previewCollections}
-                                    sliderConfig={activeSlider}
-                                    forcedViewport={previewViewport}
-                                    isPreview={true}
-                                />
-                            )}
-                        </div>
-                    </div>
+                            </div>
+                        );
+                    })()}
                 </div>
 
                 {/* Active Slider Configuration Form */}
@@ -745,12 +882,10 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                             <div className="flex items-center justify-between border-b border-card-border pb-4">
                                 <div>
                                     <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                                        <Monitor className="w-4 h-4 text-primary-glow" />
-                                        <span>Visible Cards Per Row & Auto-Scroll Step</span>
+                                        <Monitor className="w-4 h-4 text-primary-glow shrink-0" />
+                                        <span className="xl:hidden">Cards Per Row &amp; Auto-Scroll Step</span>
+                                        <span className="hidden xl:inline">Visible Cards Per Row &amp; Auto-Scroll Step</span>
                                     </h2>
-                                    <p className="text-xs text-foreground/55 mt-0.5">
-                                        Set how many cards fit side-by-side and how many cards advance per auto-scroll tick on each screen size.
-                                    </p>
                                 </div>
 
                                 <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -782,12 +917,12 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                             className="p-4 rounded-xl bg-background border border-card-border space-y-3.5"
                                         >
                                             <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between">
-                                                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                                        <Icon className="w-3.5 h-3.5 text-primary-glow" />
-                                                        {bp.label}
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5 min-w-0">
+                                                        <Icon className="w-3.5 h-3.5 text-primary-glow shrink-0" />
+                                                        <span className="truncate">{bp.label}</span>
                                                     </span>
-                                                    <span className="px-2 py-0.5 rounded-md bg-primary-glow/15 text-primary-glow text-xs font-extrabold">
+                                                    <span className="px-2 py-0.5 rounded-md bg-primary-glow/15 text-primary-glow text-xs font-extrabold whitespace-nowrap shrink-0">
                                                         {visibleCount}{' '}
                                                         {visibleCount === 1 ? 'card' : 'cards'}
                                                     </span>
@@ -903,9 +1038,6 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                         <Navigation className="w-4 h-4 text-primary-glow" />
                                         <span>Side Chevron Buttons</span>
                                     </h2>
-                                    <p className="text-xs text-foreground/55 mt-0.5">
-                                        Customize size, edge placement, shape, and colors of the side arrows.
-                                    </p>
                                 </div>
 
                                 <input
@@ -944,7 +1076,7 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                 <div className="p-3 rounded-xl bg-background border border-card-border space-y-1.5">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold text-foreground">
-                                            Chevron Icon Size
+                                            Icon Size
                                         </span>
                                         <span className="text-[11px] font-mono font-bold text-primary-glow">
                                             {activeSlider.arrowIconSize ?? 14}px
@@ -966,7 +1098,7 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                 <div className="p-3 rounded-xl bg-background border border-card-border space-y-1.5">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold text-foreground">
-                                            Edge X Offset
+                                            X Offset
                                         </span>
                                         <span className="text-[11px] font-mono font-bold text-primary-glow">
                                             {activeSlider.arrowOffsetX ?? 0}px
@@ -999,7 +1131,7 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                 <div className="p-3 rounded-xl bg-background border border-card-border space-y-1.5">
                                     <div className="flex items-center justify-between">
                                         <span className="text-[11px] font-bold text-foreground">
-                                            Vertical Y Offset
+                                            Y Offset
                                         </span>
                                         <span className="text-[11px] font-mono font-bold text-primary-glow">
                                             {activeSlider.arrowOffsetY ?? 0}px
@@ -1127,9 +1259,6 @@ export default function AdminSliderSettings({ initialSliders = {} }) {
                                     <div>
                                         <div className="text-xs font-bold text-foreground">
                                             Auto-Scroll on Timer
-                                        </div>
-                                        <div className="text-[11px] text-foreground/50">
-                                            Snaps cleanly to exact card boundaries
                                         </div>
                                     </div>
                                 </div>

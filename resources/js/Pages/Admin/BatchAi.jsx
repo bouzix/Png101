@@ -22,6 +22,8 @@ import {
     AlertTriangle,
     X,
     Trash2,
+    Save,
+    Sliders,
 } from 'lucide-react';
 
 export default function BatchAi({ batchAiSettings: initialSettings }) {
@@ -65,20 +67,64 @@ export default function BatchAi({ batchAiSettings: initialSettings }) {
         };
     }, [images.length > 0]);
 
-    const settings = useMemo(
-        () => ({
-            rpmPerKey: Math.max(1, Number(initialSettings?.rpmPerKey) || 5),
-            rpdPerKey: Math.max(0, Number(initialSettings?.rpdPerKey) || 20),
-            mode:
-                initialSettings?.mode === 'continuous'
-                    ? 'continuous'
-                    : initialSettings?.mode === 'sequential'
-                    ? 'sequential'
-                    : 'single',
-            cooldownSeconds: Math.max(10, Number(initialSettings?.cooldownSeconds) || 62),
-        }),
-        [initialSettings]
-    );
+    const [settings, setSettings] = useState(() => ({
+        rpmPerKey: Math.max(1, Number(initialSettings?.rpmPerKey) || 5),
+        rpdPerKey: Math.max(0, Number(initialSettings?.rpdPerKey) || 20),
+        mode:
+            initialSettings?.mode === 'continuous'
+                ? 'continuous'
+                : initialSettings?.mode === 'sequential'
+                ? 'sequential'
+                : 'single',
+        cooldownSeconds: Math.max(10, Number(initialSettings?.cooldownSeconds) || 62),
+    }));
+
+    const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+    const [draftSettings, setDraftSettings] = useState(settings);
+    const [savingSettings, setSavingSettings] = useState(false);
+
+    const openSettingsModal = () => {
+        setDraftSettings({ ...settings });
+        setSettingsModalOpen(true);
+    };
+
+    const handleSaveBatchSettings = async (e) => {
+        e.preventDefault();
+        setSavingSettings(true);
+        try {
+            const payload = {
+                rpmPerKey: Math.max(1, Number(draftSettings.rpmPerKey) || 5),
+                rpdPerKey: Math.max(0, Number(draftSettings.rpdPerKey) || 0),
+                mode:
+                    draftSettings.mode === 'continuous'
+                        ? 'continuous'
+                        : draftSettings.mode === 'sequential'
+                        ? 'sequential'
+                        : 'single',
+                cooldownSeconds: Math.max(10, Number(draftSettings.cooldownSeconds) || 62),
+            };
+            const res = await fetch('/api/admin/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    batch_ai_settings: JSON.stringify(payload),
+                }),
+            });
+            if (res.ok) {
+                setSettings(payload);
+                setDraftSettings(payload);
+                setSettingsModalOpen(false);
+                toast.success('Batch AI settings saved!');
+            } else {
+                const err = await res.json().catch(() => ({}));
+                toast.error(err.error || 'Failed to save Batch AI settings');
+            }
+        } catch {
+            toast.error('Failed to save Batch AI settings');
+        } finally {
+            setSavingSettings(false);
+        }
+    };
 
     const waveCapacity = apiKeys.length * settings.rpmPerKey;
     const isBatchRunning = job.status === 'running' && job.mode === 'batch_ai';
@@ -277,14 +323,15 @@ export default function BatchAi({ batchAiSettings: initialSettings }) {
                                 </span>
                             )}
                         </button>
-                        <Link
-                            href="/admin/dashboard/settings/api-keys"
-                            title="Configure Keys & Limits"
-                            aria-label="Configure Keys & Limits"
-                            className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-card-bg border border-card-border text-foreground/80 hover:text-foreground hover:bg-white/5 transition-colors shrink-0"
+                        <button
+                            type="button"
+                            onClick={openSettingsModal}
+                            title="Batch AI Metadata Settings"
+                            aria-label="Batch AI Metadata Settings"
+                            className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-card-bg border border-card-border text-foreground/80 hover:text-foreground hover:bg-white/5 transition-colors cursor-pointer shrink-0"
                         >
                             <Settings className="w-4 h-4" />
-                        </Link>
+                        </button>
                         <button
                             type="button"
                             onClick={handleStartBatch}
@@ -614,6 +661,199 @@ export default function BatchAi({ batchAiSettings: initialSettings }) {
                                 ))
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Batch AI Metadata Settings Modal */}
+            {settingsModalOpen && (
+                <div
+                    className="fixed inset-0 z-[70] flex items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md"
+                    onClick={() => setSettingsModalOpen(false)}
+                >
+                    <div
+                        className="relative w-full max-w-2xl h-[100dvh] sm:h-auto sm:max-h-[90vh] bg-card-bg border border-card-border sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-5 py-4 border-b border-card-border bg-background/50 flex items-center justify-between gap-3 shrink-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 shrink-0">
+                                    <Sliders className="w-4 h-4" />
+                                </div>
+                                <h3 className="text-base font-bold text-foreground truncate">
+                                    Batch AI Metadata Settings
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSettingsModalOpen(false)}
+                                aria-label="Close settings modal"
+                                className="p-2 rounded-xl border border-card-border bg-background/60 text-foreground/60 hover:text-foreground transition-colors cursor-pointer shrink-0"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSaveBatchSettings} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                            <div className="flex sm:inline-flex items-center justify-center gap-2 w-full sm:w-auto px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/25 text-purple-300 text-xs font-semibold">
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>
+                                    {apiKeys.length} {apiKeys.length === 1 ? 'key' : 'keys'} × {draftSettings.rpmPerKey} RPM ={' '}
+                                    <strong>{apiKeys.length * (Number(draftSettings.rpmPerKey) || 0)}</strong> images/wave
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-foreground/60 mb-1.5">
+                                        Requests / Min / Key (RPM)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={1000}
+                                        value={draftSettings.rpmPerKey}
+                                        onChange={(e) =>
+                                            setDraftSettings((prev) => ({
+                                                ...prev,
+                                                rpmPerKey: Math.max(1, Number(e.target.value) || 1),
+                                            }))
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-card-border text-sm text-foreground focus:outline-none focus:border-primary-glow"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-foreground/60 mb-1.5">
+                                        Daily Limit / Key (RPD)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={100000}
+                                        value={draftSettings.rpdPerKey}
+                                        onChange={(e) =>
+                                            setDraftSettings((prev) => ({
+                                                ...prev,
+                                                rpdPerKey: Math.max(0, Number(e.target.value) || 0),
+                                            }))
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-card-border text-sm text-foreground focus:outline-none focus:border-primary-glow"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-bold uppercase tracking-wider text-foreground/60 mb-1.5">
+                                        Wave Cooldown (Seconds)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={10}
+                                        max={600}
+                                        value={draftSettings.cooldownSeconds}
+                                        onChange={(e) =>
+                                            setDraftSettings((prev) => ({
+                                                ...prev,
+                                                cooldownSeconds: Math.max(10, Number(e.target.value) || 62),
+                                            }))
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl bg-background border border-card-border text-sm text-foreground focus:outline-none focus:border-primary-glow"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-[11px] font-bold uppercase tracking-wider text-foreground/60 mb-2">
+                                    Batch Execution Mode
+                                </label>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    {[
+                                        {
+                                            value: 'single',
+                                            label: 'Single Burst (Auto-Stop)',
+                                            desc: `Processes 1 wave (${apiKeys.length * (Number(draftSettings.rpmPerKey) || 0)} images) in parallel, then stops cleanly.`,
+                                            activeCls: 'bg-blue-500/10 border-blue-500/50 text-foreground',
+                                            badgeCls: 'bg-blue-500/20 text-blue-300',
+                                        },
+                                        {
+                                            value: 'continuous',
+                                            label: 'Continuous Paced Mode',
+                                            desc: `Processes 1 wave, pauses ${draftSettings.cooldownSeconds}s for RPM reset, and repeats automatically.`,
+                                            activeCls: 'bg-purple-500/10 border-purple-500/50 text-foreground',
+                                            badgeCls: 'bg-purple-500/20 text-purple-300',
+                                        },
+                                        {
+                                            value: 'sequential',
+                                            label: 'Sequential (1-by-1)',
+                                            desc: 'Sends 1 image at a time on one key; when it hits its daily limit, moves to the next key.',
+                                            activeCls: 'bg-emerald-500/10 border-emerald-500/50 text-foreground',
+                                            badgeCls: 'bg-emerald-500/20 text-emerald-300',
+                                        },
+                                    ].map((opt) => {
+                                        const active = draftSettings.mode === opt.value;
+                                        return (
+                                            <button
+                                                key={opt.value}
+                                                type="button"
+                                                onClick={() => setDraftSettings((prev) => ({ ...prev, mode: opt.value }))}
+                                                className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                                                    active
+                                                        ? opt.activeCls
+                                                        : 'bg-background border-card-border text-foreground/70 hover:border-foreground/25'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-xs font-bold">{opt.label}</span>
+                                                    {active && (
+                                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${opt.badgeCls}`}>
+                                                            Active
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] text-foreground/55 mt-1">{opt.desc}</p>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-card-border">
+                                <div className="flex flex-wrap items-center gap-3 text-xs text-foreground/60">
+                                    <span>
+                                        Daily pool capacity:{' '}
+                                        <strong className="text-foreground">
+                                            {Number(draftSettings.rpdPerKey) === 0
+                                                ? 'Unlimited'
+                                                : `${apiKeys.length * Number(draftSettings.rpdPerKey)} images/day`}
+                                        </strong>
+                                        .
+                                    </span>
+                                    <Link
+                                        href="/admin/dashboard/settings/api-keys"
+                                        className="text-primary-glow hover:underline font-medium"
+                                    >
+                                        Manage API Keys →
+                                    </Link>
+                                </div>
+                                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSettingsModalOpen(false)}
+                                        className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-card-border bg-background text-xs font-semibold text-foreground/70 hover:text-foreground transition-colors cursor-pointer text-center"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={savingSettings}
+                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-glow hover:bg-blue-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-primary-glow/20 transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                                    >
+                                        <Save className="w-3.5 h-3.5" />
+                                        {savingSettings ? 'Saving...' : 'Save Batch Settings'}
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

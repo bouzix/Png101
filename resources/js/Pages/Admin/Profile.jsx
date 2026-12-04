@@ -379,7 +379,7 @@ export default function ProfilePage({ initialProfile }) {
                         <User className="w-7 h-7 text-primary-glow" />
                         <span>Profile &amp; Security</span>
                     </h1>
-                    <p className="text-sm text-foreground/60 mt-1">
+                    <p className="hidden sm:block text-sm text-foreground/60 mt-1">
                         Manage your avatar, account details, password, and optional 2FA or Passkey protection.
                     </p>
                 </div>

@@ -25,6 +25,7 @@ import {
     Sparkles,
     X,
     ChevronDown,
+    Cookie,
 } from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { StatCard } from '../../../components/ui/StatCard';
@@ -723,37 +724,67 @@ export default function SettingsPage() {
                         </div>
 
                         {/* Cookie Consent Banner Card */}
-                        <div className="bg-card-bg border border-card-border rounded-xl p-5 flex items-center justify-between gap-4">
-                            <div className="min-w-0">
-                                <h3 className="text-sm font-semibold text-foreground">Cookie Consent Banner</h3>
-                                <p className="text-xs text-foreground/55 mt-0.5 leading-relaxed">
-                                    Displays a responsive Accept / Decline cookie banner with Google Consent Mode v2 for Google Analytics &amp; AdSense. Turn off if you later enable AdSense&apos;s built-in CMP.
-                                </p>
-                            </div>
+                        <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
                             <button
                                 type="button"
-                                role="switch"
-                                aria-checked={formData.cookieConsentEnabled !== false}
-                                aria-label="Toggle Cookie Consent Banner"
-                                onClick={() => {
-                                    const nextVal = !(formData.cookieConsentEnabled !== false);
-                                    persistBrandFields(
-                                        { cookieConsentEnabled: nextVal },
-                                        nextVal ? 'Cookie consent banner enabled.' : 'Cookie consent banner disabled.'
-                                    );
-                                }}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                                    formData.cookieConsentEnabled !== false
-                                        ? 'bg-primary-glow border-primary-glow'
-                                        : 'bg-card-header-bg border-card-border'
+                                onClick={() => toggleMobileCard('cookieConsent')}
+                                aria-expanded={isMobileCardOpen('cookieConsent')}
+                                className={`w-full text-left p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 cursor-pointer sm:cursor-default sm:pointer-events-none sm:border-b sm:border-card-border ${
+                                    isMobileCardOpen('cookieConsent') ? 'border-b border-card-border' : ''
                                 }`}
                             >
-                                <span
-                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                                        formData.cookieConsentEnabled !== false ? 'translate-x-5' : 'translate-x-1'
+                                <div className="flex items-start gap-3 min-w-0">
+                                    <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 mt-0.5 shrink-0">
+                                        <Cookie className="w-5 h-5" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <h2 className="text-base sm:text-lg font-bold text-foreground">Cookie Consent Banner</h2>
+                                        <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                            Displays a responsive Accept / Decline cookie banner with Google Consent Mode v2 for Google Analytics &amp; AdSense.
+                                        </p>
+                                    </div>
+                                </div>
+                                <ChevronDown
+                                    className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                        isMobileCardOpen('cookieConsent') ? 'rotate-180' : ''
                                     }`}
                                 />
                             </button>
+
+                            <div className={`${isMobileCardOpen('cookieConsent') ? 'block' : 'hidden'} sm:block`}>
+                                <div className="p-4 sm:p-6 flex items-center justify-between gap-4">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-foreground">Enable Cookie Consent Banner</p>
+                                        <p className="text-xs text-foreground/55 mt-0.5 leading-relaxed">
+                                            Turn off if you later enable AdSense&apos;s built-in CMP so visitors don&apos;t see two popups.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={formData.cookieConsentEnabled !== false}
+                                        aria-label="Toggle Cookie Consent Banner"
+                                        onClick={() => {
+                                            const nextVal = !(formData.cookieConsentEnabled !== false);
+                                            persistBrandFields(
+                                                { cookieConsentEnabled: nextVal },
+                                                nextVal ? 'Cookie consent banner enabled.' : 'Cookie consent banner disabled.'
+                                            );
+                                        }}
+                                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                                            formData.cookieConsentEnabled !== false
+                                                ? 'bg-primary-glow border-primary-glow'
+                                                : 'bg-card-header-bg border-card-border'
+                                        }`}
+                                    >
+                                        <span
+                                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                                                formData.cookieConsentEnabled !== false ? 'translate-x-5' : 'translate-x-1'
+                                            }`}
+                                        />
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         {/* Contact & Support Emails Card */}

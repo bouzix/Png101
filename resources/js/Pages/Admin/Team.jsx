@@ -500,21 +500,14 @@ export default function TeamPage() {
                                     <Server className="w-5 h-5" />
                                 </div>
                                 <div>
-                                    <h2 className="text-lg font-bold text-foreground">SMTP Email Server Settings</h2>
-                                    <p className="text-xs text-foreground/60">
+                                    <h2 className="text-lg font-bold text-foreground">
+                                        <span className="sm:hidden">SMTP Server Settings</span>
+                                        <span className="hidden sm:inline">SMTP Email Server Settings</span>
+                                    </h2>
+                                    <p className="hidden sm:block text-xs text-foreground/60">
                                         Configure production SMTP (port 465 SSL / 587 TLS) or local Laragon Mailpit (127.0.0.1:1025, leave user/pass blank).
                                     </p>
                                 </div>
-                            </div>
-                            <div className="p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
-                                <button
-                                    type="button"
-                                    onClick={applyMailpitPreset}
-                                    className="h-7 px-2.5 rounded-lg bg-card-bg hover:text-purple-400 text-xs font-bold text-foreground/80 shadow-sm inline-flex items-center gap-1.5 cursor-pointer transition-all"
-                                >
-                                    <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-                                    <span>Use Local Mailpit (127.0.0.1:1025)</span>
-                                </button>
                             </div>
                         </div>
 
@@ -661,7 +654,14 @@ export default function TeamPage() {
                                         disabled={savingSmtp}
                                         className="h-7 px-3.5 rounded-lg bg-primary-glow hover:bg-primary-glow/90 text-white text-xs font-bold shadow-sm cursor-pointer disabled:opacity-50 transition-all text-center inline-flex items-center justify-center whitespace-nowrap"
                                     >
-                                        {savingSmtp ? 'Saving...' : 'Save SMTP Settings'}
+                                        {savingSmtp ? (
+                                            'Saving...'
+                                        ) : (
+                                            <>
+                                                <span className="sm:hidden">Save Settings</span>
+                                                <span className="hidden sm:inline">Save SMTP Settings</span>
+                                            </>
+                                        )}
                                     </button>
                                 </div>
                             </div>
