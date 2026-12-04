@@ -417,9 +417,9 @@ export default function ApiKeysPage() {
                             <p className="text-foreground/60 text-sm">Loading API keys vault...</p>
                         </div>
                     ) : (
-                        <ResponsiveTableWrapper>
+                        <ResponsiveTableWrapper scrollContainerClassName="max-h-[420px] overflow-y-auto">
                             <table className="w-full text-left">
-                                <thead className="bg-background/50 text-foreground/70 uppercase text-xs font-bold border-b border-card-border">
+                                <thead className="sticky top-0 z-10 bg-card-bg/95 backdrop-blur-md text-foreground/70 uppercase text-xs font-bold border-b border-card-border">
                                     <tr>
                                         <th className="px-6 py-4 whitespace-nowrap">Key Name &amp; Engine</th>
                                         <th className="px-6 py-4 whitespace-nowrap">Key Value</th>

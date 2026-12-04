@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 export default function ResponsiveTableWrapper({
     children,
     className = '',
+    scrollContainerClassName = '',
     scrollStep = 200,
     fadeFromClass = 'from-card-bg via-card-bg/80',
 }) {
@@ -102,7 +103,7 @@ export default function ResponsiveTableWrapper({
             <div
                 ref={scrollRef}
                 onScroll={updateScrollState}
-                className="overflow-x-auto"
+                className={`overflow-x-auto ${scrollContainerClassName}`}
             >
                 {children}
             </div>
