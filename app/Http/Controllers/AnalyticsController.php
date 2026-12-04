@@ -416,9 +416,11 @@ class AnalyticsController extends Controller
                 $h = (int) ($img->height ?? 0);
 
                 $imgTopViewCountries = [];
+                $imgTotalViewCountries = 0;
                 if (!empty($viewCountriesByImageRaw[$img->id])) {
                     $list = array_values($viewCountriesByImageRaw[$img->id]);
                     usort($list, fn($a, $b) => $b['count'] <=> $a['count']);
+                    $imgTotalViewCountries = count($list);
                     $imgTopViewCountries = array_slice($list, 0, 3);
                 }
 
@@ -436,6 +438,7 @@ class AnalyticsController extends Controller
                     'aspectRatio' => ($w > 0 && $h > 0) ? round($w / $h, 2) . ':1' : '',
                     'tags' => $imgTags,
                     'topViewCountries' => $imgTopViewCountries,
+                    'topViewCountriesTotal' => $imgTotalViewCountries,
                     'createdAtTs' => $img->createdAt?->timestamp ?? 0,
                 ];
             }

@@ -1101,7 +1101,7 @@ export default function AnalyticsPage() {
                                                 { label: `Downloads (${popularTimeRange})`, descKey: 'downloads_desc', ascKey: 'downloads_asc', align: 'right' },
                                                 { label: 'Total Downloads', descKey: 'total_downloads_desc', ascKey: 'total_downloads_asc', align: 'right' },
                                                 { label: 'Views', descKey: 'views_desc', ascKey: 'views_asc', align: 'right' },
-                                                { label: 'Top Visitor Countries', descKey: 'countries_desc', ascKey: 'countries_asc', align: 'left', extraClass: 'hidden lg:table-cell' },
+                                                { label: 'Top Visitor Countries', shortLabel: 'Countries', descKey: 'countries_desc', ascKey: 'countries_asc', align: 'left' },
                                                 { label: 'Conv. Rate', descKey: 'conversion_desc', ascKey: 'conversion_asc', align: 'right' },
                                             ].map((col) => {
                                                 const isDesc = filters.sortBy === col.descKey;
@@ -1122,6 +1122,7 @@ export default function AnalyticsPage() {
                                                         <button
                                                             type="button"
                                                             onClick={handleSortClick}
+                                                            title={col.label}
                                                             className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors cursor-pointer select-none ${
                                                                 col.align === 'right' ? 'flex-row-reverse' : ''
                                                             } ${
@@ -1130,7 +1131,14 @@ export default function AnalyticsPage() {
                                                                     : 'text-foreground/50 hover:text-foreground/85'
                                                             }`}
                                                         >
-                                                            <span>{col.label}</span>
+                                                            {col.shortLabel ? (
+                                                                <>
+                                                                    <span className="xl:hidden">{col.shortLabel}</span>
+                                                                    <span className="hidden xl:inline">{col.label}</span>
+                                                                </>
+                                                            ) : (
+                                                                <span>{col.label}</span>
+                                                            )}
                                                             {isAsc ? (
                                                                 <ChevronUp className="w-3.5 h-3.5 shrink-0" />
                                                             ) : (
@@ -1197,22 +1205,58 @@ export default function AnalyticsPage() {
                                                     <td className="py-3.5 px-4 text-right font-mono text-foreground/65">
                                                         {img.viewsCount.toLocaleString()}
                                                     </td>
-                                                    <td className="py-3.5 px-4 hidden lg:table-cell">
+                                                    <td className="py-3.5 px-4">
                                                         {img.topViewCountries && img.topViewCountries.length > 0 ? (
-                                                            <div className="flex flex-wrap items-center gap-2.5">
-                                                                {img.topViewCountries.map((vc) => (
-                                                                    <span
-                                                                        key={vc.country}
-                                                                        title={`${vc.name}: ${vc.count.toLocaleString()} views`}
-                                                                        className="relative inline-flex items-center justify-center w-8 h-6 rounded-md bg-background border border-card-border"
-                                                                    >
-                                                                        <CountryFlag code={vc.country} name={vc.name} fallback={vc.flag} />
-                                                                        <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-primary-glow text-white text-[9px] font-mono font-bold leading-none flex items-center justify-center shadow-sm">
-                                                                            {vc.count > 999 ? `${(vc.count / 1000).toFixed(1)}k` : vc.count}
-                                                                        </span>
-                                                                    </span>
-                                                                ))}
-                                                            </div>
+                                                            (() => {
+                                                                const totalCountries = Math.max(
+                                                                    img.topViewCountriesTotal || 0,
+                                                                    img.topViewCountries.length
+                                                                );
+                                                                const moreBtnClass =
+                                                                    totalCountries > 3
+                                                                        ? 'inline-flex'
+                                                                        : totalCountries === 3
+                                                                            ? 'inline-flex lg:hidden'
+                                                                            : totalCountries === 2
+                                                                                ? 'inline-flex sm:hidden'
+                                                                                : 'hidden';
+
+                                                                return (
+                                                                    <div className="flex items-center gap-2 sm:gap-2.5 flex-nowrap">
+                                                                        {img.topViewCountries.slice(0, 3).map((vc, idx) => {
+                                                                            const visibilityClass =
+                                                                                idx === 0
+                                                                                    ? 'inline-flex'
+                                                                                    : idx === 1
+                                                                                        ? 'hidden sm:inline-flex'
+                                                                                        : 'hidden lg:inline-flex';
+                                                                            return (
+                                                                                <span
+                                                                                    key={vc.country}
+                                                                                    title={`${vc.name}: ${vc.count.toLocaleString()} views`}
+                                                                                    className={`relative items-center justify-center w-8 h-6 rounded-md bg-background border border-card-border shrink-0 ${visibilityClass}`}
+                                                                                >
+                                                                                    <CountryFlag code={vc.country} name={vc.name} fallback={vc.flag} />
+                                                                                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-primary-glow text-white text-[9px] font-mono font-bold leading-none flex items-center justify-center shadow-sm">
+                                                                                        {vc.count > 999 ? `${(vc.count / 1000).toFixed(1)}k` : vc.count}
+                                                                                    </span>
+                                                                                </span>
+                                                                            );
+                                                                        })}
+                                                                        {totalCountries > 1 && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => openImageDetail(img)}
+                                                                                title={`View all ${totalCountries} visitor countries`}
+                                                                                aria-label={`View all ${totalCountries} visitor countries for ${img.title || img.name}`}
+                                                                                className={`${moreBtnClass} items-center justify-center h-6 px-2 rounded-full bg-background border border-card-border text-[11px] font-bold tracking-wider text-foreground/65 hover:text-primary-glow hover:border-primary-glow/40 transition-colors cursor-pointer shrink-0`}
+                                                                            >
+                                                                                ...
+                                                                            </button>
+                                                                        )}
+                                                                    </div>
+                                                                );
+                                                            })()
                                                         ) : (
                                                             <span className="text-xs text-foreground/35">—</span>
                                                         )}
