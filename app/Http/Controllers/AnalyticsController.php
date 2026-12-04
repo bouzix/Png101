@@ -441,10 +441,23 @@ class AnalyticsController extends Controller
             }
 
             usort($popularItems, function ($a, $b) use ($sortBy) {
+                $countriesScore = static function (array $item): int {
+                    if (empty($item['topViewCountries'])) {
+                        return 0;
+                    }
+                    return (int) array_sum(array_column($item['topViewCountries'], 'count'));
+                };
+
                 return match ($sortBy) {
-                    'downloads_asc' => $a['filteredDownloads'] <=> $b['filteredDownloads'],
-                    'views_desc' => $b['viewsCount'] <=> $a['viewsCount'],
-                    'conversion_desc' => $b['conversionRate'] <=> $a['conversionRate'],
+                    'downloads_asc' => $a['filteredDownloads'] <=> $b['filteredDownloads'] ?: $a['viewsCount'] <=> $b['viewsCount'],
+                    'total_downloads_desc' => $b['downloadsCount'] <=> $a['downloadsCount'] ?: $b['viewsCount'] <=> $a['viewsCount'],
+                    'total_downloads_asc' => $a['downloadsCount'] <=> $b['downloadsCount'] ?: $a['viewsCount'] <=> $b['viewsCount'],
+                    'views_desc' => $b['viewsCount'] <=> $a['viewsCount'] ?: $b['filteredDownloads'] <=> $a['filteredDownloads'],
+                    'views_asc' => $a['viewsCount'] <=> $b['viewsCount'] ?: $a['filteredDownloads'] <=> $b['filteredDownloads'],
+                    'countries_desc' => ($countriesScore($b) <=> $countriesScore($a)) ?: (count($b['topViewCountries']) <=> count($a['topViewCountries'])) ?: ($b['viewsCount'] <=> $a['viewsCount']),
+                    'countries_asc' => ($countriesScore($a) <=> $countriesScore($b)) ?: (count($a['topViewCountries']) <=> count($b['topViewCountries'])) ?: ($a['viewsCount'] <=> $b['viewsCount']),
+                    'conversion_desc' => $b['conversionRate'] <=> $a['conversionRate'] ?: $b['filteredDownloads'] <=> $a['filteredDownloads'],
+                    'conversion_asc' => $a['conversionRate'] <=> $b['conversionRate'] ?: $a['filteredDownloads'] <=> $b['filteredDownloads'],
                     'recent' => $b['createdAtTs'] <=> $a['createdAtTs'],
                     'name_asc' => strcasecmp($a['title'], $b['title']),
                     'name_desc' => strcasecmp($b['title'], $a['title']),

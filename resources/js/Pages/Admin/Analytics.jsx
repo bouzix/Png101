@@ -33,6 +33,7 @@ import {
     ExternalLink,
     AlertCircle,
     ChevronDown,
+    ChevronUp,
     X,
     BarChart2,
 } from 'lucide-react';
@@ -1082,17 +1083,67 @@ export default function AnalyticsPage() {
                         />
 
                         {/* Main Results Table */}
-                        <GlassCard className="flex-1 w-full overflow-hidden shadow-none">
+                        <GlassCard className="relative flex-1 w-full overflow-hidden shadow-none">
+                            {loadingStats && stats && (
+                                <div className="absolute inset-0 z-20 flex items-center justify-center bg-card-bg/65 backdrop-blur-[2px] transition-opacity">
+                                    <div className="flex flex-col items-center gap-2.5 px-5 py-3.5 rounded-xl bg-background/90 border border-card-border shadow-lg">
+                                        <div className="w-6 h-6 border-2 border-primary-glow border-t-transparent rounded-full animate-spin" />
+                                        <span className="text-xs font-medium text-foreground/70">Loading...</span>
+                                    </div>
+                                </div>
+                            )}
                             <ResponsiveTableWrapper>
                                 <table className="w-full text-left border-collapse">
                                     <thead>
                                         <tr className="border-b border-card-border bg-background/40 text-[11px] font-bold uppercase tracking-wider text-foreground/50">
-                                            <th className="py-3.5 px-4 whitespace-nowrap">Asset</th>
-                                            <th className="py-3.5 px-4 text-right whitespace-nowrap">Downloads ({popularTimeRange})</th>
-                                            <th className="py-3.5 px-4 text-right whitespace-nowrap">Total Downloads</th>
-                                            <th className="py-3.5 px-4 text-right whitespace-nowrap">Views</th>
-                                            <th className="py-3.5 px-4 hidden lg:table-cell whitespace-nowrap">Top Visitor Countries</th>
-                                            <th className="py-3.5 px-4 text-right whitespace-nowrap">Conv. Rate</th>
+                                            {[
+                                                { label: 'Asset', descKey: 'name_desc', ascKey: 'name_asc', align: 'left', defaultDir: 'asc' },
+                                                { label: `Downloads (${popularTimeRange})`, descKey: 'downloads_desc', ascKey: 'downloads_asc', align: 'right' },
+                                                { label: 'Total Downloads', descKey: 'total_downloads_desc', ascKey: 'total_downloads_asc', align: 'right' },
+                                                { label: 'Views', descKey: 'views_desc', ascKey: 'views_asc', align: 'right' },
+                                                { label: 'Top Visitor Countries', descKey: 'countries_desc', ascKey: 'countries_asc', align: 'left', extraClass: 'hidden lg:table-cell' },
+                                                { label: 'Conv. Rate', descKey: 'conversion_desc', ascKey: 'conversion_asc', align: 'right' },
+                                            ].map((col) => {
+                                                const isDesc = filters.sortBy === col.descKey;
+                                                const isAsc = filters.sortBy === col.ascKey;
+                                                const isActive = isDesc || isAsc;
+                                                const handleSortClick = () => {
+                                                    let nextSort;
+                                                    if (isDesc) nextSort = col.ascKey;
+                                                    else if (isAsc) nextSort = col.descKey;
+                                                    else nextSort = col.defaultDir === 'asc' ? col.ascKey : col.descKey;
+                                                    handleFiltersChange({ ...filters, sortBy: nextSort });
+                                                };
+                                                return (
+                                                    <th
+                                                        key={col.descKey}
+                                                        className={`py-3.5 px-4 whitespace-nowrap ${col.align === 'right' ? 'text-right' : 'text-left'} ${col.extraClass || ''}`}
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleSortClick}
+                                                            className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors cursor-pointer select-none ${
+                                                                col.align === 'right' ? 'flex-row-reverse' : ''
+                                                            } ${
+                                                                isActive
+                                                                    ? 'text-primary-glow'
+                                                                    : 'text-foreground/50 hover:text-foreground/85'
+                                                            }`}
+                                                        >
+                                                            <span>{col.label}</span>
+                                                            {isAsc ? (
+                                                                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                                                            ) : (
+                                                                <ChevronDown
+                                                                    className={`w-3.5 h-3.5 shrink-0 transition-opacity ${
+                                                                        isDesc ? 'opacity-100' : 'opacity-35'
+                                                                    }`}
+                                                                />
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                );
+                                            })}
                                             <th className="py-3.5 px-4 hidden md:table-cell whitespace-nowrap">Resolution</th>
                                             <th className="py-3.5 px-4 text-right whitespace-nowrap">Action</th>
                                         </tr>
