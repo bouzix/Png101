@@ -30,6 +30,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&display=swap" rel="stylesheet" />
 
     <title inertia>{{ $pageTitle }}</title>
+    @if(request()->is('admin*', 'team*'))
+        <meta name="robots" content="noindex, nofollow" />
+    @endif
     <meta name="description" content="{{ $pageDesc }}" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="{{ $siteTitle }}" />
