@@ -767,7 +767,7 @@ export function PersistentAdminLayout({ children }) {
                 <aside
                     ref={sidebarRef}
                     data-testid="admin-desktop-sidebar"
-                    className={`admin-sidebar hidden xl:flex ${isCollapsed ? 'w-20 overflow-visible' : 'w-64'} bg-white dark:bg-[#0f172a] border-r border-slate-200 dark:border-slate-800/80 flex-col transition-all duration-300 ease-in-out relative shadow-sm dark:shadow-xl z-20`}
+                    className={`admin-sidebar hidden xl:flex ${isCollapsed ? 'w-20 overflow-visible' : 'w-64'} bg-white dark:bg-[#0f172a] border-r border-slate-200 dark:border-slate-800/80 flex-col transition-all duration-300 ease-in-out relative shadow-sm dark:shadow-xl z-40`}
                 >
                     {/* Toggle Button */}
                     <button
