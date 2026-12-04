@@ -1199,16 +1199,17 @@ export default function AnalyticsPage() {
                                                     </td>
                                                     <td className="py-3.5 px-4 hidden lg:table-cell">
                                                         {img.topViewCountries && img.topViewCountries.length > 0 ? (
-                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                            <div className="flex flex-wrap items-center gap-2.5">
                                                                 {img.topViewCountries.map((vc) => (
                                                                     <span
                                                                         key={vc.country}
-                                                                        title={`${vc.name}: ${vc.count} views`}
-                                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-background border border-card-border text-[11px] font-mono text-foreground/80"
+                                                                        title={`${vc.name}: ${vc.count.toLocaleString()} views`}
+                                                                        className="relative inline-flex items-center justify-center w-8 h-6 rounded-md bg-background border border-card-border"
                                                                     >
                                                                         <CountryFlag code={vc.country} name={vc.name} fallback={vc.flag} />
-                                                                        <span>{vc.country}</span>
-                                                                        <span className="text-foreground/50">{vc.count}</span>
+                                                                        <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-primary-glow text-white text-[9px] font-mono font-bold leading-none flex items-center justify-center shadow-sm">
+                                                                            {vc.count > 999 ? `${(vc.count / 1000).toFixed(1)}k` : vc.count}
+                                                                        </span>
                                                                     </span>
                                                                 ))}
                                                             </div>
