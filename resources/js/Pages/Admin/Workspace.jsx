@@ -19,6 +19,8 @@ import {
     LayoutGrid,
     ChevronLeft,
     ChevronRight,
+    ChevronUp,
+    ChevronDown,
     X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -111,16 +113,39 @@ export default function TeamWorkspace() {
         popularTags: [],
     };
 
+    const [sortBy, setSortBy] = useState({ key: 'count', dir: 'desc' });
+
+    const handleSortColumn = (key) => {
+        setSortBy((prev) =>
+            prev.key === key
+                ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+                : { key, dir: 'desc' }
+        );
+    };
+
     const currentRows = useMemo(() => {
-        if (activeTab === 'gaps') return searchIntel.zeroResults || [];
-        if (activeTab === 'low') return searchIntel.lowResults || [];
-        if (activeTab === 'top') return searchIntel.topSearches || [];
-        return [];
-    }, [activeTab, searchIntel]);
+        let base = [];
+        if (activeTab === 'gaps') base = searchIntel.zeroResults || [];
+        else if (activeTab === 'low') base = searchIntel.lowResults || [];
+        else if (activeTab === 'top') base = searchIntel.topSearches || [];
+
+        const factor = sortBy.dir === 'asc' ? 1 : -1;
+        return [...base].sort((a, b) => {
+            if (sortBy.key === 'avgResults') {
+                return ((Number(a.avgResults) || 0) - (Number(b.avgResults) || 0)) * factor;
+            }
+            if (sortBy.key === 'lastSearchedAt') {
+                const ta = a.lastSearchedAt ? new Date(a.lastSearchedAt).getTime() : 0;
+                const tb = b.lastSearchedAt ? new Date(b.lastSearchedAt).getTime() : 0;
+                return (ta - tb) * factor;
+            }
+            return ((Number(a.count) || 0) - (Number(b.count) || 0)) * factor;
+        });
+    }, [activeTab, searchIntel, sortBy]);
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [activeTab, timeframe, queryFilter]);
+    }, [activeTab, timeframe, queryFilter, sortBy]);
 
     const totalPages = Math.max(1, Math.ceil(currentRows.length / ROWS_PER_PAGE));
     const safePage = Math.min(currentPage, totalPages);
@@ -483,9 +508,38 @@ export default function TeamWorkspace() {
                                         <tr className="border-b border-card-border text-[11px] uppercase tracking-wider text-foreground/50 bg-background/40">
                                             <th className="py-3 px-4 font-bold w-12">#</th>
                                             <th className="py-3 px-4 font-bold whitespace-nowrap">Keyword Query</th>
-                                            <th className="py-3 px-4 font-bold whitespace-nowrap">Searches</th>
-                                            <th className="py-3 px-4 font-bold whitespace-nowrap">Avg Results</th>
-                                            <th className="py-3 px-4 font-bold whitespace-nowrap">Last Searched</th>
+                                            {[
+                                                { key: 'count', label: 'Searches' },
+                                                { key: 'avgResults', label: 'Avg Results' },
+                                                { key: 'lastSearchedAt', label: 'Last Searched' },
+                                            ].map((col) => {
+                                                const isActive = sortBy.key === col.key;
+                                                const isAsc = isActive && sortBy.dir === 'asc';
+                                                return (
+                                                    <th key={col.key} className="py-3 px-4 font-bold whitespace-nowrap">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleSortColumn(col.key)}
+                                                            className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors cursor-pointer select-none ${
+                                                                isActive
+                                                                    ? 'text-primary-glow'
+                                                                    : 'text-foreground/50 hover:text-foreground/85'
+                                                            }`}
+                                                        >
+                                                            <span>{col.label}</span>
+                                                            {isAsc ? (
+                                                                <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                                                            ) : (
+                                                                <ChevronDown
+                                                                    className={`w-3.5 h-3.5 shrink-0 transition-opacity ${
+                                                                        isActive ? 'opacity-100' : 'opacity-35'
+                                                                    }`}
+                                                                />
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                );
+                                            })}
                                             <th className="py-3 px-4 font-bold text-right whitespace-nowrap">Actions</th>
                                         </tr>
                                     </thead>
