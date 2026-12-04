@@ -851,9 +851,18 @@ class ImageApiController extends Controller
             ], 404);
         }
 
-        $apiKey = $apiKeyId !== ''
-            ? \App\Models\ApiKey::find($apiKeyId)
-            : GeminiService::getActiveApiKey();
+        if ($apiKeyId !== '') {
+            $apiKey = \App\Models\ApiKey::find($apiKeyId);
+            if ($apiKey && !$apiKey->isAccessibleBy($session)) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'You do not have permission to use this API key.',
+                    'errorType' => 'forbidden',
+                ], 403);
+            }
+        } else {
+            $apiKey = GeminiService::getActiveApiKey($session);
+        }
 
         if (!$apiKey || !$apiKey->key) {
             return response()->json([

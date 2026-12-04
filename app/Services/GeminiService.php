@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ApiKey;
+use App\Models\Setting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -11,8 +12,80 @@ use Illuminate\Support\Facades\Log;
 
 class GeminiService
 {
-    public static function getActiveApiKey(): ?ApiKey
+    public static function activeKeySettingName(?array $session): ?string
     {
+        if (!$session || empty($session['authenticated'])) {
+            return null;
+        }
+        if (($session['role'] ?? null) === 'super_admin') {
+            return 'active_api_key_id:super_admin';
+        }
+        $memberId = trim((string) ($session['id'] ?? ''));
+        return $memberId !== '' ? 'active_api_key_id:member:' . $memberId : null;
+    }
+
+    public static function getUserActiveKeyId(?array $session): ?string
+    {
+        $settingName = self::activeKeySettingName($session);
+        if ($settingName) {
+            $setting = Setting::find($settingName);
+            if ($setting !== null) {
+                $savedId = trim((string) $setting->value);
+                if ($savedId === '') {
+                    return null;
+                }
+                $key = ApiKey::find($savedId);
+                if ($key && $key->isAccessibleBy($session)) {
+                    return $key->id;
+                }
+                return null;
+            }
+        }
+
+        $fallback = ApiKey::where('isActive', true)->first();
+        if ($fallback && ($session === null || $fallback->isAccessibleBy($session))) {
+            return $fallback->id;
+        }
+
+        return null;
+    }
+
+    public static function setUserActiveKeyId(?array $session, ?string $apiKeyId): void
+    {
+        $settingName = self::activeKeySettingName($session);
+        if (!$settingName) {
+            return;
+        }
+        Setting::updateOrCreate(
+            ['key' => $settingName],
+            ['value' => trim((string) ($apiKeyId ?? ''))]
+        );
+    }
+
+    public static function getActiveApiKey(?array $session = null): ?ApiKey
+    {
+        if ($session === null && app()->bound('request')) {
+            try {
+                $session = TeamService::getCurrentSession(request());
+            } catch (\Throwable) {
+                $session = null;
+            }
+        }
+
+        $userActiveId = self::getUserActiveKeyId($session);
+        if ($userActiveId !== null) {
+            $active = ApiKey::find($userActiveId);
+            if ($active) {
+                return $active;
+            }
+        }
+
+        if ($session !== null) {
+            return ApiKey::orderBy('createdAt', 'desc')
+                ->get()
+                ->first(fn(ApiKey $k) => $k->isAccessibleBy($session));
+        }
+
         return ApiKey::where('isActive', true)->first();
     }
 

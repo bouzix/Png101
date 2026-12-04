@@ -299,7 +299,19 @@ class AdminController extends Controller
 
     // --- Admin API Endpoints ---
 
-    public function getSettings(): JsonResponse
+    private function batchAiSettingsKeyForSession(?array $session): ?string
+    {
+        if (!$session || empty($session['authenticated'])) {
+            return null;
+        }
+        if (($session['role'] ?? null) === 'super_admin') {
+            return 'batch_ai_settings:super_admin';
+        }
+        $memberId = trim((string) ($session['id'] ?? ''));
+        return $memberId !== '' ? 'batch_ai_settings:member:' . $memberId : null;
+    }
+
+    public function getSettings(Request $request): JsonResponse
     {
         try {
             $settings = Setting::all();
@@ -307,6 +319,13 @@ class AdminController extends Controller
             foreach ($settings as $s) {
                 $map[$s->key] = $s->value;
             }
+
+            $session = TeamService::getCurrentSession($request);
+            $userBatchKey = $this->batchAiSettingsKeyForSession($session);
+            if ($userBatchKey && array_key_exists($userBatchKey, $map)) {
+                $map['batch_ai_settings'] = $map[$userBatchKey];
+            }
+
             return response()->json((object) $map);
         } catch (\Throwable $e) {
             return response()->json(['error' => 'Failed to fetch settings'], 500);
@@ -315,15 +334,29 @@ class AdminController extends Controller
 
     public function saveSettings(Request $request): JsonResponse
     {
-        if ($forbidden = $this->authorizeApi($request, 'manage_general_settings')) {
-            return $forbidden;
+        $body = $request->all();
+        $isOnlyBatchAi = count($body) === 1 && array_key_exists('batch_ai_settings', $body);
+
+        $session = TeamService::getCurrentSession($request);
+        if ($isOnlyBatchAi) {
+            if (!TeamService::hasAnyPermission($session, ['manage_api_keys', 'manage_general_settings', 'upload_images', 'edit_images'])) {
+                return response()->json(['error' => 'Forbidden'], 403);
+            }
+        } else {
+            if ($forbidden = $this->authorizeApi($request, 'manage_general_settings')) {
+                return $forbidden;
+            }
         }
 
         try {
-            $body = $request->all();
+            $userBatchKey = $this->batchAiSettingsKeyForSession($session);
             foreach ($body as $key => $value) {
+                $storageKey = ($key === 'batch_ai_settings' && $userBatchKey)
+                    ? $userBatchKey
+                    : (string) $key;
+
                 Setting::updateOrCreate(
-                    ['key' => (string) $key],
+                    ['key' => $storageKey],
                     ['value' => (string) $value]
                 );
             }
@@ -344,7 +377,16 @@ class AdminController extends Controller
         }
 
         try {
-            $keys = ApiKey::orderBy('createdAt', 'desc')->get();
+            $activeKeyId = \App\Services\GeminiService::getUserActiveKeyId($session);
+            $keys = ApiKey::orderBy('createdAt', 'desc')
+                ->get()
+                ->filter(fn(ApiKey $k) => $k->isAccessibleBy($session))
+                ->map(function (ApiKey $k) use ($activeKeyId) {
+                    $k->setAttribute('isActive', $k->id === $activeKeyId);
+                    return $k;
+                })
+                ->values();
+
             if (!$canManageKeys) {
                 // Return non-secret metadata only so upload/edit AI detection works without exposing raw keys
                 return response()->json($keys->map(fn($k) => [
@@ -368,6 +410,9 @@ class AdminController extends Controller
         }
 
         try {
+            $session = TeamService::getCurrentSession($request);
+            $isSuperAdmin = ($session['role'] ?? null) === 'super_admin';
+
             $name = trim((string) $request->input('name', ''));
             $key = trim((string) $request->input('key', ''));
             $modelVersion = trim((string) $request->input('modelVersion', '2.5'));
@@ -377,7 +422,22 @@ class AdminController extends Controller
                 return response()->json(['error' => 'Name and API key are required'], 400);
             }
 
-            if ($isActive) {
+            $visibility = 'all';
+            $allowedMemberIds = [];
+            if ($isSuperAdmin) {
+                $requestedVis = (string) $request->input('visibility', 'all');
+                if (in_array($requestedVis, ['all', 'admin_only', 'specific'], true)) {
+                    $visibility = $requestedVis;
+                }
+                if ($visibility === 'specific') {
+                    $rawIds = $request->input('allowedMemberIds', []);
+                    if (is_array($rawIds)) {
+                        $allowedMemberIds = array_values(array_unique(array_filter(array_map('strval', $rawIds))));
+                    }
+                }
+            }
+
+            if ($isActive && $isSuperAdmin) {
                 ApiKey::where('isActive', true)->update(['isActive' => false]);
             }
 
@@ -385,8 +445,15 @@ class AdminController extends Controller
                 'name' => $name,
                 'key' => $key,
                 'modelVersion' => $modelVersion ?: '2.5',
-                'isActive' => $isActive,
+                'isActive' => $isSuperAdmin ? $isActive : false,
+                'visibility' => $visibility,
+                'allowedMemberIds' => $allowedMemberIds,
             ]);
+
+            if ($isActive) {
+                \App\Services\GeminiService::setUserActiveKeyId($session, $created->id);
+                $created->setAttribute('isActive', true);
+            }
 
             return response()->json($created, 201);
         } catch (\Throwable $e) {
@@ -401,22 +468,62 @@ class AdminController extends Controller
         }
 
         try {
+            $session = TeamService::getCurrentSession($request);
+            $isSuperAdmin = ($session['role'] ?? null) === 'super_admin';
+
             $apiKey = ApiKey::find($id);
             if (!$apiKey) {
                 return response()->json(['error' => 'API key not found'], 404);
             }
-
-            $isActive = $request->has('isActive') ? (bool) $request->input('isActive') : $apiKey->isActive;
-            if ($isActive && !$apiKey->isActive) {
-                ApiKey::where('isActive', true)->update(['isActive' => false]);
+            if (!$apiKey->isAccessibleBy($session)) {
+                return response()->json(['error' => 'Forbidden'], 403);
             }
 
-            $apiKey->update([
+            $currentUserActiveId = \App\Services\GeminiService::getUserActiveKeyId($session);
+            $requestedActive = $request->has('isActive')
+                ? (bool) $request->input('isActive')
+                : ($apiKey->id === $currentUserActiveId);
+
+            $updates = [
                 'name' => $request->has('name') ? trim((string) $request->input('name')) : $apiKey->name,
                 'key' => $request->has('key') ? trim((string) $request->input('key')) : $apiKey->key,
                 'modelVersion' => $request->has('modelVersion') ? trim((string) $request->input('modelVersion')) : $apiKey->modelVersion,
-                'isActive' => $isActive,
-            ]);
+            ];
+
+            if ($isSuperAdmin) {
+                if ($requestedActive && !$apiKey->isActive) {
+                    ApiKey::where('isActive', true)->update(['isActive' => false]);
+                }
+                $updates['isActive'] = $requestedActive;
+
+                if ($request->has('visibility')) {
+                    $requestedVis = (string) $request->input('visibility', 'all');
+                    if (in_array($requestedVis, ['all', 'admin_only', 'specific'], true)) {
+                        $updates['visibility'] = $requestedVis;
+                        if ($requestedVis === 'specific') {
+                            $rawIds = $request->input('allowedMemberIds', []);
+                            $updates['allowedMemberIds'] = is_array($rawIds)
+                                ? array_values(array_unique(array_filter(array_map('strval', $rawIds))))
+                                : [];
+                        } else {
+                            $updates['allowedMemberIds'] = [];
+                        }
+                    }
+                }
+            }
+
+            $apiKey->update($updates);
+
+            if ($request->has('isActive')) {
+                if ($requestedActive) {
+                    \App\Services\GeminiService::setUserActiveKeyId($session, $apiKey->id);
+                } elseif ($apiKey->id === $currentUserActiveId) {
+                    \App\Services\GeminiService::setUserActiveKeyId($session, '');
+                }
+            }
+
+            $finalActiveId = \App\Services\GeminiService::getUserActiveKeyId($session);
+            $apiKey->setAttribute('isActive', $apiKey->id === $finalActiveId);
 
             return response()->json($apiKey);
         } catch (\Throwable $e) {
@@ -431,7 +538,14 @@ class AdminController extends Controller
         }
 
         try {
-            ApiKey::where('id', $id)->delete();
+            $session = TeamService::getCurrentSession($request);
+            $apiKey = ApiKey::find($id);
+            if ($apiKey && !$apiKey->isAccessibleBy($session)) {
+                return response()->json(['error' => 'Forbidden'], 403);
+            }
+            if ($apiKey) {
+                $apiKey->delete();
+            }
             return response()->json(['success' => true]);
         } catch (\Throwable $e) {
             return response()->json(['error' => 'Failed to delete API key'], 500);

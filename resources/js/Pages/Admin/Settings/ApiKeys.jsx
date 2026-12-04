@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import ConfirmDialog from '../../../components/admin/ConfirmDialog';
@@ -20,6 +20,9 @@ import {
     ShieldCheck,
     Sliders,
     Save,
+    Lock,
+    Users,
+    UserCheck,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 
@@ -49,7 +52,11 @@ function getVersionStyle(version) {
 }
 
 export default function ApiKeysPage() {
+    const { auth } = usePage().props;
+    const isSuperAdmin = auth?.role === 'super_admin';
+
     const [apiKeys, setApiKeys] = useState([]);
+    const [teamMembers, setTeamMembers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [visibleKeys, setVisibleKeys] = useState({});
     const [copiedId, setCopiedId] = useState(null);
@@ -62,6 +69,8 @@ export default function ApiKeysPage() {
         key: '',
         modelVersion: '2.5',
         isActive: false,
+        visibility: 'all',
+        allowedMemberIds: [],
     });
     const [saving, setSaving] = useState(false);
 
@@ -133,7 +142,17 @@ export default function ApiKeysPage() {
     useEffect(() => {
         fetchApiKeys();
         fetchBatchSettings();
-    }, []);
+        if (isSuperAdmin) {
+            fetch('/api/admin/team')
+                .then((res) => (res.ok ? res.json() : null))
+                .then((data) => {
+                    if (Array.isArray(data?.members)) {
+                        setTeamMembers(data.members);
+                    }
+                })
+                .catch(() => {});
+        }
+    }, [isSuperAdmin]);
 
     const handleSaveBatchSettings = async (e) => {
         e.preventDefault();
@@ -198,6 +217,8 @@ export default function ApiKeysPage() {
             key: '',
             modelVersion: '2.5',
             isActive: apiKeys.length === 0,
+            visibility: 'all',
+            allowedMemberIds: [],
         });
         setIsModalOpen(true);
     };
@@ -209,6 +230,8 @@ export default function ApiKeysPage() {
             key: item.key,
             modelVersion: item.modelVersion || '2.5',
             isActive: item.isActive,
+            visibility: item.visibility || 'all',
+            allowedMemberIds: Array.isArray(item.allowedMemberIds) ? item.allowedMemberIds.map(String) : [],
         });
         setIsModalOpen(true);
     };
@@ -451,6 +474,34 @@ export default function ApiKeysPage() {
                                                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                                                     Active Engine
                                                                 </span>
+                                                            )}
+
+                                                            {isSuperAdmin && (
+                                                                item.visibility === 'admin_only' ? (
+                                                                    <span
+                                                                        title="Only you (Super Admin) can see and use this key"
+                                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                                                                    >
+                                                                        <Lock className="w-3 h-3" />
+                                                                        Only Me
+                                                                    </span>
+                                                                ) : item.visibility === 'specific' ? (
+                                                                    <span
+                                                                        title={`Shared with ${(item.allowedMemberIds || []).length} team member(s)`}
+                                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-400 border border-indigo-500/30"
+                                                                    >
+                                                                        <UserCheck className="w-3 h-3" />
+                                                                        {(item.allowedMemberIds || []).length} {(item.allowedMemberIds || []).length === 1 ? 'Member' : 'Members'}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span
+                                                                        title="Visible and usable by all team members"
+                                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-foreground/5 text-foreground/55 border border-card-border"
+                                                                    >
+                                                                        <Users className="w-3 h-3" />
+                                                                        Everyone
+                                                                    </span>
+                                                                )
                                                             )}
                                                         </div>
                                                     </td>
@@ -824,6 +875,87 @@ export default function ApiKeysPage() {
                                         })}
                                     </div>
                                 </div>
+
+                                {/* Access & Visibility (Super Admin Only) */}
+                                {isSuperAdmin && (
+                                    <div className="space-y-2.5 pt-1">
+                                        <label className="block text-xs font-bold text-foreground/70 uppercase tracking-wider">
+                                            Access &amp; Visibility
+                                        </label>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {[
+                                                { value: 'all', label: 'Everyone', Icon: Users },
+                                                { value: 'admin_only', label: 'Only Me', Icon: Lock },
+                                                { value: 'specific', label: 'Specific', Icon: UserCheck },
+                                            ].map(({ value, label, Icon }) => {
+                                                const active = (formData.visibility || 'all') === value;
+                                                return (
+                                                    <button
+                                                        key={value}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setFormData({
+                                                                ...formData,
+                                                                visibility: value,
+                                                                allowedMemberIds: value === 'specific' ? formData.allowedMemberIds : [],
+                                                            })
+                                                        }
+                                                        className={`py-2 px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                                                            active
+                                                                ? 'bg-primary-glow/15 text-primary-glow border-primary-glow ring-1 ring-primary-glow/30'
+                                                                : 'bg-background border-card-border text-foreground/60 hover:text-foreground hover:bg-white/5'
+                                                        }`}
+                                                    >
+                                                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                                                        <span>{label}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        {formData.visibility === 'specific' && (
+                                            <div className="rounded-xl border border-card-border bg-background/60 p-3 space-y-2 max-h-40 overflow-y-auto">
+                                                {teamMembers.length === 0 ? (
+                                                    <p className="text-xs text-foreground/45 text-center py-2">
+                                                        No team members found yet.
+                                                    </p>
+                                                ) : (
+                                                    teamMembers.map((member) => {
+                                                        const mid = String(member.id);
+                                                        const checked = (formData.allowedMemberIds || []).includes(mid);
+                                                        return (
+                                                            <label
+                                                                key={mid}
+                                                                className="flex items-center justify-between gap-2 text-xs text-foreground/80 cursor-pointer py-1 px-1.5 rounded-lg hover:bg-foreground/5"
+                                                            >
+                                                                <span className="flex items-center gap-2.5 min-w-0">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={checked}
+                                                                        onChange={(e) => {
+                                                                            const prev = formData.allowedMemberIds || [];
+                                                                            const next = e.target.checked
+                                                                                ? [...prev, mid]
+                                                                                : prev.filter((id) => id !== mid);
+                                                                            setFormData({ ...formData, allowedMemberIds: next });
+                                                                        }}
+                                                                        className="w-3.5 h-3.5 rounded accent-blue-500 cursor-pointer"
+                                                                    />
+                                                                    <span className="truncate font-medium">
+                                                                        {member.name || member.username}
+                                                                    </span>
+                                                                </span>
+                                                                <span className="text-[11px] text-foreground/45 truncate">
+                                                                    {member.email || member.role?.name || ''}
+                                                                </span>
+                                                            </label>
+                                                        );
+                                                    })
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
 
                                 <div className="pt-2">
                                     <label className="inline-flex items-center gap-3 cursor-pointer select-none">
