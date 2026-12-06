@@ -313,6 +313,110 @@ class ImageApiController extends Controller
         }
     }
 
+    public function replaceFile(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (
+            !TeamService::hasPermission($session, 'edit_images') &&
+            !TeamService::hasPermission($session, 'upload_images')
+        ) {
+            return response()->json(['error' => 'Forbidden: Missing permission to replace images.'], 403);
+        }
+
+        $imageId = $request->input('id');
+        if (!$imageId) {
+            return response()->json(['error' => 'Missing image ID.'], 400);
+        }
+
+        $image = Image::find($imageId);
+        if (!$image) {
+            return response()->json(['error' => 'Image not found.'], 404);
+        }
+
+        if (!$request->hasFile('file')) {
+            return response()->json(['error' => 'No file received (the file may exceed the server POST size limit).'], 400);
+        }
+
+        $file = $request->file('file');
+        if (!$file->isValid()) {
+            return response()->json(['error' => $file->getErrorMessage() ?: 'Invalid or incomplete file upload.'], 422);
+        }
+
+        try {
+            $oldPaths = array_filter([
+                $image->path,
+                $image->previewPath,
+                $image->thumbPath,
+            ]);
+
+            $year = date('Y');
+            $month = strtolower(date('F'));
+            $day = date('d');
+
+            $relativeDir = "/uploads/{$year}/{$month}/{$day}";
+            $uploadDir = public_path($relativeDir);
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
+            }
+
+            $origName = preg_replace('/\s+/', '-', $file->getClientOriginalName());
+            $filename = (int) round(microtime(true) * 1000) . '-' . $origName;
+            $filepath = $uploadDir . '/' . $filename;
+            $fileSize = $file->getSize();
+            $mimeType = $file->getClientMimeType();
+
+            $file->move($uploadDir, $filename);
+
+            $trimResult = ImageProcessingService::trimTransparentMargins($filepath);
+            if (!empty($trimResult['trimmed']) && !empty($trimResult['size'])) {
+                $fileSize = $trimResult['size'];
+            }
+
+            [$width, $height] = ImageProcessingService::getDimensions($filepath);
+            $previewFilename = "preview-{$filename}.jpg";
+            $previewFilepath = $uploadDir . '/' . $previewFilename;
+            $previewOk = ImageProcessingService::generateCheckerboardPreview($filepath, $previewFilepath, $width, $height);
+            $thumbExt = function_exists('imagewebp') ? 'webp' : 'png';
+            $thumbBase = pathinfo($filename, PATHINFO_FILENAME);
+            $thumbFilename = "thumb-{$thumbBase}.{$thumbExt}";
+            $thumbFilepath = $uploadDir . '/' . $thumbFilename;
+            $thumbOk = ImageProcessingService::generateThumbnail($filepath, $thumbFilepath, 400, 82);
+            $luminanceResult = ImageProcessingService::calculateLuminance($filepath);
+
+            $image->update([
+                'filename' => $filename,
+                'path' => "{$relativeDir}/{$filename}",
+                'previewPath' => $previewOk ? "{$relativeDir}/{$previewFilename}" : null,
+                'thumbPath' => $thumbOk ? "{$relativeDir}/{$thumbFilename}" : null,
+                'width' => $width,
+                'height' => $height,
+                'size' => $fileSize,
+                'mimeType' => $mimeType,
+                'luminance' => $luminanceResult['luminance'],
+            ]);
+
+            // Best-effort cleanup of previous image files on disk
+            foreach ($oldPaths as $relPath) {
+                $normalized = '/' . ltrim((string) $relPath, '/');
+                if (str_starts_with($normalized, '/uploads/')) {
+                    $full = public_path($normalized);
+                    if (is_file($full)) {
+                        @unlink($full);
+                    }
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'image' => $image->fresh(),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'error' => $e->getMessage() ?: 'Server error while replacing image file.',
+            ], 500);
+        }
+    }
+
     public function update(Request $request)
     {
         $session = TeamService::getCurrentSession($request);

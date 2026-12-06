@@ -19,6 +19,18 @@ export default function AdminFiles() {
     const [viewMode, setViewMode] = useState('active'); // 'active' | 'trash'
     const [images, setImages] = useState([]);
     const [trashedImages, setTrashedImages] = useState([]);
+
+    useEffect(() => {
+        const onImageReplaced = (e) => {
+            const updated = e?.detail?.image;
+            if (!updated?.id) return;
+            setImages((prev) =>
+                prev.map((img) => (img.id === updated.id ? { ...img, ...updated } : img))
+            );
+        };
+        window.addEventListener('png101:image-replaced', onImageReplaced);
+        return () => window.removeEventListener('png101:image-replaced', onImageReplaced);
+    }, []);
     const [retentionDays, setRetentionDays] = useState(30);
     const [search, setSearch] = useState(() => {
         if (typeof window !== 'undefined') {

@@ -169,6 +169,7 @@ Route::prefix('api')->group(function () {
         // Upload & Image Management
         Route::post('/upload', [ImageApiController::class, 'upload']);
         Route::post('/images/upload', [ImageApiController::class, 'redirectUpload']);
+        Route::post('/images/replace-file', [ImageApiController::class, 'replaceFile']);
         Route::post('/images/generate-meta', [ImageApiController::class, 'generateMeta'])->middleware('throttle:30,1');
         Route::get('/images/needs-metadata', [ImageApiController::class, 'needsMetadata']);
         Route::post('/images/batch-ai-process', [ImageApiController::class, 'batchAiProcess']);

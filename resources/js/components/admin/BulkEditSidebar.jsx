@@ -31,6 +31,7 @@ import {
     KeyRound,
     Power,
     Zap,
+    Upload,
 } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import StudioSelect from '../ui/StudioSelect';
@@ -1331,6 +1332,64 @@ export function GlobalBulkEditSidebar() {
     const [apiKeys, setApiKeys] = useState([]);
     const [loadingKeys, setLoadingKeys] = useState(false);
     const [activatingKeyId, setActivatingKeyId] = useState(null);
+    const [replacingImageId, setReplacingImageId] = useState(null);
+    const replaceFileInputRef = useRef(null);
+    const replaceTargetIdRef = useRef(null);
+
+    const triggerReplaceImage = (imageId) => {
+        if (replacingImageId) return;
+        replaceTargetIdRef.current = imageId;
+        if (replaceFileInputRef.current) {
+            replaceFileInputRef.current.value = '';
+            replaceFileInputRef.current.click();
+        }
+    };
+
+    const handleReplaceImageFile = async (e) => {
+        const file = e.target.files?.[0];
+        const targetId = replaceTargetIdRef.current;
+        if (!file || !targetId) return;
+
+        setReplacingImageId(targetId);
+        try {
+            const formData = new FormData();
+            formData.append('id', String(targetId));
+            formData.append('file', file);
+
+            const res = await fetch('/api/images/replace-file', {
+                method: 'POST',
+                body: formData,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data?.success || !data?.image) {
+                toast.error(data?.error || 'Failed to replace image file.');
+                return;
+            }
+
+            const newPreview = data.image.path || data.image.previewPath || data.image.thumbPath;
+            if (newPreview) {
+                setFormsData((prev) =>
+                    prev.map((item) =>
+                        item.id === targetId ? { ...item, preview: newPreview } : item
+                    )
+                );
+            }
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                    new CustomEvent('png101:image-replaced', {
+                        detail: { image: data.image },
+                    })
+                );
+            }
+            toast.success('Image replaced! All metadata retained.');
+        } catch {
+            toast.error('Network error while replacing image.');
+        } finally {
+            setReplacingImageId(null);
+            replaceTargetIdRef.current = null;
+            if (e.target) e.target.value = '';
+        }
+    };
 
     const fetchApiKeys = useCallback(async () => {
         setLoadingKeys(true);
@@ -1735,6 +1794,15 @@ export function GlobalBulkEditSidebar() {
 
     return (
         <>
+            {/* Hidden File Input for Replacing Published Image Files */}
+            <input
+                ref={replaceFileInputRef}
+                type="file"
+                accept="image/png,image/webp,image/jpeg,image/gif"
+                onChange={handleReplaceImageFile}
+                className="hidden"
+            />
+
             {/* Expanded Slide-Over Sidebar */}
             <aside
                 data-bulk-dropzone="expanded"
@@ -2317,6 +2385,26 @@ export function GlobalBulkEditSidebar() {
                                                         </span>
                                                     </button>
                                                 </div>
+
+                                                {/* Replace Image Button (Published images only — retains all metadata) */}
+                                                {data.isPublished && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => triggerReplaceImage(data.id)}
+                                                        disabled={replacingImageId === data.id}
+                                                        title="Replace this image file while keeping all its metadata"
+                                                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card-bg hover:bg-primary-glow/10 border border-card-border hover:border-primary-glow/50 text-[11px] font-bold text-foreground/80 hover:text-primary-glow transition-all cursor-pointer disabled:opacity-50"
+                                                    >
+                                                        {replacingImageId === data.id ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-glow" />
+                                                        ) : (
+                                                            <Upload className="w-3.5 h-3.5 text-primary-glow" />
+                                                        )}
+                                                        <span>
+                                                            {replacingImageId === data.id ? 'Replacing...' : 'Replace Image'}
+                                                        </span>
+                                                    </button>
+                                                )}
 
                                                 {/* Mode Indicator & Quick Switch Pills */}
                                                 <div className="flex items-center gap-1.5 mt-2.5">
