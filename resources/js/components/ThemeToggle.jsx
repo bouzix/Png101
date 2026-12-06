@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export default function ThemeToggle({ className = '', size = 'md', customTooltip = false }) {
+export default function ThemeToggle({ className = '', size = 'md', customTooltip = false, variant = 'default' }) {
     const [isDark, setIsDark] = useState(true);
 
     useEffect(() => {
@@ -54,11 +54,16 @@ export default function ThemeToggle({ className = '', size = 'md', customTooltip
 
     const iconSizeClass = size === 'sm' ? 'w-4 h-4' : 'w-5 h-5';
 
+    const variantClasses =
+        variant === 'ghost'
+            ? 'p-2 rounded-xl bg-transparent hover:bg-slate-100 dark:hover:bg-white/10 text-foreground transition-colors duration-200 cursor-pointer flex items-center justify-center group'
+            : 'p-2 rounded-xl bg-card-bg/80 dark:bg-slate-900/80 hover:bg-blue-200/70 dark:hover:bg-blue-500/20 text-foreground border border-card-border hover:border-blue-500/50 transition-all duration-200 cursor-pointer shadow-sm flex items-center justify-center group';
+
     return (
         <button
             type="button"
             onClick={toggleTheme}
-            className={`p-2 rounded-xl bg-card-bg/80 dark:bg-slate-900/80 hover:bg-blue-200/70 dark:hover:bg-blue-500/20 text-foreground border border-card-border hover:border-blue-500/50 transition-all duration-200 cursor-pointer shadow-sm flex items-center justify-center group ${className}`}
+            className={`${variantClasses} ${className}`}
             title={customTooltip ? undefined : (isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode')}
             data-tooltip={customTooltip ? (isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode') : undefined}
             aria-label="Toggle Theme"

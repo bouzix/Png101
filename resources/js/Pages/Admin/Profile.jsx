@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import QRCode from 'qrcode';
 import { toast } from 'sonner';
@@ -18,9 +18,73 @@ import {
     AlertTriangle,
     Loader2,
     RefreshCw,
+    Info,
 } from 'lucide-react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { isPasskeySupported, registerPasskey } from '@/lib/passkey';
+
+function MobileInfoTooltip({ text }) {
+    const [open, setOpen] = useState(false);
+    const [mobileTop, setMobileTop] = useState(0);
+    const ref = useRef(null);
+
+    const openTooltip = () => {
+        if (ref.current) {
+            const rect = ref.current.getBoundingClientRect();
+            setMobileTop(rect.bottom + 8);
+        }
+        setOpen(true);
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        const handleOutside = (e) => {
+            if (ref.current && !ref.current.contains(e.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('touchstart', handleOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('touchstart', handleOutside);
+        };
+    }, [open]);
+
+    return (
+        <div
+            ref={ref}
+            className="relative inline-flex items-center sm:hidden shrink-0"
+            onMouseEnter={openTooltip}
+            onMouseLeave={() => setOpen(false)}
+        >
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (open) {
+                        setOpen(false);
+                    } else {
+                        openTooltip();
+                    }
+                }}
+                aria-label="More information"
+                className="p-0.5 rounded-full text-foreground/45 hover:text-primary-glow transition-colors cursor-pointer"
+            >
+                <Info className="w-3.5 h-3.5" />
+            </button>
+            {open && (
+                <div
+                    role="tooltip"
+                    style={{ top: mobileTop }}
+                    className="fixed left-4 right-4 z-50 px-3 py-2 rounded-xl bg-card-bg border border-card-border shadow-xl text-xs font-normal text-foreground/80 leading-relaxed"
+                >
+                    {text}
+                </div>
+            )}
+        </div>
+    );
+}
 
 function getInitials(name, email) {
     const src = (name || email || 'AD').trim();
@@ -400,7 +464,7 @@ export default function ProfilePage({ initialProfile }) {
                             <div className="flex items-center gap-2 flex-wrap">
                                 <h2 className="text-lg font-bold text-foreground truncate">{profile.name}</h2>
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary-glow/15 text-primary-glow border border-primary-glow/30">
-                                    {profile.role === 'super_admin' ? 'Super Admin' : 'Team Member'}
+                                    {profile.role === 'super_admin' ? 'Admin' : 'Team Member'}
                                 </span>
                             </div>
                             <p className="text-xs text-foreground/60 truncate mt-0.5">{profile.email}</p>
@@ -413,7 +477,7 @@ export default function ProfilePage({ initialProfile }) {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="w-full sm:w-auto flex items-center gap-2">
                         <input
                             ref={avatarInputRef}
                             type="file"
@@ -425,9 +489,9 @@ export default function ProfilePage({ initialProfile }) {
                             type="button"
                             disabled={uploadingAvatar}
                             onClick={() => avatarInputRef.current?.click()}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+                            className="flex-auto sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
                         >
-                            {uploadingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                            {uploadingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <Camera className="w-3.5 h-3.5 shrink-0" />}
                             <span>{profile.avatarPath ? 'Change Photo' : 'Upload Photo'}</span>
                         </button>
                         {profile.avatarPath && (
@@ -435,9 +499,9 @@ export default function ProfilePage({ initialProfile }) {
                                 type="button"
                                 disabled={uploadingAvatar}
                                 onClick={handleRemoveAvatar}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                                className="flex-auto sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 text-xs font-semibold whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
                             >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5 shrink-0" />
                                 <span>Remove</span>
                             </button>
                         )}
@@ -683,11 +747,17 @@ export default function ProfilePage({ initialProfile }) {
                 {/* Google Authenticator (Optional 2FA) */}
                 <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border pb-3">
-                        <div className="flex items-center gap-2.5">
-                            <Smartphone className="w-4 h-4 text-primary-glow" />
-                            <div>
-                                <h3 className="text-sm font-bold text-foreground">Google Authenticator (2FA — Optional)</h3>
-                                <p className="text-xs text-foreground/55">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <Smartphone className="w-4 h-4 text-primary-glow shrink-0" />
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                    <h3 className="text-sm font-bold text-foreground">
+                                        <span className="sm:hidden">Google Authenticator</span>
+                                        <span className="hidden sm:inline">Google Authenticator (2FA — Optional)</span>
+                                    </h3>
+                                    <MobileInfoTooltip text="Add a 6-digit authenticator app check when signing in with your password." />
+                                </div>
+                                <p className="hidden sm:block text-xs text-foreground/55">
                                     Add a 6-digit authenticator app check when signing in with your password.
                                 </p>
                             </div>
@@ -708,7 +778,7 @@ export default function ProfilePage({ initialProfile }) {
                             type="button"
                             disabled={totpBusy}
                             onClick={handleStartTotpSetup}
-                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
                         >
                             <ShieldCheck className="w-4 h-4" />
                             <span>{totpBusy ? 'Preparing QR...' : 'Set Up Google Authenticator'}</span>
@@ -856,10 +926,16 @@ export default function ProfilePage({ initialProfile }) {
                 {/* Passkeys (Optional) */}
                 <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
                     <div className="flex items-center gap-2.5 border-b border-card-border pb-3">
-                        <Fingerprint className="w-4 h-4 text-primary-glow" />
-                        <div>
-                            <h3 className="text-sm font-bold text-foreground">Passkeys (Optional — Face ID / Touch ID / Windows Hello)</h3>
-                            <p className="text-xs text-foreground/55">
+                        <Fingerprint className="w-4 h-4 text-primary-glow shrink-0" />
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                                <h3 className="text-sm font-bold text-foreground">
+                                    <span className="sm:hidden">Passkeys</span>
+                                    <span className="hidden sm:inline">Passkeys (Optional — Face ID / Touch ID / Windows Hello)</span>
+                                </h3>
+                                <MobileInfoTooltip text="Register a device passkey for fast biometric sign-in without typing your password." />
+                            </div>
+                            <p className="hidden sm:block text-xs text-foreground/55">
                                 Register a device passkey for fast biometric sign-in without typing your password.
                             </p>
                         </div>
@@ -881,7 +957,7 @@ export default function ProfilePage({ initialProfile }) {
                             <button
                                 type="submit"
                                 disabled={addingPasskey}
-                                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                             >
                                 <KeyRound className="w-3.5 h-3.5" />
                                 <span>{addingPasskey ? 'Waiting for Device...' : 'Add Passkey'}</span>
@@ -920,9 +996,21 @@ export default function ProfilePage({ initialProfile }) {
                 {/* Email OTP Fallback & Active Sessions */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div className="bg-card-bg border border-card-border rounded-2xl p-6 flex items-center justify-between gap-4">
-                        <div>
-                            <h3 className="text-sm font-bold text-foreground">Email Verification Code (Optional)</h3>
-                            <p className="text-xs text-foreground/55 mt-0.5">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                                <h3 className="text-sm font-bold text-foreground">
+                                    <span className="sm:hidden">Email Verification</span>
+                                    <span className="hidden sm:inline">Email Verification Code (Optional)</span>
+                                </h3>
+                                <MobileInfoTooltip
+                                    text={
+                                        profile.smtpConfigured
+                                            ? 'Send a 6-digit login code to your email as an extra or backup 2FA method.'
+                                            : 'Configure SMTP in Team & Email Settings to enable Email OTP.'
+                                    }
+                                />
+                            </div>
+                            <p className="hidden sm:block text-xs text-foreground/55 mt-0.5">
                                 {profile.smtpConfigured
                                     ? 'Send a 6-digit login code to your email as an extra or backup 2FA method.'
                                     : 'Configure SMTP in Team & Email Settings to enable Email OTP.'}
@@ -947,9 +1035,15 @@ export default function ProfilePage({ initialProfile }) {
                     </div>
 
                     <div className="bg-card-bg border border-card-border rounded-2xl p-6 flex items-center justify-between gap-4">
-                        <div>
-                            <h3 className="text-sm font-bold text-foreground">Active Sessions</h3>
-                            <p className="text-xs text-foreground/55 mt-0.5">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                                <h3 className="text-sm font-bold text-foreground">
+                                    <span className="sm:hidden">Sessions</span>
+                                    <span className="hidden sm:inline">Active Sessions</span>
+                                </h3>
+                                <MobileInfoTooltip text="Sign out all other browsers and devices using your account." />
+                            </div>
+                            <p className="hidden sm:block text-xs text-foreground/55 mt-0.5">
                                 Sign out all other browsers and devices using your account.
                             </p>
                         </div>

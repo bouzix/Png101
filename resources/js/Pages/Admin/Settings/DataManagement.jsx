@@ -20,6 +20,7 @@ import {
     Layers,
     Crop,
     Image as ImageIcon,
+    ChevronDown,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 
@@ -34,6 +35,10 @@ const DAYS_OF_WEEK = [
 ];
 
 export default function DataManagementPage() {
+    const [openMobileCards, setOpenMobileCards] = useState({ maintenance: false, seo: true });
+    const toggleMobileCard = (key) =>
+        setOpenMobileCards((prev) => ({ ...prev, [key]: !prev[key] }));
+    const isMobileCardOpen = (key) => Boolean(openMobileCards[key]);
     const { startThumbRegenJob, job } = useUploadManager();
     const [loadingAction, setLoadingAction] = useState(null);
     const [trimProgress, setTrimProgress] = useState({ processed: 0, total: 0, trimmed: 0 });
@@ -302,28 +307,27 @@ export default function DataManagementPage() {
             <Head title="Data & SEO Management - Png101 Admin" />
             <div className="space-y-6 pb-24">
                 {/* Page Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                    <div>
-                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2.5 sm:gap-3">
+                <div className="flex items-center justify-between gap-3 sm:gap-4">
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
                             <Database className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                            <span>Data &amp; SEO Management</span>
+                            <span className="truncate">Data &amp; SEO</span>
                         </h1>
-                        <p className="hidden xl:block text-foreground/60 text-sm">
+                        <p className="hidden xl:block text-foreground/60 text-sm mt-1">
                             Purge catalog records, inspect upload storage, and automate multi-file XML sitemap generation.
                         </p>
                     </div>
 
-                    <div className="inline-flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto flex-shrink-0">
+                    <div className="inline-flex items-center p-1 bg-card-header-bg border border-card-border rounded-xl flex-shrink-0">
                         <button
                             type="button"
                             onClick={handleGenerateNow}
                             disabled={generatingSeo || seoLoading}
-                            title="Regenerate All Sitemaps"
-                            className="h-8 inline-flex items-center gap-2 px-3 sm:px-3.5 bg-primary-glow text-white font-bold text-xs rounded-lg hover:bg-blue-600 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+                            title={generatingSeo ? 'Generating Files...' : 'Regenerate All Sitemaps'}
+                            aria-label="Regenerate All Sitemaps"
+                            className="h-8 w-8 inline-flex items-center justify-center bg-primary-glow text-white font-bold text-xs rounded-lg hover:bg-blue-600 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${generatingSeo ? 'animate-spin' : ''}`} />
-                            <span className="sm:hidden">{generatingSeo ? '...' : 'Regenerate'}</span>
-                            <span className="hidden sm:inline">{generatingSeo ? 'Generating Files...' : 'Regenerate All Sitemaps'}</span>
                         </button>
                     </div>
                 </div>
@@ -362,19 +366,42 @@ export default function DataManagementPage() {
 
                 {/* Card 1: Data Purge & Catalog Management */}
                 <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                    <div className="p-6 border-b border-card-border flex items-start gap-3">
-                        <div className="p-2.5 rounded-lg bg-red-500/10 text-red-400 border border-red-500/20 mt-0.5">
-                            <Database className="w-5 h-5" />
+                    <button
+                        type="button"
+                        onClick={() => toggleMobileCard('maintenance')}
+                        aria-expanded={isMobileCardOpen('maintenance')}
+                        className={`w-full text-left p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 cursor-pointer ${
+                            isMobileCardOpen('maintenance') ? 'border-b border-card-border' : ''
+                        }`}
+                    >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                            <Database className="w-5 h-5 text-red-400 mt-0.5 shrink-0" />
+                            <div className="min-w-0">
+                                <h2 className="text-base sm:text-lg font-bold text-foreground">
+                                    <span className="sm:hidden">Catalog &amp; Storage</span>
+                                    <span className="hidden sm:inline">Catalog &amp; Storage Maintenance</span>
+                                </h2>
+                                <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                    Destructive administrative tools to purge database records or storage files. Exercise caution.
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h2 className="text-lg font-bold text-foreground">Catalog &amp; Storage Maintenance</h2>
-                            <p className="text-xs text-foreground/60 mt-0.5">
-                                Destructive administrative tools to purge database records or storage files. Exercise caution.
-                            </p>
-                        </div>
-                    </div>
+                        <ChevronDown
+                            className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-300 ${
+                                isMobileCardOpen('maintenance') ? 'rotate-180 text-primary-glow' : ''
+                            }`}
+                        />
+                    </button>
 
-                    <div className="p-6 space-y-4">
+                    <div
+                        className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                            isMobileCardOpen('maintenance')
+                                ? 'grid-rows-[1fr] opacity-100'
+                                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                        }`}
+                    >
+                    <div className="overflow-hidden">
+                    <div className="p-4 sm:p-6 space-y-4">
                         {/* Regenerate 400px WebP Thumbnails Row */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-background border border-card-border rounded-xl">
                             <div className="flex items-start gap-3">
@@ -521,25 +548,38 @@ export default function DataManagementPage() {
                             </button>
                         </div>
                     </div>
+                    </div>
+                    </div>
                 </div>
 
                 {/* Card 2: SEO & Sitemap Generator */}
-                <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                    <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-start gap-3">
-                            <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5">
-                                <Globe className="w-5 h-5" />
-                            </div>
-                            <div>
-                                <h2 className="text-lg font-bold text-foreground">SEO &amp; Sitemap Generator</h2>
-                                <p className="text-xs text-foreground/60 mt-0.5">
+                <div className="bg-card-bg border border-card-border rounded-xl overflow-visible">
+                    <button
+                        type="button"
+                        onClick={() => toggleMobileCard('seo')}
+                        aria-expanded={isMobileCardOpen('seo')}
+                        className={`w-full text-left p-4 sm:p-6 flex items-center sm:items-start justify-between gap-3 cursor-pointer sm:cursor-default sm:pointer-events-none sm:border-b sm:border-card-border ${
+                            isMobileCardOpen('seo') ? 'border-b border-card-border' : ''
+                        }`}
+                    >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                            <Globe className="w-5 h-5 text-primary-glow mt-0.5 shrink-0" />
+                            <div className="min-w-0">
+                                <h2 className="text-base sm:text-lg font-bold text-foreground">SEO &amp; Sitemap Generator</h2>
+                                <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
                                     Multi-file XML sitemaps, <code className="font-mono text-xs">robots.txt</code>, and AI crawler indexing.
                                 </p>
                             </div>
                         </div>
-                    </div>
+                        <ChevronDown
+                            className={`w-4 h-4 text-foreground/60 shrink-0 transition-transform duration-200 sm:hidden ${
+                                isMobileCardOpen('seo') ? 'rotate-180' : ''
+                            }`}
+                        />
+                    </button>
 
-                    <div className="p-6 space-y-6">
+                    <div className={`${isMobileCardOpen('seo') ? 'block' : 'hidden'} sm:block`}>
+                    <div className="p-4 sm:p-6 space-y-6">
                         {/* Status Overview Grid */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div className="p-4 rounded-xl bg-background border border-card-border flex items-center gap-3">
@@ -949,11 +989,11 @@ export default function DataManagementPage() {
                                         Sitemaps link automatically to Google, Bing, and major search engine webmaster tools.
                                     </span>
                                 </p>
-                                <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+                                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
                                     <button
                                         type="submit"
                                         disabled={savingSeo}
-                                        className="inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 bg-background border border-card-border hover:border-primary-glow/50 text-foreground font-semibold text-xs rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 sm:px-5 py-2.5 bg-background border border-card-border hover:border-primary-glow/50 text-foreground font-semibold text-xs rounded-xl transition-all disabled:opacity-50 cursor-pointer"
                                     >
                                         <Save className="w-3.5 h-3.5 text-primary-glow" />
                                         <span>
@@ -971,7 +1011,7 @@ export default function DataManagementPage() {
                                         type="button"
                                         onClick={handleGenerateNow}
                                         disabled={generatingSeo}
-                                        className="inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-xs rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
+                                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 sm:px-5 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-xs rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 disabled:opacity-50 cursor-pointer"
                                     >
                                         <RefreshCw className={`w-3.5 h-3.5 ${generatingSeo ? 'animate-spin' : ''}`} />
                                         <span>
@@ -988,6 +1028,7 @@ export default function DataManagementPage() {
                                 </div>
                             </div>
                         </form>
+                    </div>
                     </div>
                 </div>
 

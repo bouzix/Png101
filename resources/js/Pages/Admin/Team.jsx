@@ -97,7 +97,7 @@ export default function TeamPage() {
             const res = await fetch('/api/admin/team');
             if (!res.ok) {
                 if (res.status === 401 || res.status === 403) {
-                    toast.error('Only the Super Admin can access Team settings.');
+                    toast.error('Only the Admin can access Team settings.');
                 } else {
                     const err = await res.json().catch(() => ({}));
                     toast.error(err.error || 'Failed to load team settings');
@@ -495,10 +495,8 @@ export default function TeamPage() {
                     <div className="overflow-hidden">
                         <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden shadow-sm">
                         <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                                    <Server className="w-5 h-5" />
-                                </div>
+                            <div className="flex items-center gap-2.5">
+                                <Server className="w-5 h-5 text-purple-400 shrink-0" />
                                 <div>
                                     <h2 className="text-lg font-bold text-foreground">
                                         <span className="sm:hidden">SMTP Server Settings</span>

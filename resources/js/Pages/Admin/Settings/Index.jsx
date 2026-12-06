@@ -370,9 +370,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
-                                        <Globe className="w-5 h-5" />
-                                    </div>
+                                    <Globe className="w-5 h-5 text-primary-glow mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Brand &amp; Website Identity</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
@@ -734,9 +732,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 mt-0.5 shrink-0">
-                                        <Cookie className="w-5 h-5" />
-                                    </div>
+                                    <Cookie className="w-5 h-5 text-amber-400 mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Cookie Consent Banner</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
@@ -798,9 +794,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 mt-0.5 shrink-0">
-                                        <Mail className="w-5 h-5" />
-                                    </div>
+                                    <Mail className="w-5 h-5 text-blue-400 mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Contact &amp; Support Channels</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
@@ -859,9 +853,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 mt-0.5 shrink-0">
-                                        <Building2 className="w-5 h-5" />
-                                    </div>
+                                    <Building2 className="w-5 h-5 text-purple-400 mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Organization &amp; Legal Entity</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
@@ -942,9 +934,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 mt-0.5 shrink-0">
-                                        <Trash2 className="w-5 h-5" />
-                                    </div>
+                                    <Trash2 className="w-5 h-5 text-rose-400 mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Trash Bin &amp; Auto-Purge Retention</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
@@ -1007,9 +997,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
-                                        <Zap className="w-5 h-5" />
-                                    </div>
+                                    <Zap className="w-5 h-5 text-primary-glow mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Upload Drafts Server-Side Pagination</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5 max-w-2xl">
@@ -1083,9 +1071,7 @@ export default function SettingsPage() {
                                 }`}
                             >
                                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5 shrink-0">
-                                        <LayoutGrid className="w-5 h-5" />
-                                    </div>
+                                    <LayoutGrid className="w-5 h-5 text-primary-glow mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Collections Page Grid Layout</h2>
                                         <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
@@ -1214,9 +1200,7 @@ export default function SettingsPage() {
                                 className="flex items-center sm:items-start justify-between gap-3 flex-wrap cursor-pointer sm:cursor-default"
                             >
                                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                                    <div className="p-2.5 rounded-lg bg-pink-500/10 text-pink-400 border border-pink-500/20 mt-0.5 shrink-0">
-                                        <Palette className="w-5 h-5" />
-                                    </div>
+                                    <Palette className="w-5 h-5 text-pink-400 mt-0.5 shrink-0" />
                                     <div className="min-w-0">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">Color Picker Defaults</h2>
                                         <p className="hidden sm:block text-sm text-foreground/60">
@@ -1430,9 +1414,7 @@ export default function SettingsPage() {
                             }`}
                         >
                             <div className="flex items-start gap-3 flex-1 min-w-0">
-                                <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mt-0.5 shrink-0">
-                                    <Activity className="w-5 h-5" />
-                                </div>
+                                <Activity className="w-5 h-5 text-emerald-400 mt-0.5 shrink-0" />
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2.5 flex-wrap">
                                         <h2 className="text-base sm:text-lg font-bold text-foreground">System Health Check</h2>

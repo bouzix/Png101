@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Head } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
     FileQuestion,
+    SearchX,
+    Lock,
     ServerCrash,
     ShieldAlert,
     Wrench,
+    TrafficCone,
     Save,
     RefreshCw,
     Eye,
@@ -16,8 +19,7 @@ import {
     ExternalLink,
     Palette,
     X,
-    Smartphone,
-    Laptop,
+    Info,
 } from 'lucide-react';
 import AdminLayout from '../../../Layouts/AdminLayout';
 import { StatCard } from '../../../components/ui/StatCard';
@@ -77,10 +79,82 @@ const DEFAULT_ERROR_PAGES = {
     },
 };
 
+function InfoTooltip({ text }) {
+    const [open, setOpen] = useState(false);
+    const [mobileTop, setMobileTop] = useState(0);
+    const ref = useRef(null);
+
+    const openTooltip = () => {
+        if (ref.current) {
+            const rect = ref.current.getBoundingClientRect();
+            setMobileTop(rect.bottom + 8);
+        }
+        setOpen(true);
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        const handleOutside = (e) => {
+            if (ref.current && !ref.current.contains(e.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('touchstart', handleOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('touchstart', handleOutside);
+        };
+    }, [open]);
+
+    return (
+        <div
+            ref={ref}
+            className="relative inline-flex items-center lg:hidden"
+            onMouseEnter={openTooltip}
+            onMouseLeave={() => setOpen(false)}
+        >
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (open) {
+                        setOpen(false);
+                    } else {
+                        openTooltip();
+                    }
+                }}
+                aria-label="More information"
+                className="p-0.5 rounded-full text-foreground/45 hover:text-foreground transition-colors cursor-pointer"
+            >
+                <Info className="w-3.5 h-3.5" />
+            </button>
+            {open && (
+                <>
+                    <div
+                        role="tooltip"
+                        style={{ top: mobileTop }}
+                        className="sm:hidden fixed left-4 right-4 z-50 px-3 py-2 rounded-xl bg-card-bg border border-card-border shadow-xl text-xs font-normal text-foreground/80 leading-relaxed"
+                    >
+                        {text}
+                    </div>
+                    <div
+                        role="tooltip"
+                        className="hidden sm:block absolute left-1/2 -translate-x-1/2 top-full mt-2 z-50 w-72 px-3 py-2 rounded-xl bg-card-bg border border-card-border shadow-xl text-xs font-normal text-foreground/80 leading-relaxed"
+                    >
+                        {text}
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
+
 export default function ErrorPagesSettingsPage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [activeTab, setActiveTab] = useState('404');
+    const [activePreset, setActivePreset] = useState('default');
     const [config, setConfig] = useState(DEFAULT_ERROR_PAGES);
     const [previewModalOpen, setPreviewModalOpen] = useState(false);
     const [previewTheme, setPreviewTheme] = useState('dark');
@@ -245,18 +319,18 @@ export default function ErrorPagesSettingsPage() {
     };
 
     const tabs = [
-        { key: '404', label: '404 Not Found', icon: <FileQuestion className="w-4 h-4" /> },
+        { key: '404', label: '404 Not Found', icon: <SearchX className="w-4 h-4" /> },
         { key: '500', label: '500 Server Error', icon: <ServerCrash className="w-4 h-4" /> },
-        { key: '403', label: '403 Forbidden', icon: <ShieldAlert className="w-4 h-4" /> },
-        { key: 'maintenance', label: '503 Maintenance', icon: <Wrench className="w-4 h-4" /> },
+        { key: '403', label: '403 Forbidden', icon: <Lock className="w-4 h-4" /> },
+        { key: 'maintenance', label: '503 Maintenance', icon: <TrafficCone className="w-4 h-4" /> },
     ];
 
     return (
         <AdminLayout>
             <Head title="Error & System Pages - Png101 Admin" />
             {loading ? (
-                <div className="p-12 flex items-center justify-center min-h-[400px]">
-                    <div className="flex flex-col items-center gap-3 text-foreground/50">
+                <div className="w-full px-4 flex items-center justify-center min-h-[calc(100vh-10rem)]">
+                    <div className="flex flex-col items-center justify-center gap-3 text-center text-foreground/50">
                         <RefreshCw className="w-8 h-8 animate-spin text-primary-glow" />
                         <p className="text-sm font-medium">Loading error pages configuration...</p>
                     </div>
@@ -264,26 +338,22 @@ export default function ErrorPagesSettingsPage() {
             ) : (
                 <div className="space-y-6">
                     {/* Page Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                        <div>
-                            <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2.5 sm:gap-3">
-                                <ShieldAlert className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                                <span>Error &amp; System Pages</span>
-                            </h1>
-                            <p className="hidden xl:block text-foreground/60 text-sm">
-                                Customize 404, 500, 403, and maintenance pages with seasonal graphics, helpful copy, and search fallbacks.
-                            </p>
-                        </div>
+                    <div className="flex items-center justify-between gap-3 sm:gap-4">
+                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <ShieldAlert className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
+                            <span className="sm:hidden truncate">Error Pages</span>
+                            <span className="hidden sm:inline truncate">Error &amp; System Pages</span>
+                        </h1>
 
-                        <div className="inline-flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                        <div className="inline-flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                             <button
                                 type="button"
                                 onClick={() => setPreviewModalOpen(true)}
-                                className="h-8 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-foreground font-bold text-xs transition-all shadow-sm cursor-pointer"
-                                title="Open interactive page mockup"
+                                className="h-8 w-8 sm:w-auto sm:px-3.5 flex items-center justify-center gap-1.5 sm:gap-2 rounded-lg bg-card-bg hover:bg-foreground/5 text-foreground font-bold text-xs transition-all shadow-sm cursor-pointer"
+                                title="Live Preview"
+                                aria-label="Live Preview"
                             >
                                 <Eye className="w-3.5 h-3.5 text-primary-glow" />
-                                <span className="sm:hidden">Preview</span>
                                 <span className="hidden sm:inline">Live Preview</span>
                             </button>
 
@@ -291,10 +361,11 @@ export default function ErrorPagesSettingsPage() {
                                 type="button"
                                 onClick={handleSave}
                                 disabled={saving}
-                                className="h-8 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-lg bg-primary-glow hover:bg-blue-600 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                                title={saving ? 'Saving...' : 'Save Changes'}
+                                aria-label="Save Changes"
+                                className="h-8 w-8 sm:w-auto sm:px-4 flex items-center justify-center gap-1.5 sm:gap-2 rounded-lg bg-primary-glow hover:bg-blue-600 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
                             >
                                 {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                <span className="sm:hidden">{saving ? '...' : 'Save'}</span>
                                 <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save Changes'}</span>
                             </button>
                         </div>
@@ -336,109 +407,148 @@ export default function ErrorPagesSettingsPage() {
                     <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
                         {/* Card Header with Tab Switcher */}
                         <div className="p-6 border-b border-card-border flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                            <div className="flex items-start gap-3">
-                                <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5">
+                            <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                                <span className="mt-0.5 shrink-0 text-primary-glow">
                                     {activeTab === '404' ? (
-                                        <FileQuestion className="w-5 h-5" />
+                                        <SearchX className="w-5 h-5" />
                                     ) : activeTab === '500' ? (
                                         <ServerCrash className="w-5 h-5 text-red-400" />
                                     ) : activeTab === '403' ? (
-                                        <ShieldAlert className="w-5 h-5 text-purple-400" />
+                                        <Lock className="w-5 h-5 text-purple-400" />
                                     ) : (
-                                        <Wrench className="w-5 h-5 text-amber-400" />
+                                        <TrafficCone className="w-5 h-5 text-amber-400" />
                                     )}
-                                </div>
+                                </span>
                                 <div>
                                     <div className="flex items-center gap-3">
                                         <h2 className="text-lg font-bold text-foreground">
-                                            {activeTab === '404'
-                                                ? '404 Not Found Page Configuration'
-                                                : activeTab === '500'
-                                                    ? '500 Internal Server Error Configuration'
-                                                    : activeTab === '403'
-                                                        ? '403 Access Forbidden Page Configuration'
-                                                        : '503 Maintenance Mode Configuration'}
+                                            <span className="sm:hidden">
+                                                {activeTab === '404'
+                                                    ? '404 Not Found'
+                                                    : activeTab === '500'
+                                                        ? '500 Server Error'
+                                                        : activeTab === '403'
+                                                            ? '403 Forbidden'
+                                                            : '503 Maintenance'}
+                                            </span>
+                                            <span className="hidden sm:inline">
+                                                {activeTab === '404'
+                                                    ? '404 Not Found Page Configuration'
+                                                    : activeTab === '500'
+                                                        ? '500 Internal Server Error Configuration'
+                                                        : activeTab === '403'
+                                                            ? '403 Access Forbidden Page Configuration'
+                                                            : '503 Maintenance Mode Configuration'}
+                                            </span>
                                         </h2>
                                         <span
-                                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                                            className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                                                 activeTab === '404'
-                                                    ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
+                                                    ? 'bg-blue-500/15 text-blue-400'
                                                     : activeTab === '500'
-                                                        ? 'bg-red-500/10 text-red-400 border-red-500/30'
+                                                        ? 'bg-red-500/15 text-red-400'
                                                         : activeTab === '403'
-                                                            ? 'bg-purple-500/10 text-purple-400 border-purple-500/30'
+                                                            ? 'bg-purple-500/15 text-purple-400'
                                                             : config.maintenance.enabled
-                                                                ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
-                                                                : 'bg-white/5 text-foreground/60 border-white/10'
+                                                                ? 'bg-amber-500/15 text-amber-400'
+                                                                : 'bg-white/10 text-foreground/60'
                                             }`}
                                         >
                                             HTTP {activeTab === 'maintenance' ? '503' : activeTab}
                                         </span>
                                     </div>
-                                    <p className="text-xs text-foreground/60 mt-1">
+                                    <p className="hidden sm:block text-xs text-foreground/60 mt-1">
                                         Configure the visuals, headlines, description text, and quick-action buttons for this page.
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="inline-flex gap-1 bg-card-header-bg rounded-xl p-1 border border-card-border self-stretch sm:self-auto overflow-x-auto">
-                                {tabs.map((tab) => (
-                                    <button
-                                        key={tab.key}
-                                        onClick={() => setActiveTab(tab.key)}
-                                        className={`h-8 flex items-center gap-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
-                                            activeTab === tab.key
-                                                ? 'bg-primary-glow text-white shadow-sm'
-                                                : 'bg-card-bg text-foreground/60 hover:text-foreground shadow-sm'
-                                        }`}
-                                    >
-                                        {tab.icon}
-                                        <span>{tab.label}</span>
-                                    </button>
-                                ))}
+                            <div className="flex items-center gap-1 bg-card-header-bg rounded-xl p-1 border border-card-border w-full lg:w-auto shrink-0">
+                                {tabs.map((tab) => {
+                                    const isActive = activeTab === tab.key;
+                                    return (
+                                        <button
+                                            key={tab.key}
+                                            type="button"
+                                            onClick={() => setActiveTab(tab.key)}
+                                            title={tab.label}
+                                            aria-label={tab.label}
+                                            className={`h-8 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all duration-300 ease-out cursor-pointer ${
+                                                isActive
+                                                    ? 'flex-1 min-w-0 lg:flex-initial bg-primary-glow text-white shadow-sm'
+                                                    : 'shrink-0 bg-card-bg text-foreground/60 hover:text-foreground shadow-sm'
+                                            }`}
+                                        >
+                                            <span className="shrink-0">{tab.icon}</span>
+                                            {isActive && <span className="2xl:hidden truncate">{tab.label}</span>}
+                                            <span className="hidden 2xl:inline whitespace-nowrap">{tab.label}</span>
+                                        </button>
+                                    );
+                                })}
                             </div>
                         </div>
 
                         {/* Seasonal Quick-Preset Bar (for 404 Tab) */}
                         {activeTab === '404' && (
                             <div className="px-6 py-4 border-b border-card-border bg-background/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="flex items-center gap-2">
-                                    <Sparkles className="w-4 h-4 text-primary-glow" />
-                                    <span className="text-xs font-bold text-foreground">Seasonal Theme Presets:</span>
-                                    <span className="text-xs text-foreground/50 hidden md:inline">
+                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <Sparkles className="w-4 h-4 text-primary-glow shrink-0" />
+                                    <span className="text-xs font-bold text-foreground shrink-0">Seasonal Theme Presets:</span>
+                                    <span className="text-xs text-foreground/50 hidden xl:inline truncate">
                                         Switch copy and suggested tags in one click for events and holidays
                                     </span>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => applySeasonalPreset('default')}
-                                        className="px-3 py-1.5 rounded-lg bg-card-bg hover:bg-white/5 border border-card-border text-foreground text-xs font-semibold transition-all shadow-sm cursor-pointer"
-                                    >
-                                        ⚡ Default Vector
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => applySeasonalPreset('christmas')}
-                                        className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-semibold transition-all shadow-sm cursor-pointer"
-                                    >
-                                        🎄 Christmas Holiday
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => applySeasonalPreset('halloween')}
-                                        className="px-3 py-1.5 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-400 text-xs font-semibold transition-all shadow-sm cursor-pointer"
-                                    >
-                                        🎃 Halloween Spooky
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => applySeasonalPreset('spring')}
-                                        className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 text-xs font-semibold transition-all shadow-sm cursor-pointer"
-                                    >
-                                        🌸 Spring Blossom
-                                    </button>
+                                <div className="flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+                                    {[
+                                        {
+                                            key: 'default',
+                                            icon: '⚡',
+                                            label: 'Default Vector',
+                                            cls: 'bg-card-bg hover:bg-white/5 border-card-border text-foreground',
+                                        },
+                                        {
+                                            key: 'christmas',
+                                            icon: '🎄',
+                                            label: 'Christmas Holiday',
+                                            cls: 'bg-red-500/10 hover:bg-red-500/20 border-red-500/30 text-red-400',
+                                        },
+                                        {
+                                            key: 'halloween',
+                                            icon: '🎃',
+                                            label: 'Halloween Spooky',
+                                            cls: 'bg-orange-500/10 hover:bg-orange-500/20 border-orange-500/30 text-orange-400',
+                                        },
+                                        {
+                                            key: 'spring',
+                                            icon: '🌸',
+                                            label: 'Spring Blossom',
+                                            cls: 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-400',
+                                        },
+                                    ].map((preset) => {
+                                        const isSelected = activePreset === preset.key;
+                                        return (
+                                            <button
+                                                key={preset.key}
+                                                type="button"
+                                                onClick={() => {
+                                                    setActivePreset(preset.key);
+                                                    applySeasonalPreset(preset.key);
+                                                }}
+                                                title={preset.label}
+                                                aria-label={preset.label}
+                                                className={`h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all duration-300 ease-out shadow-sm cursor-pointer ${preset.cls} ${
+                                                    isSelected
+                                                        ? 'flex-1 min-w-0 sm:flex-initial ring-1 ring-primary-glow/40'
+                                                        : 'shrink-0'
+                                                }`}
+                                            >
+                                                <span className="shrink-0">{preset.icon}</span>
+                                                {isSelected && <span className="2xl:hidden truncate">{preset.label}</span>}
+                                                <span className="hidden 2xl:inline whitespace-nowrap">{preset.label}</span>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
@@ -448,9 +558,18 @@ export default function ErrorPagesSettingsPage() {
                             <div className="px-6 py-4 border-b border-card-border bg-amber-500/10 flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-3">
                                     <Wrench className="w-5 h-5 text-amber-400 shrink-0" />
-                                    <div>
-                                        <p className="text-sm font-bold text-foreground">Maintenance Mode Gatekeeper</p>
-                                        <p className="text-xs text-foreground/60">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5">
+                                            <p className="text-sm font-bold text-foreground">
+                                                <span className="sm:hidden">Maintenance Mode</span>
+                                                <span className="hidden sm:inline">Maintenance Mode Gatekeeper</span>
+                                            </p>
+                                            <InfoTooltip text="When enabled, public visitors are served this 503 maintenance page. Signed-in administrators can still browse and manage normally." />
+                                        </div>
+                                        <p className="hidden lg:block xl:hidden text-xs text-foreground/60">
+                                            Shows this 503 page to visitors; signed-in admins still have full access.
+                                        </p>
+                                        <p className="hidden xl:block text-xs text-foreground/60">
                                             When enabled, public visitors are served this 503 maintenance page. Signed-in administrators can still browse and manage normally.
                                         </p>
                                     </div>
@@ -678,19 +797,19 @@ export default function ErrorPagesSettingsPage() {
 
                                                 {config.p404.showSuggestedTags !== false && (
                                                     <div className="space-y-3 pt-1">
-                                                        <div className="flex gap-2">
+                                                        <div className="flex items-center gap-2 min-w-0">
                                                             <input
                                                                 type="text"
                                                                 value={tagInput}
                                                                 onChange={(e) => setTagInput(e.target.value)}
                                                                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
                                                                 placeholder="Type a suggested keyword (e.g. Logos, Clipart)..."
-                                                                className="flex-1 px-3.5 py-2 rounded-xl bg-background border border-card-border text-foreground text-xs focus:outline-none focus:border-primary-glow"
+                                                                className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-background border border-card-border text-foreground text-xs focus:outline-none focus:border-primary-glow"
                                                             />
                                                             <button
                                                                 type="button"
                                                                 onClick={addTag}
-                                                                className="px-4 py-2 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold transition-all shadow-md shadow-primary-glow/20 cursor-pointer"
+                                                                className="shrink-0 whitespace-nowrap px-3.5 sm:px-4 py-2 rounded-xl bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold transition-all shadow-md shadow-primary-glow/20 cursor-pointer"
                                                             >
                                                                 Add Tag
                                                             </button>
@@ -727,7 +846,7 @@ export default function ErrorPagesSettingsPage() {
                                     <div className="flex items-center gap-2">
                                         <ImageIcon className="w-4 h-4 text-primary-glow" />
                                         <h3 className="text-xs font-bold uppercase tracking-wider text-foreground/70">
-                                            Hero Graphic / PNG Image
+                                            Hero Graphic<span className="hidden sm:inline"> / PNG Image</span>
                                         </h3>
                                     </div>
                                     <button
@@ -763,12 +882,9 @@ export default function ErrorPagesSettingsPage() {
                                         </div>
                                     )}
 
-                                    <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+                                    <div className="absolute bottom-3 left-3 right-3 flex items-center justify-center sm:justify-start pointer-events-none">
                                         <span className="px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-md text-white text-[11px] font-mono truncate max-w-[200px]">
                                             {activeItem.imagePath || 'No image'}
-                                        </span>
-                                        <span className="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-400 border border-blue-500/30 text-[10px] font-bold">
-                                            Transparent Stage
                                         </span>
                                     </div>
                                 </div>
@@ -930,75 +1046,79 @@ export default function ErrorPagesSettingsPage() {
 
                     {/* Modal: Live Interactive Preview */}
                     {previewModalOpen && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-                            <div className="bg-card-bg border border-card-border rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
-                                <div className="p-4 border-b border-card-border flex items-center justify-between bg-card-bg">
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="p-1.5 rounded-lg bg-primary-glow/10 text-primary-glow">
-                                            <Eye className="w-4 h-4" />
-                                        </div>
-                                        <span className="font-bold text-sm text-foreground">
-                                            Live Mockup Preview: HTTP {activeTab === 'maintenance' ? '503' : activeTab}
-                                        </span>
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+                            <div className="bg-card-bg border-0 sm:border sm:border-card-border rounded-none sm:rounded-2xl w-full h-full sm:h-auto sm:max-w-4xl overflow-hidden shadow-2xl flex flex-col sm:max-h-[92vh]">
+                                <div className="p-3 sm:p-4 border-b border-card-border flex items-center justify-between gap-2 sm:gap-3 bg-card-bg">
+                                    <div className="flex items-center gap-1 bg-card-header-bg rounded-xl p-1 border border-card-border flex-1 sm:flex-initial min-w-0">
+                                        {tabs.map((tab) => {
+                                            const isActive = activeTab === tab.key;
+                                            return (
+                                                <button
+                                                    key={tab.key}
+                                                    type="button"
+                                                    onClick={() => setActiveTab(tab.key)}
+                                                    title={tab.label}
+                                                    aria-label={tab.label}
+                                                    className={`h-8 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all duration-300 ease-out cursor-pointer ${
+                                                        isActive
+                                                            ? 'flex-1 min-w-0 md:flex-initial bg-primary-glow text-white shadow-sm'
+                                                            : 'shrink-0 bg-card-bg text-foreground/60 hover:text-foreground shadow-sm'
+                                                    }`}
+                                                >
+                                                    <span className="shrink-0">{tab.icon}</span>
+                                                    {isActive && <span className="md:hidden truncate">{tab.label}</span>}
+                                                    <span className="hidden md:inline whitespace-nowrap">{tab.label}</span>
+                                                </button>
+                                            );
+                                        })}
                                     </div>
 
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex rounded-lg border border-card-border p-0.5 bg-background">
-                                            <button
-                                                type="button"
-                                                onClick={() => setPreviewDevice('desktop')}
-                                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                                                    previewDevice === 'desktop'
-                                                        ? 'bg-primary-glow text-white shadow-sm'
-                                                        : 'text-foreground/60 hover:text-foreground'
-                                                }`}
-                                                title="Desktop View"
-                                            >
-                                                <Laptop className="w-3.5 h-3.5" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setPreviewDevice('mobile')}
-                                                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                                                    previewDevice === 'mobile'
-                                                        ? 'bg-primary-glow text-white shadow-sm'
-                                                        : 'text-foreground/60 hover:text-foreground'
-                                                }`}
-                                                title="Mobile View"
-                                            >
-                                                <Smartphone className="w-3.5 h-3.5" />
-                                            </button>
-                                        </div>
+                                    <div className="flex items-center gap-2 shrink-0">
 
-                                        <div className="flex rounded-lg border border-card-border p-0.5 bg-background">
-                                            <button
-                                                type="button"
-                                                onClick={() => setPreviewTheme('dark')}
-                                                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                                                    previewTheme === 'dark'
-                                                        ? 'bg-primary-glow text-white'
-                                                        : 'text-foreground/60'
-                                                }`}
-                                            >
-                                                Dark
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setPreviewTheme('light')}
-                                                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                                                    previewTheme === 'light'
-                                                        ? 'bg-primary-glow text-white'
-                                                        : 'text-foreground/60'
-                                                }`}
-                                            >
-                                                Light
-                                            </button>
-                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setPreviewTheme(previewTheme === 'dark' ? 'light' : 'dark')}
+                                            className="p-1.5 rounded-xl bg-card-bg/80 dark:bg-slate-900/80 hover:bg-blue-200/70 dark:hover:bg-blue-500/20 text-foreground border border-card-border hover:border-blue-500/50 transition-all duration-200 cursor-pointer shadow-sm flex items-center justify-center group"
+                                            title={previewTheme === 'dark' ? 'Switch Preview to Light Mode' : 'Switch Preview to Dark Mode'}
+                                            aria-label="Toggle Preview Theme"
+                                        >
+                                            {previewTheme === 'dark' ? (
+                                                <svg
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    strokeWidth={1.75}
+                                                    stroke="currentColor"
+                                                    className="w-4 h-4 text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white group-hover:rotate-45 group-hover:scale-110 transition-all duration-300"
+                                                >
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"
+                                                    />
+                                                </svg>
+                                            ) : (
+                                                <svg
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                    fill="none"
+                                                    viewBox="0 0 24 24"
+                                                    strokeWidth={1.75}
+                                                    stroke="currentColor"
+                                                    className="w-4 h-4 text-slate-700 dark:text-slate-200 group-hover:text-slate-900 dark:group-hover:text-white group-hover:-rotate-12 group-hover:scale-110 transition-all duration-300"
+                                                >
+                                                    <path
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"
+                                                    />
+                                                </svg>
+                                            )}
+                                        </button>
 
                                         <button
                                             type="button"
                                             onClick={() => setPreviewModalOpen(false)}
-                                            className="p-1.5 rounded-lg hover:bg-white/10 text-foreground/60 transition-colors cursor-pointer"
+                                            className="hidden sm:inline-flex p-1.5 rounded-lg hover:bg-white/10 text-foreground/60 transition-colors cursor-pointer"
                                         >
                                             <X className="w-5 h-5" />
                                         </button>
@@ -1010,13 +1130,7 @@ export default function ErrorPagesSettingsPage() {
                                         previewTheme === 'dark' ? 'bg-[#0f172a] text-white' : 'bg-white text-[#0f172a]'
                                     }`}
                                 >
-                                    <div
-                                        className={`w-full mx-auto space-y-6 transition-all ${
-                                            previewDevice === 'mobile'
-                                                ? 'max-w-xs border border-card-border/80 rounded-3xl p-6 shadow-2xl bg-card-bg/20'
-                                                : 'max-w-xl'
-                                        }`}
-                                    >
+                                    <div className="w-full max-w-xl mx-auto space-y-6 transition-all">
                                         <div className="relative mx-auto w-52 h-44 flex items-center justify-center">
                                             <div
                                                 className={`w-full h-full rounded-2xl border p-4 flex items-center justify-center overflow-hidden shadow-xl ${

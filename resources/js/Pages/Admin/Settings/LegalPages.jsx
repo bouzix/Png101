@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Head } from '@inertiajs/react';
 import { toast } from 'sonner';
 import {
@@ -20,6 +20,93 @@ import {
 import AdminLayout from '../../../Layouts/AdminLayout';
 import RichTextEditor from '../../../components/admin/RichTextEditor';
 import StudioSelect from '../../../components/ui/StudioSelect';
+
+function EditorInfoTooltip() {
+    const [open, setOpen] = useState(false);
+    const [mobileTop, setMobileTop] = useState(0);
+    const ref = useRef(null);
+
+    const openTooltip = () => {
+        if (ref.current) {
+            const rect = ref.current.getBoundingClientRect();
+            setMobileTop(rect.bottom + 8);
+        }
+        setOpen(true);
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        const handleOutside = (e) => {
+            if (ref.current && !ref.current.contains(e.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('touchstart', handleOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('touchstart', handleOutside);
+        };
+    }, [open]);
+
+    const content = (
+        <div className="space-y-1.5 text-xs font-normal text-foreground/80 leading-relaxed">
+            <p>
+                All existing <strong>bold</strong>, <em>italic</em>, bullet lists, numbered lists, and links are pre-loaded in the Visual Editor below so nothing gets overwritten. Use the toolbar buttons to style text or toggle{' '}
+                <code className="px-1 py-0.5 rounded bg-background border border-card-border">&lt;/&gt; HTML</code> anytime.
+            </p>
+            <p className="text-[11px] text-foreground/60">
+                Dynamic placeholders like <code className="px-1 rounded bg-background">{'{{websiteName}}'}</code>,{' '}
+                <code className="px-1 rounded bg-background">{'{{companyName}}'}</code>,{' '}
+                <code className="px-1 rounded bg-background">{'{{contactEmail}}'}</code>,{' '}
+                <code className="px-1 rounded bg-background">{'{{dmcaEmail}}'}</code>, and{' '}
+                <code className="px-1 rounded bg-background">{'{{country}}'}</code> automatically pull live values from your General / Website Info settings.
+            </p>
+        </div>
+    );
+
+    return (
+        <div
+            ref={ref}
+            className="relative inline-flex items-center shrink-0"
+            onMouseEnter={openTooltip}
+            onMouseLeave={() => setOpen(false)}
+        >
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    if (open) {
+                        setOpen(false);
+                    } else {
+                        openTooltip();
+                    }
+                }}
+                aria-label="Editor formatting and placeholder info"
+                className="p-1 rounded-full text-foreground/45 hover:text-primary-glow transition-colors cursor-pointer"
+            >
+                <Info className="w-4 h-4" />
+            </button>
+            {open && (
+                <>
+                    <div
+                        role="tooltip"
+                        style={{ top: mobileTop }}
+                        className="sm:hidden fixed left-4 right-4 z-50 px-3.5 py-3 rounded-xl bg-card-bg border border-card-border shadow-xl"
+                    >
+                        {content}
+                    </div>
+                    <div
+                        role="tooltip"
+                        className="hidden sm:block absolute left-0 top-full mt-2 z-50 w-96 px-4 py-3 rounded-xl bg-card-bg border border-card-border shadow-xl"
+                    >
+                        {content}
+                    </div>
+                </>
+            )}
+        </div>
+    );
+}
 
 const PAGE_TABS = [
     {
@@ -227,28 +314,31 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
 
             <div className="space-y-6 pb-24">
                 {/* Page Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                    <div>
-                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2.5 sm:gap-3">
+                <div className="flex items-center justify-between gap-3 sm:gap-4">
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2 sm:gap-2.5">
                             <Scale className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                            <span>Legal &amp; Info Pages</span>
+                            <span className="sm:hidden truncate">Legal Pages</span>
+                            <span className="hidden sm:inline truncate">Legal &amp; Info Pages</span>
+                            <EditorInfoTooltip />
                         </h1>
                         <p className="hidden xl:block text-foreground/60 text-sm">
                             Edit content across About Us, Contact Us, Terms of Service, Privacy Policy, and DMCA Policy while keeping bold, italic, links, and lists intact.
                         </p>
                     </div>
 
-                    <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto shrink-0">
+                    <div className="inline-flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                         <a
                             href={activeTabMeta.href}
                             target="_blank"
                             rel="noreferrer"
                             title={`View ${activeTabMeta.label}`}
-                            className="h-8 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/85 hover:text-foreground transition-all shadow-sm"
+                            aria-label={`View ${activeTabMeta.label}`}
+                            className="h-8 w-8 sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/85 hover:text-foreground transition-all shadow-sm"
                         >
-                            <ExternalLink className="w-3.5 h-3.5 text-primary-glow" />
-                            <span className="sm:hidden">View</span>
-                            <span className="hidden sm:inline">View {activeTabMeta.label}</span>
+                            <ExternalLink className="w-3.5 h-3.5 text-primary-glow shrink-0" />
+                            <span className="hidden sm:inline xl:hidden">{activeTabMeta.label}</span>
+                            <span className="hidden xl:inline">View {activeTabMeta.label}</span>
                         </a>
 
                         {confirmReset ? (
@@ -277,10 +367,10 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                                 type="button"
                                 onClick={() => setConfirmReset(true)}
                                 title="Reset Page"
-                                className="h-8 inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/80 hover:text-amber-500 transition-all shadow-sm cursor-pointer"
+                                aria-label="Reset Page"
+                                className="h-8 w-8 sm:w-auto inline-flex items-center justify-center gap-1.5 sm:px-3.5 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/80 hover:text-amber-500 transition-all shadow-sm cursor-pointer"
                             >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span className="sm:hidden">Reset</span>
+                                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                                 <span className="hidden sm:inline">Reset Page</span>
                             </button>
                         )}
@@ -289,11 +379,13 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                             type="button"
                             onClick={handleSave}
                             disabled={saving}
-                            className="h-8 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 rounded-lg bg-primary-glow hover:bg-blue-600 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+                            title={saving ? 'Saving...' : 'Save Changes'}
+                            aria-label="Save Changes"
+                            className="h-8 w-8 sm:w-auto inline-flex items-center justify-center gap-1.5 sm:gap-2 sm:px-3.5 xl:px-4 rounded-lg bg-primary-glow hover:bg-blue-600 disabled:opacity-50 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
                         >
-                            <Save className="w-3.5 h-3.5" />
-                            <span className="sm:hidden">{saving ? '...' : 'Save'}</span>
-                            <span className="hidden sm:inline">{saving ? 'Saving...' : 'Save Changes'}</span>
+                            <Save className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden sm:inline xl:hidden">{saving ? 'Saving...' : 'Save'}</span>
+                            <span className="hidden xl:inline">{saving ? 'Saving...' : 'Save Changes'}</span>
                         </button>
                     </div>
                 </div>
@@ -360,19 +452,6 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                     })}
                 </div>
 
-                {/* Safe Formatting Helper Notice */}
-                <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs text-foreground/75">
-                    <Info className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                        <p>
-                            All existing <strong>bold</strong>, <em>italic</em>, bullet lists, numbered lists, and links are pre-loaded in the Visual Editor below so nothing gets overwritten. Use the toolbar buttons to style text or toggle <code className="px-1 py-0.5 rounded bg-background border border-card-border">&lt;/&gt; HTML</code> anytime.
-                        </p>
-                        <p className="text-[11px] text-foreground/55">
-                            Dynamic placeholders like <code className="px-1 rounded bg-background">{'{{websiteName}}'}</code>, <code className="px-1 rounded bg-background">{'{{companyName}}'}</code>, <code className="px-1 rounded bg-background">{'{{contactEmail}}'}</code>, <code className="px-1 rounded bg-background">{'{{dmcaEmail}}'}</code>, and <code className="px-1 rounded bg-background">{'{{country}}'}</code> automatically pull live values from your General / Website Info settings.
-                        </p>
-                    </div>
-                </div>
-
                 {/* ACTIVE TAB FORMS */}
                 {activeTab === 'aboutUs' && (
                     <div className="space-y-6">
@@ -402,7 +481,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                         </div>
 
                         {/* Our Mission Card */}
-                        <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
+                        <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-6 space-y-4">
                             <InputField
                                 label="Mission Card Heading"
                                 value={currentPage.missionTitle}
@@ -421,13 +500,13 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                         </div>
 
                         {/* Feature Highlights Grid */}
-                        <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
+                        <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-6 space-y-4">
                             <div className="flex items-center justify-between gap-3">
                                 <div>
                                     <h2 className="text-base font-bold text-foreground">
                                         Feature Cards ({(currentPage.highlights || []).length})
                                     </h2>
-                                    <p className="text-xs text-foreground/55">
+                                    <p className="hidden sm:block text-xs text-foreground/55">
                                         Cards displayed in the 2-column feature grid on /about-us.
                                     </p>
                                 </div>
@@ -445,7 +524,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                                 {(currentPage.highlights || []).map((item, idx) => (
                                     <div
                                         key={item.id || idx}
-                                        className="rounded-xl border border-card-border bg-background/50 p-4 space-y-3"
+                                        className="pt-4 border-t border-card-border/60 first:pt-0 first:border-t-0 sm:rounded-xl sm:border sm:border-card-border sm:bg-background/50 sm:p-4 sm:first:pt-4 space-y-3"
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="text-xs font-bold text-blue-500 flex items-center gap-1.5">
@@ -503,7 +582,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                         </div>
 
                         {/* CTA Banner */}
-                        <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
+                        <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-6 space-y-4">
                             <h2 className="text-base font-bold text-foreground">Bottom CTA Banner</h2>
                             <InputField
                                 label="CTA Heading"
@@ -538,7 +617,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
 
                 {activeTab === 'contactUs' && (
                     <div className="space-y-6">
-                        <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
+                        <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-6 space-y-4">
                             <h2 className="text-base font-bold text-foreground">Hero Header</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <InputField
@@ -565,7 +644,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                         </div>
 
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                            <div className="bg-card-bg border border-card-border rounded-2xl p-5 space-y-4">
+                            <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-5 space-y-4">
                                 <InputField
                                     label="Support Card Title"
                                     value={currentPage.supportTitle}
@@ -583,7 +662,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                                 </div>
                             </div>
 
-                            <div className="bg-card-bg border border-card-border rounded-2xl p-5 space-y-4">
+                            <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-5 space-y-4">
                                 <InputField
                                     label="DMCA Card Title"
                                     value={currentPage.dmcaTitle}
@@ -601,7 +680,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                                 </div>
                             </div>
 
-                            <div className="bg-card-bg border border-card-border rounded-2xl p-5 space-y-4">
+                            <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-5 space-y-4">
                                 <InputField
                                     label="Organization Card Title"
                                     value={currentPage.orgTitle}
@@ -620,7 +699,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                             </div>
                         </div>
 
-                        <div className="bg-card-bg border border-card-border rounded-2xl p-6 space-y-4">
+                        <div className="sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-6 space-y-4">
                             <h2 className="text-base font-bold text-foreground">Message Form Card</h2>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <InputField
@@ -689,11 +768,18 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                             {(currentPage.sections || []).map((section, idx) => (
                                 <div
                                     key={section.id || idx}
-                                    className="bg-card-bg border border-card-border rounded-2xl p-5 space-y-4"
+                                    className="pt-4 border-t border-card-border/60 first:pt-0 first:border-t-0 sm:bg-card-bg sm:border sm:border-card-border sm:rounded-2xl sm:p-5 sm:first:pt-5 space-y-4"
                                 >
                                     <div className="flex items-center justify-between gap-3">
                                         <span className="text-xs font-bold uppercase tracking-wider text-blue-500">
-                                            Section {idx + 1}
+                                            {activeTab === 'dmcaPolicy' ? (
+                                                <>
+                                                    <span className="hidden sm:inline">Section </span>
+                                                    {idx + 1}
+                                                </>
+                                            ) : (
+                                                <>Section {idx + 1}</>
+                                            )}
                                         </span>
                                         <div className="flex items-center gap-1.5">
                                             {activeTab === 'dmcaPolicy' && (

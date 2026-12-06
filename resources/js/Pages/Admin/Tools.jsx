@@ -260,7 +260,7 @@ export default function AdminToolsPage() {
                                 </span>
                             </div>
                             <p className="hidden xl:block text-foreground/60 text-sm">
-                                Super Admin exclusive · Manage standalone <code className="text-xs font-mono">/tools</code> &amp; <code className="text-xs font-mono">/tools/convert</code> SEO tools and site integration.
+                                Admin exclusive · Manage standalone <code className="text-xs font-mono">/tools</code> &amp; <code className="text-xs font-mono">/tools/convert</code> SEO tools and site integration.
                             </p>
                         </div>
 

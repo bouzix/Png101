@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import AssetCard from '@/components/admin/AssetCard';
 import { useBulkEdit } from '@/components/admin/BulkEditSidebar';
@@ -14,6 +14,8 @@ import { toast } from 'sonner';
 import { CheckSquare, CheckCheck, Square, Trash2, Pencil, RotateCcw, AlertTriangle, FolderOpen, Image as ImageIcon, Search, X, Loader2 } from 'lucide-react';
 
 export default function AdminFiles() {
+    const { auth } = usePage().props;
+    const isSuperAdmin = auth?.role === 'super_admin';
     const [viewMode, setViewMode] = useState('active'); // 'active' | 'trash'
     const [images, setImages] = useState([]);
     const [trashedImages, setTrashedImages] = useState([]);
@@ -67,7 +69,11 @@ export default function AdminFiles() {
 
     useEffect(() => {
         fetchImages();
-        fetchTrash();
+        if (isSuperAdmin) {
+            fetchTrash();
+        } else {
+            setLoadingTrash(false);
+        }
         fetch('/api/auth/me')
             .then((res) => res.json())
             .then((data) => {
@@ -109,6 +115,10 @@ export default function AdminFiles() {
     };
 
     const fetchTrash = () => {
+        if (!isSuperAdmin) {
+            setLoadingTrash(false);
+            return;
+        }
         setLoadingTrash(true);
         fetch('/api/images/trash')
             .then((res) => res.json())
@@ -542,7 +552,8 @@ export default function AdminFiles() {
                         </p>
                     </div>
 
-                    {/* Active vs Trash Switcher */}
+                    {/* Active vs Trash Switcher (Super Admin Only) */}
+                    {isSuperAdmin && (
                     <div className="inline-flex rounded-xl bg-card-bg border border-card-border p-1 gap-1 shadow-sm shrink-0">
                         <button
                             type="button"
@@ -582,10 +593,11 @@ export default function AdminFiles() {
                             <span className="hidden sm:inline">Trash Bin ({trashedImages.length})</span>
                         </button>
                     </div>
+                    )}
                 </div>
 
                 {/* KPI Overview Row (Desktop / Laptop >= 1280px only) */}
-                <div className="hidden xl:grid xl:grid-cols-4 gap-4">
+                <div className={`hidden xl:grid gap-4 ${isSuperAdmin ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
                     <StatCard
                         title="Active Catalog"
                         value={images.length.toLocaleString()}
@@ -593,6 +605,7 @@ export default function AdminFiles() {
                         icon={ImageIcon}
                         color="blue"
                     />
+                    {isSuperAdmin && (
                     <StatCard
                         title="Trash Bin"
                         value={trashedImages.length.toLocaleString()}
@@ -604,6 +617,7 @@ export default function AdminFiles() {
                         icon={Trash2}
                         color="rose"
                     />
+                    )}
                     <StatCard
                         title="Showing Now"
                         value={filteredImages.length.toLocaleString()}

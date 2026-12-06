@@ -43,6 +43,7 @@ import { GlassCard } from '../../components/ui/GlassCard';
 import { CountryFlag } from '../../components/ui/CountryFlag';
 import { FilterSidebar } from '../../components/admin/analytics/FilterSidebar';
 import { GoogleSearchConsoleSection } from '../../components/admin/analytics/GoogleSearchConsoleSection';
+import { SearchIntelligenceCard } from '../../components/admin/analytics/SearchIntelligenceCard';
 import Pagination from '../../components/ui/Pagination';
 import ResponsiveTableWrapper from '../../components/admin/ResponsiveTableWrapper';
 
@@ -94,6 +95,7 @@ function CollapsibleCard({
     icon,
     isOpen,
     onToggle,
+    alwaysCollapsible = false,
     className = '',
     bodyClassName = '',
     children,
@@ -104,7 +106,9 @@ function CollapsibleCard({
                 type="button"
                 onClick={onToggle}
                 aria-expanded={isOpen}
-                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer xl:cursor-default xl:pointer-events-none"
+                className={`w-full flex items-center justify-between gap-3 text-left cursor-pointer ${
+                    alwaysCollapsible ? '' : 'xl:cursor-default xl:pointer-events-none'
+                }`}
             >
                 <div className="min-w-0">
                     <h3 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -116,18 +120,24 @@ function CollapsibleCard({
                     )}
                 </div>
                 <ChevronDown
-                    className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-300 xl:hidden ${
+                    className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-300 ${
+                        alwaysCollapsible ? '' : 'xl:hidden'
+                    } ${
                         isOpen ? 'rotate-180 text-primary-glow' : ''
                     }`}
                 />
             </button>
 
             <div
-                className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] xl:flex-1 ${
+                className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    alwaysCollapsible ? '' : 'xl:flex-1'
+                } ${
                     isOpen
                         ? 'grid-rows-[1fr] opacity-100'
                         : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-                } xl:grid-rows-[1fr] xl:opacity-100 xl:pointer-events-auto`}
+                } ${
+                    alwaysCollapsible ? '' : 'xl:grid-rows-[1fr] xl:opacity-100 xl:pointer-events-auto'
+                }`}
             >
                 <div className="overflow-hidden flex flex-col">
                     <div className={`pt-4 flex-1 flex flex-col ${bodyClassName}`}>{children}</div>
@@ -581,11 +591,6 @@ export default function AnalyticsPage() {
                     {/* Device Breakdown */}
                     <CollapsibleCard
                         title="Device Breakdown"
-                        subtitle={
-                            demographicsMode === 'views'
-                                ? 'Image page visits segmented by client device'
-                                : 'Downloads segmented by client device'
-                        }
                         icon={<Smartphone className="w-4 h-4 text-purple-400 shrink-0" />}
                         isOpen={openCards.deviceBreakdown}
                         onToggle={() => toggleCard('deviceBreakdown')}
@@ -693,11 +698,6 @@ export default function AnalyticsPage() {
                     {/* Top Countries */}
                     <CollapsibleCard
                         title="Top Countries"
-                        subtitle={
-                            demographicsMode === 'views'
-                                ? 'Geographic image page visitor distribution'
-                                : 'Geographic download distribution'
-                        }
                         icon={<Globe className="w-4 h-4 text-emerald-400 shrink-0" />}
                         isOpen={openCards.topCountries}
                         onToggle={() => toggleCard('topCountries')}
@@ -769,7 +769,6 @@ export default function AnalyticsPage() {
                     {/* Custom Size & Resolution Stats */}
                     <CollapsibleCard
                         title="Resolution & Conversion"
-                        subtitle="Original vs dynamically resized downloads"
                         icon={<Maximize2 className="w-4 h-4 text-teal-400 shrink-0" />}
                         isOpen={openCards.resolutionConversion}
                         onToggle={() => toggleCard('resolutionConversion')}
@@ -825,164 +824,19 @@ export default function AnalyticsPage() {
                     </CollapsibleCard>
                 </div>
 
-                {/* ROW 4: Content & Search Intelligence (2 Columns) */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start lg:items-stretch">
-                    {/* Top Tags & Collections */}
-                    <CollapsibleCard
-                        title="Top Performing Tags & Collections"
-                        subtitle="Ranked by downloads in selected period (click a tag to filter)"
-                        icon={<Tag className="w-4 h-4 text-primary-glow shrink-0" />}
-                        isOpen={openCards.topTagsCollections}
-                        onToggle={() => toggleCard('topTagsCollections')}
-                    >
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
-                            {/* Tags Cloud List */}
-                            <div className="space-y-2.5">
-                                <span className="text-xs font-semibold uppercase tracking-wider text-foreground/50 block">
-                                    Top Tags
-                                </span>
-                                {stats?.topTags && stats.topTags.length > 0 ? (
-                                    <div className="flex flex-wrap gap-2">
-                                        {stats.topTags.map((t) => {
-                                            const isSelected = filters.tags.includes(t.tag);
-                                            return (
-                                                <button
-                                                    key={t.tag}
-                                                    onClick={() => {
-                                                        if (isSelected) {
-                                                            handleFiltersChange({
-                                                                ...filters,
-                                                                tags: filters.tags.filter((x) => x !== t.tag),
-                                                            });
-                                                        } else {
-                                                            handleFiltersChange({
-                                                                ...filters,
-                                                                tags: [...filters.tags, t.tag],
-                                                            });
-                                                        }
-                                                    }}
-                                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all cursor-pointer ${isSelected
-                                                            ? 'bg-primary-glow text-white border-primary-glow shadow-md shadow-primary-glow/20'
-                                                            : 'bg-background/60 border-card-border text-foreground/80 hover:border-primary-glow/40'
-                                                        }`}
-                                                >
-                                                    <span>#{t.tag}</span>
-                                                    <span
-                                                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${isSelected
-                                                                ? 'bg-white/20 text-white'
-                                                                : 'bg-foreground/10 text-foreground/60'
-                                                            }`}
-                                                    >
-                                                        {t.downloads}
-                                                    </span>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                ) : (
-                                    <p className="text-xs text-foreground/40">No tag data available</p>
-                                )}
-                            </div>
-
-                            {/* Collections List */}
-                            <div className="space-y-2.5">
-                                <span className="text-xs font-semibold uppercase tracking-wider text-foreground/50 block flex items-center gap-1.5">
-                                    <FolderOpen className="w-3.5 h-3.5" />
-                                    Top Collections
-                                </span>
-                                {((stats?.topCollections && stats.topCollections.length > 0) || (stats?.topCategories && stats.topCategories.length > 0)) ? (
-                                    <div className="space-y-2">
-                                        {(stats.topCollections || stats.topCategories).slice(0, 6).map((col) => (
-                                            <div
-                                                key={col.id || col.name}
-                                                className="flex items-center justify-between px-3 py-2 rounded-xl bg-background/50 border border-card-border text-xs"
-                                            >
-                                                <span className="font-medium text-foreground/85 truncate" title={col.name}>
-                                                    {col.name}
-                                                </span>
-                                                <div className="flex items-center gap-2 shrink-0">
-                                                    <span className="text-foreground/40">{col.imageCount} imgs</span>
-                                                    <span className="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 font-mono font-bold">
-                                                        {col.downloads}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <p className="text-xs text-foreground/40">No collection data available</p>
-                                )}
-                            </div>
-                        </div>
-                    </CollapsibleCard>
-
-                    {/* Search Intelligence */}
-                    <CollapsibleCard
-                        title="Search Intelligence"
-                        subtitle="What users search for vs missing asset opportunities"
-                        icon={<Search className="w-4 h-4 text-amber-400 shrink-0" />}
-                        isOpen={openCards.searchIntelligence}
-                        onToggle={() => toggleCard('searchIntelligence')}
-                    >
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
-                            {/* Top Searches */}
-                            <div>
-                                <span className="text-xs font-semibold uppercase tracking-wider text-foreground/50 block mb-3">
-                                    Popular Queries
-                                </span>
-                                {stats?.topSearches && stats.topSearches.length > 0 ? (
-                                    <div className="space-y-2">
-                                        {stats.topSearches.map((s) => (
-                                            <div
-                                                key={s.query}
-                                                className="flex items-center justify-between px-3 py-2 rounded-xl bg-background/50 border border-card-border text-xs"
-                                            >
-                                                <span className="font-medium text-foreground/85 truncate">{s.query}</span>
-                                                <span className="px-2 py-0.5 rounded-md bg-foreground/10 text-foreground/70 font-mono font-bold shrink-0">
-                                                    {s.count}x
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <p className="text-xs text-foreground/40 py-4">No search queries tracked yet</p>
-                                )}
-                            </div>
-
-                            {/* Zero Result Searches */}
-                            <div>
-                                <span className="text-xs font-semibold uppercase tracking-wider text-rose-400/80 block mb-3 flex items-center gap-1.5">
-                                    <Sparkles className="w-3.5 h-3.5" />
-                                    Missed Opportunities (0 Results)
-                                </span>
-                                {stats?.zeroResultQueries && stats.zeroResultQueries.length > 0 ? (
-                                    <div className="space-y-2">
-                                        {stats.zeroResultQueries.map((s) => (
-                                            <div
-                                                key={s.query}
-                                                className="flex items-center justify-between px-3 py-2 rounded-xl bg-rose-500/5 border border-rose-500/20 text-xs"
-                                            >
-                                                <span className="font-medium text-rose-300 truncate">{s.query}</span>
-                                                <span className="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 font-mono font-bold shrink-0">
-                                                    {s.count}x
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                ) : (
-                                    <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 text-xs text-emerald-400">
-                                        Great job! No unmet search terms in this interval.
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </CollapsibleCard>
-                </div>
+                {/* ROW 4: Upgraded Full-Width Search Intelligence */}
+                <SearchIntelligenceCard
+                    topSearches={stats?.topSearches || []}
+                    zeroResultQueries={stats?.zeroResultQueries || []}
+                    lowResultQueries={stats?.lowResultQueries || []}
+                    searchSummary={stats?.searchSummary || null}
+                    isOpen={openCards.searchIntelligence}
+                    onToggle={() => toggleCard('searchIntelligence')}
+                />
 
                 {/* ROW 5: Live Recent Downloads Stream */}
                 <CollapsibleCard
                     title="Recent Live Downloads"
-                    subtitle="Latest download telemetry across the platform"
                     icon={
                         <span className="relative flex h-2.5 w-2.5 shrink-0">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -991,27 +845,39 @@ export default function AnalyticsPage() {
                     }
                     isOpen={openCards.recentDownloads}
                     onToggle={() => toggleCard('recentDownloads')}
+                    alwaysCollapsible
                 >
                     {stats?.recentDownloads && stats.recentDownloads.length > 0 ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
                             {stats.recentDownloads.map((item) => (
-                                <div
+                                <button
                                     key={item.id}
-                                    className="flex items-center gap-3 p-3 rounded-xl bg-background/60 border border-card-border hover:border-foreground/20 transition-colors"
+                                    type="button"
+                                    onClick={() => {
+                                        if (item.imageId) {
+                                            openImageDetail({
+                                                id: item.imageId,
+                                                title: item.imageTitle,
+                                                url: item.imageUrl,
+                                            });
+                                        }
+                                    }}
+                                    title={`View analytics for ${item.imageTitle}`}
+                                    className="w-full text-left flex items-center gap-3 p-3 rounded-xl bg-background/60 border border-card-border hover:border-primary-glow/40 hover:bg-background/90 transition-all cursor-pointer group"
                                 >
                                     <div className="w-11 h-11 rounded-lg bg-white/5 border border-white/10 shrink-0 overflow-hidden flex items-center justify-center p-1">
                                         {item.imageUrl ? (
                                             <img
                                                 src={item.imageUrl}
                                                 alt={item.imageTitle}
-                                                className="w-full h-full object-contain"
+                                                className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                                             />
                                         ) : (
                                             <ImageIcon className="w-5 h-5 text-foreground/30" />
                                         )}
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <p className="text-xs font-semibold text-foreground truncate" title={item.imageTitle}>
+                                        <p className="text-xs font-semibold text-foreground group-hover:text-primary-glow transition-colors truncate" title={item.imageTitle}>
                                             {item.imageTitle}
                                         </p>
                                         <div className="flex items-center gap-1.5 text-[11px] text-foreground/50 mt-0.5 truncate">
@@ -1032,7 +898,7 @@ export default function AnalyticsPage() {
                                         </div>
                                         <p className="text-[10px] text-foreground/40 mt-0.5">{timeAgo(item.createdAt)}</p>
                                     </div>
-                                </div>
+                                </button>
                             ))}
                         </div>
                     ) : (
@@ -1330,7 +1196,7 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Dedicated Google Search Console Section */}
-                <div className="pt-2">
+                <div id="gsc-analytics-section" className="pt-2">
                     <GoogleSearchConsoleSection />
                 </div>
             </div>

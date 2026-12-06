@@ -214,31 +214,78 @@ class AnalyticsController extends Controller
                     ];
                 });
 
+            $totalSearchesCount = SearchLog::where('createdAt', '>=', $dateThreshold)->count();
+            $uniqueSearchQueriesCount = SearchLog::where('createdAt', '>=', $dateThreshold)
+                ->distinct('query')
+                ->count('query');
+
             $topSearches = SearchLog::where('createdAt', '>=', $dateThreshold)
-                ->select('query', DB::raw('COUNT(*) as count'))
+                ->select(
+                    'query',
+                    DB::raw('COUNT(*) as count'),
+                    DB::raw('AVG(resultsCount) as avgResults'),
+                    DB::raw('MAX(createdAt) as lastSearchedAt')
+                )
                 ->groupBy('query')
                 ->orderByDesc('count')
-                ->limit(10)
+                ->limit(30)
                 ->get()
                 ->map(fn($s) => [
                     'query' => $s->query,
                     'count' => (int) $s->count,
+                    'avgResults' => (int) round((float) ($s->avgResults ?? 0)),
+                    'lastSearchedAt' => $s->lastSearchedAt ? \Illuminate\Support\Carbon::parse($s->lastSearchedAt)->toIso8601String() : null,
                 ]);
 
             $zeroResultQueries = SearchLog::where('resultsCount', 0)
                 ->where('createdAt', '>=', $dateThreshold)
-                ->select('query', DB::raw('COUNT(*) as count'))
+                ->select(
+                    'query',
+                    DB::raw('COUNT(*) as count'),
+                    DB::raw('MAX(createdAt) as lastSearchedAt')
+                )
                 ->groupBy('query')
                 ->orderByDesc('count')
-                ->limit(10)
+                ->limit(30)
                 ->get()
                 ->map(fn($s) => [
                     'query' => $s->query,
                     'count' => (int) $s->count,
+                    'avgResults' => 0,
+                    'lastSearchedAt' => $s->lastSearchedAt ? \Illuminate\Support\Carbon::parse($s->lastSearchedAt)->toIso8601String() : null,
                 ]);
+
+            $lowResultQueries = SearchLog::whereBetween('resultsCount', [1, 3])
+                ->where('createdAt', '>=', $dateThreshold)
+                ->select(
+                    'query',
+                    DB::raw('COUNT(*) as count'),
+                    DB::raw('AVG(resultsCount) as avgResults'),
+                    DB::raw('MAX(createdAt) as lastSearchedAt')
+                )
+                ->groupBy('query')
+                ->orderByDesc('count')
+                ->limit(30)
+                ->get()
+                ->map(fn($s) => [
+                    'query' => $s->query,
+                    'count' => (int) $s->count,
+                    'avgResults' => max(1, (int) round((float) ($s->avgResults ?? 1))),
+                    'lastSearchedAt' => $s->lastSearchedAt ? \Illuminate\Support\Carbon::parse($s->lastSearchedAt)->toIso8601String() : null,
+                ]);
+
             $zeroResultSearchesCount = SearchLog::where('resultsCount', 0)
                 ->where('createdAt', '>=', $dateThreshold)
                 ->count();
+
+            $searchSummary = [
+                'totalSearches' => $totalSearchesCount,
+                'uniqueQueries' => $uniqueSearchQueriesCount,
+                'zeroResultCount' => $zeroResultSearchesCount,
+                'zeroResultRate' => $totalSearchesCount > 0
+                    ? (int) round(($zeroResultSearchesCount / $totalSearchesCount) * 100)
+                    : 0,
+            ];
 
             $deviceCounts = ['desktop' => 0, 'mobile' => 0, 'tablet' => 0];
             $countryCounts = [];
@@ -507,6 +554,8 @@ class AnalyticsController extends Controller
                 'recentViews' => $recentViews,
                 'topSearches' => $topSearches,
                 'zeroResultQueries' => $zeroResultQueries,
+                'lowResultQueries' => $lowResultQueries,
+                'searchSummary' => $searchSummary,
                 'popularImages' => $pagedPopular,
                 'popularPagination' => [
                     'page' => $page,

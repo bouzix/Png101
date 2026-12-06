@@ -419,8 +419,8 @@ class ImageApiController extends Controller
     public function trash(Request $request)
     {
         $session = TeamService::getCurrentSession($request);
-        if (!TeamService::hasAnyPermission($session, ['delete_images', 'edit_images', 'upload_images'])) {
-            return response()->json(['error' => 'Forbidden'], 403);
+        if (($session['role'] ?? null) !== 'super_admin') {
+            return response()->json(['error' => 'Forbidden: Trash Bin is restricted to Super Admin.'], 403);
         }
 
         TrashService::runAutoPurgeIfDue();
@@ -454,8 +454,8 @@ class ImageApiController extends Controller
     public function restore(Request $request)
     {
         $session = TeamService::getCurrentSession($request);
-        if (!TeamService::hasAnyPermission($session, ['delete_images', 'edit_images'])) {
-            return response()->json(['success' => false, 'message' => 'Forbidden'], 403);
+        if (($session['role'] ?? null) !== 'super_admin') {
+            return response()->json(['success' => false, 'message' => 'Forbidden: Trash Bin is restricted to Super Admin.'], 403);
         }
 
         $ids = $request->input('ids');
@@ -480,8 +480,8 @@ class ImageApiController extends Controller
     public function forceDestroy(Request $request)
     {
         $session = TeamService::getCurrentSession($request);
-        if (!TeamService::hasPermission($session, 'delete_images')) {
-            return response()->json(['success' => false, 'message' => 'Forbidden: Missing permission to permanently delete images.'], 403);
+        if (($session['role'] ?? null) !== 'super_admin') {
+            return response()->json(['success' => false, 'message' => 'Forbidden: Trash Bin is restricted to Super Admin.'], 403);
         }
 
         $ids = $request->input('ids');
@@ -508,8 +508,8 @@ class ImageApiController extends Controller
     public function emptyTrash(Request $request)
     {
         $session = TeamService::getCurrentSession($request);
-        if (!TeamService::hasPermission($session, 'delete_images')) {
-            return response()->json(['success' => false, 'message' => 'Forbidden: Missing permission to empty trash.'], 403);
+        if (($session['role'] ?? null) !== 'super_admin') {
+            return response()->json(['success' => false, 'message' => 'Forbidden: Trash Bin is restricted to Super Admin.'], 403);
         }
 
         $limit = $request->input('limit');

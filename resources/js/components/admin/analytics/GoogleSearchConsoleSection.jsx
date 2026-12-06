@@ -238,9 +238,7 @@ export function GoogleSearchConsoleSection() {
             {/* Section Header */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/25 text-blue-400 flex items-center justify-center shrink-0">
-                        <Search className="w-4 h-4" />
-                    </div>
+                    <Search className="w-5 h-5 text-blue-400 shrink-0" />
                     <div>
                         <div className="flex items-center gap-2">
                             <h2 className="text-lg font-bold text-foreground">Google Search Console</h2>

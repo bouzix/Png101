@@ -136,21 +136,22 @@ export default function UpdateAppPage() {
                                         : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                                 }`}
                             >
-                                {isLocal ? 'Local Development' : 'Production Hosting'}
+                                <span className="sm:hidden">{isLocal ? 'Development' : 'Production'}</span>
+                                <span className="hidden sm:inline">{isLocal ? 'Local Development' : 'Production Hosting'}</span>
                             </span>
                         </div>
                         <p className="hidden xl:block text-foreground/60 text-sm">
-                            Check GitHub remote commits, run database migrations, refresh caches, and regenerate sitemaps safely as Super Admin.
+                            Check GitHub remote commits, run database migrations, refresh caches, and regenerate sitemaps safely as Admin.
                         </p>
                     </div>
 
-                    <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl self-start sm:self-auto">
+                    <div className="w-full sm:w-auto flex sm:inline-flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
                         <button
                             type="button"
                             onClick={loadStatus}
                             disabled={loading}
                             title="Refresh Status"
-                            className="h-8 inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/85 cursor-pointer disabled:opacity-50 transition-all shadow-sm"
+                            className="flex-1 sm:flex-initial h-8 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 rounded-lg bg-card-bg hover:bg-foreground/5 text-xs font-bold text-foreground/85 cursor-pointer disabled:opacity-50 transition-all shadow-sm"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 text-primary-glow ${loading ? 'animate-spin' : ''}`} />
                             <span className="sm:hidden">Refresh</span>
@@ -161,7 +162,7 @@ export default function UpdateAppPage() {
                             onClick={handleCheckRemote}
                             disabled={checkingRemote || loading}
                             title="Check GitHub Remote"
-                            className="h-8 inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 rounded-lg bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-all shadow-sm"
+                            className="flex-1 sm:flex-initial h-8 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 rounded-lg bg-primary-glow hover:bg-blue-600 text-white text-xs font-bold cursor-pointer disabled:opacity-50 transition-all shadow-sm"
                         >
                             <GitBranch className={`w-3.5 h-3.5 ${checkingRemote ? 'animate-spin' : ''}`} />
                             <span className="sm:hidden">{checkingRemote ? '...' : 'Check Git'}</span>
@@ -301,10 +302,8 @@ export default function UpdateAppPage() {
                 {/* Apply Updates Controls */}
                 <div className="bg-card-bg border border-card-border rounded-2xl overflow-hidden">
                     <div className="p-6 border-b border-card-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2.5 rounded-xl bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
-                                <Rocket className="w-5 h-5" />
-                            </div>
+                        <div className="flex items-center gap-2.5">
+                            <Rocket className="w-5 h-5 text-primary-glow shrink-0" />
                             <div>
                                 <h2 className="text-lg font-bold text-foreground">Apply Deployment Updates</h2>
                                 <p className="text-xs text-foreground/60">
@@ -408,7 +407,7 @@ export default function UpdateAppPage() {
 
                         <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
                             <span className="text-xs text-foreground/50">
-                                Super Admin exclusive · Public <code>/update</code> route is disabled for security.
+                                Admin exclusive · Public <code>/update</code> route is disabled for security.
                             </span>
 
                             <button

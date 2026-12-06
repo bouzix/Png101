@@ -396,13 +396,9 @@ export default function ApiKeysPage() {
                 {/* Table Card */}
                 <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
                     <div className="p-6 border-b border-card-border flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20">
-                                <Cpu className="w-5 h-5" />
-                            </div>
-                            <div>
-                                <h2 className="text-lg font-bold text-foreground">API Keys ({apiKeys.length})</h2>
-                            </div>
+                        <div className="flex items-center gap-2.5">
+                            <Cpu className="w-5 h-5 text-primary-glow shrink-0" />
+                            <h2 className="text-lg font-bold text-foreground">API Keys ({apiKeys.length})</h2>
                         </div>
                     </div>
 
@@ -602,13 +598,9 @@ export default function ApiKeysPage() {
                 {/* Batch AI Metadata Processing Settings Card */}
                 <div className="bg-card-bg border border-card-border rounded-2xl overflow-hidden mt-6">
                     <div className="px-6 py-4 border-b border-card-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                                <Sliders className="w-4 h-4" />
-                            </div>
-                            <div>
-                                <h3 className="text-base font-bold text-foreground">Batch AI Metadata Settings</h3>
-                            </div>
+                        <div className="flex items-center gap-2">
+                            <Sliders className="w-4 h-4 text-purple-400 shrink-0" />
+                            <h3 className="text-base font-bold text-foreground">Batch AI Metadata Settings</h3>
                         </div>
                         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-500/10 border border-purple-500/25 text-purple-300 text-xs font-semibold">
                             <Sparkles className="w-3.5 h-3.5" />

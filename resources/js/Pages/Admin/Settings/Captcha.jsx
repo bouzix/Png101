@@ -117,8 +117,8 @@ export default function AdminCaptchaSettings() {
             <Head title="Captcha & Bot Protection - Settings" />
 
             {loading ? (
-                <div className="py-16 text-center space-y-4">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-glow mx-auto"></div>
+                <div className="w-full px-4 flex flex-col items-center justify-center min-h-[calc(100vh-10rem)] text-center space-y-4">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-glow"></div>
                     <p className="text-foreground/60 text-sm">Loading captcha protection settings...</p>
                 </div>
             ) : (
@@ -127,10 +127,11 @@ export default function AdminCaptchaSettings() {
                         <div>
                             <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground mb-1 flex items-center gap-2.5 sm:gap-3">
                                 <ShieldCheck className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
-                                <span>Captcha &amp; Bot Protection</span>
+                                <span className="sm:hidden truncate">Captcha Protection</span>
+                                <span className="hidden sm:inline">Captcha &amp; Bot Protection</span>
                             </h1>
                             <p className="hidden xl:block text-foreground/60 text-sm">
-                                Choose which CAPTCHA provider protects public PNG downloads, Super Admin login, and Team login, and configure your provider API keys.
+                                Choose which CAPTCHA provider protects public PNG downloads, Admin login, and Team login, and configure your provider API keys.
                             </p>
                         </div>
                     </div>
@@ -138,21 +139,19 @@ export default function AdminCaptchaSettings() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                     {/* 1. Entry Point Assignments */}
                     <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                        <div className="p-6 border-b border-card-border flex items-start gap-3">
-                            <div className="p-2.5 rounded-lg bg-primary-glow/10 text-primary-glow border border-primary-glow/20 mt-0.5">
-                                <ShieldCheck className="w-5 h-5" />
-                            </div>
+                        <div className="p-4 sm:p-6 border-b border-card-border flex items-start gap-2.5">
+                            <ShieldCheck className="w-5 h-5 text-primary-glow mt-0.5 shrink-0" />
                             <div>
-                                <h2 className="text-lg font-bold text-foreground">Active Protection Rules</h2>
-                                <p className="text-xs text-foreground/60 mt-0.5">
-                                    Assign a different CAPTCHA provider independently for downloads, Super Admin login, and Team login.
+                                <h2 className="text-base sm:text-lg font-bold text-foreground">Active Protection Rules</h2>
+                                <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
+                                    Assign a different CAPTCHA provider independently for downloads, Admin login, and Team login.
                                 </p>
                             </div>
                         </div>
 
-                        <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
                             {/* Frontend Image Download */}
-                            <div className="rounded-xl border border-card-border bg-background/50 p-4 space-y-4">
+                            <div className="md:col-span-2 xl:col-span-1 rounded-xl border border-card-border bg-background/50 p-4 space-y-4">
                                 <div className="flex items-center gap-2.5">
                                     <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
                                         <Download className="w-4 h-4" />
@@ -196,28 +195,30 @@ export default function AdminCaptchaSettings() {
                                     <label className="block text-[11px] font-bold uppercase tracking-wider text-foreground/60 mb-1.5">
                                         Download Countdown (Seconds)
                                     </label>
-                                    <div className="flex items-center gap-2">
-                                        <Clock className="w-4 h-4 text-foreground/50 shrink-0" />
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            max={30}
-                                            value={form.downloadCountdownSeconds}
-                                            onChange={(e) =>
-                                                setForm({
-                                                    ...form,
-                                                    downloadCountdownSeconds: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
-                                                })
-                                            }
-                                            className="w-24 px-3 py-1.5 rounded-lg bg-card-bg border border-card-border text-sm font-mono text-foreground focus:outline-none focus:border-primary-glow"
-                                        />
-                                        <div className="inline-flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
+                                            <Clock className="w-4 h-4 text-foreground/50 shrink-0" />
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                max={30}
+                                                value={form.downloadCountdownSeconds}
+                                                onChange={(e) =>
+                                                    setForm({
+                                                        ...form,
+                                                        downloadCountdownSeconds: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
+                                                    })
+                                                }
+                                                className="w-full max-w-[3.5rem] sm:w-20 sm:max-w-none min-w-0 px-2 sm:px-2.5 py-1.5 rounded-lg bg-card-bg border border-card-border text-sm font-mono text-center sm:text-left text-foreground focus:outline-none focus:border-primary-glow"
+                                            />
+                                        </div>
+                                        <div className="inline-flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
                                             {[0, 3, 5, 10].map((sec) => (
                                                 <button
                                                     key={sec}
                                                     type="button"
                                                     onClick={() => setForm({ ...form, downloadCountdownSeconds: sec })}
-                                                    className={`h-7 px-2.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                                                    className={`h-7 px-2 sm:px-2.5 rounded-lg text-xs font-bold cursor-pointer transition-all ${
                                                         Number(form.downloadCountdownSeconds) === sec
                                                             ? 'bg-primary-glow text-white shadow-sm'
                                                             : 'bg-card-bg text-foreground/65 hover:text-foreground shadow-sm'
@@ -231,14 +232,14 @@ export default function AdminCaptchaSettings() {
                                 </div>
                             </div>
 
-                            {/* Super Admin Login */}
+                            {/* Admin Login */}
                             <div className="rounded-xl border border-card-border bg-background/50 p-4 space-y-4">
                                 <div className="flex items-center gap-2.5">
                                     <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
                                         <Lock className="w-4 h-4" />
                                     </div>
                                     <div>
-                                        <h3 className="text-sm font-bold text-foreground">Super Admin Login</h3>
+                                        <h3 className="text-sm font-bold text-foreground">Admin Login</h3>
                                         <p className="text-[11px] text-foreground/55 font-mono">/admin</p>
                                     </div>
                                 </div>
@@ -248,7 +249,7 @@ export default function AdminCaptchaSettings() {
                                         Captcha Provider
                                     </label>
                                     <StudioSelect
-                                        aria-label="Super admin login captcha provider"
+                                        aria-label="Admin login captcha provider"
                                         value={form.adminLoginProvider}
                                         onChange={(e) => {
                                             setForm({ ...form, adminLoginProvider: e.target.value });
@@ -327,20 +328,20 @@ export default function AdminCaptchaSettings() {
 
                     {/* 2. Third-Party Provider API Keys & Setup Instructions */}
                     <div className="bg-card-bg border border-card-border rounded-xl overflow-hidden">
-                        <div className="p-6 border-b border-card-border flex items-start gap-3">
-                            <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 mt-0.5">
-                                <KeyRound className="w-5 h-5" />
-                            </div>
+                        <div className="p-4 sm:p-6 border-b border-card-border flex items-start gap-2.5">
+                            <KeyRound className="w-5 h-5 text-amber-400 mt-0.5 shrink-0" />
                             <div>
-                                <h2 className="text-lg font-bold text-foreground">Provider API Keys &amp; Setup Guides</h2>
-                                <p className="text-xs text-foreground/60 mt-0.5">
+                                <h2 className="text-base sm:text-lg font-bold text-foreground">
+                                    Provider API Keys<span className="hidden sm:inline"> &amp; Setup Guides</span>
+                                </h2>
+                                <p className="hidden sm:block text-xs text-foreground/60 mt-0.5">
                                     Select a provider tab to enter its keys and view step-by-step instructions on where to generate them.
                                 </p>
                             </div>
                         </div>
 
                         {/* Provider Selector Tabs */}
-                        <div className="px-6 pt-4 border-b border-card-border flex flex-wrap gap-2">
+                        <div className="px-4 sm:px-6 py-3 xl:py-0 xl:pt-4 border-b border-card-border flex items-center gap-1.5 xl:gap-2 overflow-x-auto no-scrollbar">
                             {keyConfigurableProviders.map((prov) => {
                                 const configured = isProviderReady(prov.id);
                                 const isActive = activeGuideId === prov.id;
@@ -349,17 +350,17 @@ export default function AdminCaptchaSettings() {
                                         key={prov.id}
                                         type="button"
                                         onClick={() => setActiveGuideId(prov.id)}
-                                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold border border-b-0 transition-all cursor-pointer ${
+                                        className={`inline-flex items-center gap-2 px-3 xl:px-4 py-2 xl:py-2.5 rounded-xl xl:rounded-b-none xl:rounded-t-xl text-xs font-bold border xl:border-b-0 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                                             isActive
-                                                ? 'bg-background text-foreground border-card-border'
-                                                : 'bg-transparent text-foreground/60 border-transparent hover:text-foreground'
+                                                ? 'bg-primary-glow xl:bg-background text-white xl:text-foreground border-primary-glow xl:border-card-border shadow-sm xl:shadow-none'
+                                                : 'bg-background/60 xl:bg-transparent text-foreground/65 xl:text-foreground/60 border-card-border xl:border-transparent hover:text-foreground'
                                         }`}
                                     >
                                         <span>{prov.name}</span>
                                         {configured ? (
-                                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                                            <CheckCircle2 className={`w-3.5 h-3.5 ${isActive ? 'text-white xl:text-emerald-400' : 'text-emerald-400'}`} />
                                         ) : (
-                                            <span className="w-2 h-2 rounded-full bg-foreground/25" />
+                                            <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-white/60 xl:bg-foreground/25' : 'bg-foreground/25'}`} />
                                         )}
                                     </button>
                                 );
@@ -372,11 +373,11 @@ export default function AdminCaptchaSettings() {
                                 const cfg = form.providers?.[prov.id] || { siteKey: '', secretKey: '' };
                                 const showSecret = Boolean(revealedSecrets[prov.id]);
                                 return (
-                                    <div key={prov.id} className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 bg-background/30">
+                                    <div key={prov.id} className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 bg-background/30">
                                         {/* Key Inputs */}
                                         <div className="lg:col-span-6 space-y-4">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <div>
+                                            <div className="flex items-start sm:items-center justify-between gap-2">
+                                                <div className="min-w-0">
                                                     <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-primary-glow/15 text-primary-glow">
                                                         {prov.badge}
                                                     </span>
@@ -387,7 +388,7 @@ export default function AdminCaptchaSettings() {
                                                         href={prov.setupUrl}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card-bg border border-card-border hover:border-primary-glow/50 text-xs font-semibold text-primary-glow transition-colors"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card-bg border border-card-border hover:border-primary-glow/50 text-xs font-semibold text-primary-glow transition-colors shrink-0 whitespace-nowrap"
                                                     >
                                                         <span>Get Keys</span>
                                                         <ExternalLink className="w-3.5 h-3.5" />
@@ -459,7 +460,7 @@ export default function AdminCaptchaSettings() {
                                         </div>
 
                                         {/* Step-by-Step Setup Instructions */}
-                                        <div className="lg:col-span-6 rounded-xl border border-card-border bg-card-bg p-5 space-y-3">
+                                        <div className="lg:col-span-6 rounded-xl border border-card-border bg-card-bg p-4 sm:p-5 space-y-3">
                                             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary-glow">
                                                 <BookOpen className="w-4 h-4" />
                                                 <span>How to set up {prov.name}</span>
@@ -486,7 +487,7 @@ export default function AdminCaptchaSettings() {
                     </div>
 
                     {/* Save Bar */}
-                    <div className="sticky -bottom-4 sm:bottom-4 z-30 flex items-center justify-between gap-3 p-4 rounded-xl bg-card-bg/95 backdrop-blur-md border border-card-border shadow-xl">
+                    <div className="sticky -bottom-4 sm:bottom-4 z-30 flex items-center justify-between gap-3 p-3 sm:p-4 rounded-xl bg-card-bg/95 backdrop-blur-md border border-card-border shadow-xl">
                         <p className="text-[11px] lg:text-xs text-foreground/55">
                             <span className="lg:hidden">Changes apply immediately.</span>
                             <span className="hidden lg:inline">
@@ -496,7 +497,7 @@ export default function AdminCaptchaSettings() {
                         <button
                             type="submit"
                             disabled={saving}
-                            className="inline-flex items-center gap-2 px-5 sm:px-6 py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 shrink-0"
+                            className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 bg-primary-glow hover:bg-blue-600 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-lg shadow-primary-glow/20 transition-all hover:-translate-y-0.5 cursor-pointer disabled:opacity-50 shrink-0"
                         >
                             <Save className="w-4 h-4" />
                             <span>
