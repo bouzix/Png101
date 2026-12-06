@@ -39,6 +39,24 @@ const CATEGORY_BADGE = {
 export default function Dashboard() {
     const pageProps = usePage().props;
     const [stagedFiles, setStagedFiles] = useState([]);
+
+    useEffect(() => {
+        const onBulkEditRemoved = (e) => {
+            const { all, ids } = e?.detail || {};
+            if (all) {
+                setStagedFiles((prev) => prev.map((f) => (f.isSelected ? { ...f, isSelected: false } : f)));
+                return;
+            }
+            if (Array.isArray(ids) && ids.length > 0) {
+                const removedSet = new Set(ids);
+                setStagedFiles((prev) =>
+                    prev.map((f) => (removedSet.has(f.id) && f.isSelected ? { ...f, isSelected: false } : f))
+                );
+            }
+        };
+        window.addEventListener('png101:bulk-edit-removed', onBulkEditRemoved);
+        return () => window.removeEventListener('png101:bulk-edit-removed', onBulkEditRemoved);
+    }, []);
     const [targetKeyword, setTargetKeyword] = useState(() => {
         if (typeof window !== 'undefined') {
             return new URLSearchParams(window.location.search).get('keyword') || '';

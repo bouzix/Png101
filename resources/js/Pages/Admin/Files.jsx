@@ -29,7 +29,22 @@ export default function AdminFiles() {
             );
         };
         window.addEventListener('png101:image-replaced', onImageReplaced);
-        return () => window.removeEventListener('png101:image-replaced', onImageReplaced);
+        const onBulkEditRemoved = (e) => {
+            const { all, ids } = e?.detail || {};
+            if (all) {
+                setSelectedIds([]);
+                return;
+            }
+            if (Array.isArray(ids) && ids.length > 0) {
+                const removedSet = new Set(ids);
+                setSelectedIds((prev) => prev.filter((id) => !removedSet.has(id)));
+            }
+        };
+        window.addEventListener('png101:bulk-edit-removed', onBulkEditRemoved);
+        return () => {
+            window.removeEventListener('png101:image-replaced', onImageReplaced);
+            window.removeEventListener('png101:bulk-edit-removed', onBulkEditRemoved);
+        };
     }, []);
     const [retentionDays, setRetentionDays] = useState(30);
     const [search, setSearch] = useState(() => {

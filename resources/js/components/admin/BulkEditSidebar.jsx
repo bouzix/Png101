@@ -380,6 +380,11 @@ export function BulkEditProvider({ children }) {
     const removeBulkEditItems = useCallback(
         (ids = [], { animate = true } = {}) => {
             if (!Array.isArray(ids) || ids.length === 0) return;
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                    new CustomEvent('png101:bulk-edit-removed', { detail: { ids } })
+                );
+            }
             if (!animate) {
                 finalizeRemoveIds(ids);
                 return;
@@ -408,6 +413,13 @@ export function BulkEditProvider({ children }) {
 
     const clearBulkEditItems = useCallback(
         ({ animate = true } = {}) => {
+            if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                    new CustomEvent('png101:bulk-edit-removed', {
+                        detail: { all: true, ids: formsData.map((item) => item.id) },
+                    })
+                );
+            }
             if (!animate || formsData.length === 0) {
                 setFormsData([]);
                 setCollapsedCards({});
