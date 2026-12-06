@@ -131,22 +131,10 @@ const Header = ({
                 {/* Right Side: Quick Links + Integrated Theme Toggle */}
                 <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                     <Link
-                        href="/collections"
-                        className="header-nav-link inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-xl transition-all border border-transparent hover:border-blue-500/20 text-foreground/80 hover:text-blue-500"
-                    >
-                        Collections
-                    </Link>
-                    <Link
                         href="/latest"
                         className="header-nav-link hidden md:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-xl transition-all border border-transparent hover:border-blue-500/20"
                     >
                         Latest
-                    </Link>
-                    <Link
-                        href="/tags"
-                        className="header-nav-link hidden lg:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-xl transition-all border border-transparent hover:border-blue-500/20"
-                    >
-                        Tags
                     </Link>
                     {props?.editorNav?.showInPublicNav && (
                         <Link

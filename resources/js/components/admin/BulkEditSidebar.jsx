@@ -571,7 +571,13 @@ export function BulkEditProvider({ children }) {
     const saveUpdates = useCallback(
         async (updates, { publishReady = false } = {}) => {
             if (!Array.isArray(updates) || updates.length === 0) return;
-            const previewMap = new Map(formsData.map((f) => [f.id, f.preview || null]));
+            const previewMap = new Map(formsData.map((f) => [f.id, f.pendingReplacePreview || f.preview || null]));
+            const pendingReplaceMap = new Map(
+                formsData.map((f) => [
+                    f.id,
+                    { file: f.pendingReplaceFile || null, preview: f.pendingReplacePreview || null },
+                ])
+            );
             const firstItem = updates[0];
             uploadCtx?.startUpdateBatch?.(
                 updates.length,
@@ -604,6 +610,45 @@ export function BulkEditProvider({ children }) {
                 }));
 
                 try {
+                    const pendingReplace = pendingReplaceMap.get(update.id);
+                    if (pendingReplace?.file) {
+                        const replaceFd = new FormData();
+                        replaceFd.append('id', String(update.id));
+                        replaceFd.append('file', pendingReplace.file);
+                        const replaceRes = await fetch('/api/images/replace-file', {
+                            method: 'POST',
+                            body: replaceFd,
+                        });
+                        const replaceData = await replaceRes.json().catch(() => ({}));
+                        if (!replaceRes.ok || !replaceData?.success) {
+                            failCount++;
+                            setSaveProgress((prev) => ({
+                                ...prev,
+                                completed: i + 1,
+                                succeeded: successCount,
+                                failed: failCount,
+                            }));
+                            uploadCtx?.stepUpdateBatch?.({
+                                completed: i + 1,
+                                succeeded: successCount,
+                                failed: failCount,
+                                currentFileName: itemName,
+                                currentPreview: itemPreview,
+                            });
+                            continue;
+                        }
+                        if (pendingReplace.preview && String(pendingReplace.preview).startsWith('blob:')) {
+                            URL.revokeObjectURL(pendingReplace.preview);
+                        }
+                        if (typeof window !== 'undefined' && replaceData?.image) {
+                            window.dispatchEvent(
+                                new CustomEvent('png101:image-replaced', {
+                                    detail: { image: replaceData.image },
+                                })
+                            );
+                        }
+                    }
+
                     const res = await fetch('/api/images/update', {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
@@ -1349,7 +1394,6 @@ export function GlobalBulkEditSidebar() {
     const replaceTargetIdRef = useRef(null);
 
     const triggerReplaceImage = (imageId) => {
-        if (replacingImageId) return;
         replaceTargetIdRef.current = imageId;
         if (replaceFileInputRef.current) {
             replaceFileInputRef.current.value = '';
@@ -1357,50 +1401,44 @@ export function GlobalBulkEditSidebar() {
         }
     };
 
-    const handleReplaceImageFile = async (e) => {
+    const handleReplaceImageFile = (e) => {
         const file = e.target.files?.[0];
         const targetId = replaceTargetIdRef.current;
         if (!file || !targetId) return;
 
-        setReplacingImageId(targetId);
-        try {
-            const formData = new FormData();
-            formData.append('id', String(targetId));
-            formData.append('file', file);
+        const blobUrl = URL.createObjectURL(file);
+        setFormsData((prev) =>
+            prev.map((item) => {
+                if (item.id !== targetId) return item;
+                if (item.pendingReplacePreview && String(item.pendingReplacePreview).startsWith('blob:')) {
+                    URL.revokeObjectURL(item.pendingReplacePreview);
+                }
+                return {
+                    ...item,
+                    pendingReplaceFile: file,
+                    pendingReplacePreview: blobUrl,
+                };
+            })
+        );
+        toast.info('Preview updated — click Save Changes to apply replacement.');
+        replaceTargetIdRef.current = null;
+        if (e.target) e.target.value = '';
+    };
 
-            const res = await fetch('/api/images/replace-file', {
-                method: 'POST',
-                body: formData,
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok || !data?.success || !data?.image) {
-                toast.error(data?.error || 'Failed to replace image file.');
-                return;
-            }
-
-            const newPreview = data.image.path || data.image.previewPath || data.image.thumbPath;
-            if (newPreview) {
-                setFormsData((prev) =>
-                    prev.map((item) =>
-                        item.id === targetId ? { ...item, preview: newPreview } : item
-                    )
-                );
-            }
-            if (typeof window !== 'undefined') {
-                window.dispatchEvent(
-                    new CustomEvent('png101:image-replaced', {
-                        detail: { image: data.image },
-                    })
-                );
-            }
-            toast.success('Image replaced! All metadata retained.');
-        } catch {
-            toast.error('Network error while replacing image.');
-        } finally {
-            setReplacingImageId(null);
-            replaceTargetIdRef.current = null;
-            if (e.target) e.target.value = '';
-        }
+    const handleUndoReplaceImage = (imageId) => {
+        setFormsData((prev) =>
+            prev.map((item) => {
+                if (item.id !== imageId) return item;
+                if (item.pendingReplacePreview && String(item.pendingReplacePreview).startsWith('blob:')) {
+                    URL.revokeObjectURL(item.pendingReplacePreview);
+                }
+                return {
+                    ...item,
+                    pendingReplaceFile: null,
+                    pendingReplacePreview: null,
+                };
+            })
+        );
     };
 
     const fetchApiKeys = useCallback(async () => {
@@ -2204,7 +2242,7 @@ export function GlobalBulkEditSidebar() {
                                                         style={getPreviewStyle(data)}
                                                     >
                                                         <img
-                                                            src={data.preview}
+                                                            src={data.pendingReplacePreview || data.preview}
                                                             alt=""
                                                             className="max-w-full max-h-full object-contain"
                                                         />
@@ -2323,7 +2361,7 @@ export function GlobalBulkEditSidebar() {
                                                         style={getPreviewStyle(data)}
                                                     >
                                                         <img
-                                                            src={data.preview}
+                                                            src={data.pendingReplacePreview || data.preview}
                                                             alt=""
                                                             className="max-w-full max-h-full object-contain select-none"
                                                         />
@@ -2398,24 +2436,32 @@ export function GlobalBulkEditSidebar() {
                                                     </button>
                                                 </div>
 
-                                                {/* Replace Image Button (Published images only — retains all metadata) */}
+                                                {/* Replace Image Button (Published images only — staged until Save Changes) */}
                                                 {data.isPublished && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => triggerReplaceImage(data.id)}
-                                                        disabled={replacingImageId === data.id}
-                                                        title="Replace this image file while keeping all its metadata"
-                                                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card-bg hover:bg-primary-glow/10 border border-card-border hover:border-primary-glow/50 text-[11px] font-bold text-foreground/80 hover:text-primary-glow transition-all cursor-pointer disabled:opacity-50"
-                                                    >
-                                                        {replacingImageId === data.id ? (
-                                                            <Loader2 className="w-3.5 h-3.5 animate-spin text-primary-glow" />
-                                                        ) : (
+                                                    <div className="mt-3 flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => triggerReplaceImage(data.id)}
+                                                            title="Select a replacement image (applied when you click Save Changes)"
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card-bg hover:bg-primary-glow/10 border border-card-border hover:border-primary-glow/50 text-[11px] font-bold text-foreground/80 hover:text-primary-glow transition-all cursor-pointer"
+                                                        >
                                                             <Upload className="w-3.5 h-3.5 text-primary-glow" />
+                                                            <span>
+                                                                {data.pendingReplaceFile ? 'Change Replacement' : 'Replace Image'}
+                                                            </span>
+                                                        </button>
+                                                        {data.pendingReplaceFile && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleUndoReplaceImage(data.id)}
+                                                                title="Revert to original image"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[11px] font-bold text-amber-500 transition-all cursor-pointer"
+                                                            >
+                                                                <RotateCcw className="w-3 h-3" />
+                                                                <span>Undo</span>
+                                                            </button>
                                                         )}
-                                                        <span>
-                                                            {replacingImageId === data.id ? 'Replacing...' : 'Replace Image'}
-                                                        </span>
-                                                    </button>
+                                                    </div>
                                                 )}
 
                                                 {/* Mode Indicator & Quick Switch Pills */}
