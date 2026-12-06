@@ -268,6 +268,9 @@ export default function ImageDetail({
     }, []);
 
     const previewImgRef = useRef(null);
+    const bgSwitcherRef = useRef(null);
+    const downloadSectionRef = useRef(null);
+    const [mainDownloadVisible, setMainDownloadVisible] = useState(false);
     const [imgLoaded, setImgLoaded] = useState(false);
     const [imgError, setImgError] = useState(false);
     const [shareOpen, setShareOpen] = useState(false);
@@ -353,6 +356,42 @@ export default function ImageDetail({
     const handleResizeApply = (newWidth, newHeight) => {
         setDownloadWidth(newWidth);
         setDownloadHeight(newHeight);
+    };
+
+    useEffect(() => {
+        if (typeof IntersectionObserver === 'undefined') return undefined;
+        const el = downloadSectionRef.current;
+        if (!el) return undefined;
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                setMainDownloadVisible(Boolean(entry?.isIntersecting));
+            },
+            { threshold: 0.25 }
+        );
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
+
+    const scrollToDownload = () => {
+        const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+        if (w < 640 && bgSwitcherRef.current) {
+            // Mobile: keep the bottom of the image canvas partially visible above Test Background,
+            // while revealing the Download button and Resize button below it
+            const rect = bgSwitcherRef.current.getBoundingClientRect();
+            const targetY = window.scrollY + rect.top - 150;
+            window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+            return;
+        }
+        const el = downloadSectionRef.current;
+        if (!el) return;
+        if (w >= 1024) {
+            // Tablet landscape, laptop & desktop: scroll just enough so the Download button sits cleanly at the bottom of the viewport
+            const rect = el.getBoundingClientRect();
+            const targetY = window.scrollY + rect.bottom - window.innerHeight + 24;
+            window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+            return;
+        }
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
 
     const getGradientCss = () => {
@@ -772,6 +811,28 @@ export default function ImageDetail({
                     {/* Left Column */}
                     <div className="flex-1 w-full flex flex-col gap-6">
                         <div className="bg-card-bg border border-slate-300/40 rounded-2xl p-6 sm:p-10 flex items-center justify-center relative overflow-hidden shadow-2xl min-h-[300px] sm:min-h-[500px]">
+                            <div
+                                className={`absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-30 transition-all duration-300 ease-out ${
+                                    mainDownloadVisible
+                                        ? 'opacity-0 scale-75 pointer-events-none'
+                                        : 'opacity-100 scale-100 pointer-events-auto'
+                                }`}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={scrollToDownload}
+                                    aria-label="Scroll to download"
+                                    aria-hidden={mainDownloadVisible}
+                                    tabIndex={mainDownloadVisible ? -1 : 0}
+                                    title="Scroll to download"
+                                    className="group/dl h-9 rounded-full bg-primary-glow hover:bg-blue-600 border border-white/90 text-white shadow-md inline-flex items-center justify-start overflow-hidden transition-all duration-300 px-2.5 hover:px-3.5 cursor-pointer"
+                                >
+                                    <Download className="w-4 h-4 shrink-0" />
+                                    <span className="max-w-0 opacity-0 group-hover/dl:max-w-[90px] group-hover/dl:opacity-100 group-hover/dl:ml-2 overflow-hidden whitespace-nowrap text-xs font-bold transition-all duration-300">
+                                        Download
+                                    </span>
+                                </button>
+                            </div>
                             <div className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-30 flex flex-col items-end gap-2">
                                 <button
                                     type="button"
@@ -868,7 +929,10 @@ export default function ImageDetail({
                         </div>
 
                         {/* Interactive Background Preview Switcher */}
-                        <div className="flex items-center justify-between p-3 rounded-xl bg-card-bg border border-card-border flex-wrap gap-3">
+                        <div
+                            ref={bgSwitcherRef}
+                            className="flex items-center justify-between p-3 rounded-xl bg-card-bg border border-card-border flex-wrap gap-3"
+                        >
                             <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wider flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-primary-glow">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M4.098 19.902a3.75 3.75 0 0 0 5.304 0l6.401-6.402M6.75 21A3.75 3.75 0 0 1 3 17.25V4.125C3 3.504 3.504 3 4.125 3h5.25c.621 0 1.125.504 1.125 1.125v4.072M6.75 21a3.75 3.75 0 0 0 3.75-3.75V8.197M6.75 21h13.125c.621 0 1.125-.504 1.125-1.125v-5.25c0-.621-.504-1.125-1.125-1.125h-4.072M10.5 8.197l2.88-2.88c.438-.439 1.15-.439 1.59 0l3.712 3.713c.44.44.44 1.152 0 1.59l-2.879 2.88M6.75 17.25h.008v.008H6.75v-.008Z" />
@@ -1363,6 +1427,7 @@ export default function ImageDetail({
                             </div>
 
                             <button
+                                ref={downloadSectionRef}
                                 data-testid="main-download-button"
                                 onClick={handleDownload}
                                 className="group relative overflow-hidden w-full max-w-full min-w-0 px-4 sm:px-6 py-3.5 sm:py-4 rounded-xl bg-gradient-to-r from-blue-700 via-blue-500 to-indigo-600 animate-btn-shimmer active:scale-[0.99] text-white font-bold shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_35px_rgba(59,130,246,0.65)] transition-all duration-300 text-center tracking-wide sm:tracking-wider uppercase flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
@@ -1405,6 +1470,7 @@ export default function ImageDetail({
                             onResizeApply={handleResizeApply}
                             collections={collections}
                             partOfCollectionsSliderConfig={partOfCollectionsSliderConfig}
+                            downloadButtonRef={downloadSectionRef}
                         />
                     </div>
                 </div>

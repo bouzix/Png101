@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
@@ -6,7 +6,7 @@ import CollectionCarouselSlider, {
     DEFAULT_PART_OF_COLLECTIONS_SLIDER_CONFIG,
 } from './collections/CollectionCarouselSlider';
 
-const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollectionsSliderConfig = {} }) => {
+const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollectionsSliderConfig = {}, downloadButtonRef = null }) => {
     const originalWidth = image.width || 800;
     const originalHeight = image.height || 600;
 
@@ -16,6 +16,65 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
     const [aspectRatio, setAspectRatio] = useState(originalWidth / originalHeight);
     const [infoOpen, setInfoOpen] = useState(false);
     const [keywordsOpen, setKeywordsOpen] = useState(false);
+    const [keywordsCardHeight, setKeywordsCardHeight] = useState(null);
+    const [showKeywordsFade, setShowKeywordsFade] = useState(false);
+    const keywordsCardRef = useRef(null);
+    const keywordsBodyRef = useRef(null);
+
+    const updateKeywordsFade = () => {
+        const el = keywordsBodyRef.current;
+        if (!el) {
+            setShowKeywordsFade(false);
+            return;
+        }
+        const canScrollMore = el.scrollHeight > el.clientHeight + 2 && el.scrollTop + el.clientHeight < el.scrollHeight - 4;
+        setShowKeywordsFade(canScrollMore);
+    };
+
+    useEffect(() => {
+        const raf = requestAnimationFrame(updateKeywordsFade);
+        return () => cancelAnimationFrame(raf);
+    }, [keywordsCardHeight, image?.id, image?.tags?.length]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        const syncHeight = () => {
+            if (window.innerWidth < 1024 || !downloadButtonRef?.current || !keywordsCardRef.current) {
+                setKeywordsCardHeight(null);
+                return;
+            }
+            const dlRect = downloadButtonRef.current.getBoundingClientRect();
+            const cardRect = keywordsCardRef.current.getBoundingClientRect();
+            const available = Math.floor(dlRect.bottom - cardRect.top);
+            if (available >= 120) {
+                setKeywordsCardHeight(available);
+            } else {
+                setKeywordsCardHeight(null);
+            }
+        };
+
+        syncHeight();
+        const raf = requestAnimationFrame(syncHeight);
+        window.addEventListener('resize', syncHeight);
+
+        let ro;
+        if (typeof ResizeObserver !== 'undefined') {
+            ro = new ResizeObserver(syncHeight);
+            if (downloadButtonRef?.current?.parentElement) {
+                ro.observe(downloadButtonRef.current.parentElement);
+            }
+            if (keywordsCardRef.current?.parentElement) {
+                ro.observe(keywordsCardRef.current.parentElement);
+            }
+        }
+
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', syncHeight);
+            if (ro) ro.disconnect();
+        };
+    }, [downloadButtonRef, image?.id]);
 
     const toggleMobileOnly = (setter) => {
         if (typeof window !== 'undefined' && window.innerWidth >= 640) return;
@@ -303,16 +362,23 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                 </div>
             )}
 
-            {/* PNG Keywords Card (Collapsed by default & collapsible on all screens) */}
-            <div className="sm:col-span-2 lg:col-span-1 bg-card-bg border border-card-border rounded-xl overflow-hidden shadow-lg">
+            {/* PNG Keywords Card (Collapsible on mobile/tablet portrait; always open & height-matched to Download button on lg+) */}
+            <div
+                ref={keywordsCardRef}
+                style={keywordsCardHeight ? { height: `${keywordsCardHeight}px` } : undefined}
+                className="relative sm:col-span-2 lg:col-span-1 bg-card-bg border border-card-border rounded-xl overflow-hidden shadow-lg lg:flex lg:flex-col"
+            >
                 <button
                     type="button"
                     data-testid="png-keywords-toggle"
-                    onClick={() => setKeywordsOpen((prev) => !prev)}
+                    onClick={() => {
+                        if (typeof window !== 'undefined' && window.innerWidth >= 1024) return;
+                        setKeywordsOpen((prev) => !prev);
+                    }}
                     aria-expanded={keywordsOpen}
-                    className={`w-full bg-slate-100 dark:bg-card-header-bg px-4 py-3 ${
-                        keywordsOpen ? 'border-b border-card-border' : 'border-b-0'
-                    } flex items-center justify-between gap-2 text-left cursor-pointer`}
+                    className={`w-full bg-slate-100 dark:bg-card-header-bg px-4 py-3 shrink-0 ${
+                        keywordsOpen ? 'border-b border-card-border' : 'border-b-0 lg:border-b lg:border-card-border'
+                    } flex items-center justify-between gap-2 text-left cursor-pointer lg:cursor-default lg:pointer-events-none`}
                 >
                     <span className="flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5 text-blue-600 dark:text-blue-400">
@@ -321,12 +387,17 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                         <span className="font-semibold text-foreground text-sm">PNG keywords</span>
                     </span>
                     <ChevronDown
-                        className={`w-4 h-4 text-foreground/60 transition-transform duration-200 ${
+                        className={`w-4 h-4 text-foreground/60 transition-transform duration-200 lg:hidden ${
                             keywordsOpen ? 'rotate-180' : ''
                         }`}
                     />
                 </button>
-                <div className={`${keywordsOpen ? 'block' : 'hidden'} p-4`} data-testid="png-keywords-body">
+                <div
+                    ref={keywordsBodyRef}
+                    onScroll={updateKeywordsFade}
+                    className={`${keywordsOpen ? 'block' : 'hidden'} lg:block lg:flex-1 lg:min-h-0 lg:overflow-y-auto p-4 lg:pb-6`}
+                    data-testid="png-keywords-body"
+                >
                     <div className="flex flex-wrap gap-2">
                         {image.tags && image.tags.length > 0 ? (
                             image.tags.map((tag, index) => (
@@ -343,6 +414,12 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                         )}
                     </div>
                 </div>
+                <div
+                    aria-hidden="true"
+                    className={`hidden lg:block xl:hidden pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/15 dark:from-black/35 via-black/5 dark:via-black/15 to-transparent transition-opacity duration-200 ${
+                        showKeywordsFade ? 'opacity-100' : 'opacity-0'
+                    }`}
+                />
             </div>
         </div>
     );
