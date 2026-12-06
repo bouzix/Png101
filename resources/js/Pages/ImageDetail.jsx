@@ -2,6 +2,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { HexColorPicker } from 'react-colorful';
+import lottie from 'lottie-web';
+import downloadSuccessAnimation from '@/assets/download-success.json';
+import captchaErrorAnimation from '@/assets/captcha-error.json';
+import imageLoaderAnimation from '@/assets/image-loader.json';
 import { GripHorizontal, Lock, Pencil, Pipette, RotateCcw, Share2, ShieldCheck, SlidersHorizontal, Clock, Download, Unlock, X, ThumbsUp, ThumbsDown, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import Header from '@/components/Header';
@@ -270,6 +274,8 @@ export default function ImageDetail({
 
     // Download countdown + captcha gate state
     const [gateOpen, setGateOpen] = useState(false);
+    const [gateMounted, setGateMounted] = useState(false);
+    const [gateVisible, setGateVisible] = useState(false);
     const [gateLoading, setGateLoading] = useState(false);
     const [gateVerifying, setGateVerifying] = useState(false);
     const [gateFeedback, setGateFeedback] = useState('idle'); // 'idle' | 'success' | 'error'
@@ -282,6 +288,53 @@ export default function ImageDetail({
     const verifyingRef = useRef(false);
     const feedbackTimerRef = useRef(null);
     const gateRequestIdRef = useRef(0);
+    const successLottieRef = useRef(null);
+    const errorLottieRef = useRef(null);
+    const imageLoaderLottieRef = useRef(null);
+
+    useEffect(() => {
+        if (gateOpen) {
+            setGateMounted(true);
+            const raf = requestAnimationFrame(() => {
+                requestAnimationFrame(() => setGateVisible(true));
+            });
+            return () => cancelAnimationFrame(raf);
+        }
+        setGateVisible(false);
+        const t = setTimeout(() => {
+            setGateMounted(false);
+            setGateFeedback('idle');
+        }, 280);
+        return () => clearTimeout(t);
+    }, [gateOpen]);
+
+    useEffect(() => {
+        if (gateFeedback !== 'success' || !gateMounted) return undefined;
+        const container = successLottieRef.current;
+        if (!container) return undefined;
+        const anim = lottie.loadAnimation({
+            container,
+            renderer: 'svg',
+            loop: false,
+            autoplay: true,
+            animationData: downloadSuccessAnimation,
+        });
+        return () => anim.destroy();
+    }, [gateFeedback, gateMounted]);
+
+    useEffect(() => {
+        if (gateFeedback !== 'error' || !gateMounted) return undefined;
+        const container = errorLottieRef.current;
+        if (!container) return undefined;
+        const anim = lottie.loadAnimation({
+            container,
+            renderer: 'svg',
+            loop: false,
+            autoplay: true,
+            animationData: captchaErrorAnimation,
+        });
+        return () => anim.destroy();
+    }, [gateFeedback, gateMounted]);
 
     useEffect(() => {
         return () => {
@@ -440,8 +493,8 @@ export default function ImageDetail({
             const mime = isJpeg
                 ? 'image/jpeg'
                 : downloadFormat === 'webp'
-                ? 'image/webp'
-                : 'image/png';
+                    ? 'image/webp'
+                    : 'image/png';
             const quality = isJpeg || downloadFormat === 'webp' ? 0.95 : undefined;
 
             canvas.toBlob((blob) => {
@@ -585,21 +638,17 @@ export default function ImageDetail({
                     setCaptchaResetKey((k) => k + 1);
                     feedbackTimerRef.current = setTimeout(() => {
                         setGateFeedback('idle');
-                    }, 900);
+                    }, 2400);
                     return;
                 }
 
-                // Right answer: play fluid thumbs-up feedback, then start download cleanly
-                setGateFeedback('success');
-                await new Promise((resolve) => {
-                    feedbackTimerRef.current = setTimeout(resolve, 680);
-                });
+                // Captcha verified — hand off to full-card success Lottie overlay
             } catch {
                 setGateError('Verification network error. Please try again.');
                 setGateFeedback('error');
                 feedbackTimerRef.current = setTimeout(() => {
                     setGateFeedback('idle');
-                }, 900);
+                }, 2400);
                 return;
             } finally {
                 verifyingRef.current = false;
@@ -607,12 +656,31 @@ export default function ImageDetail({
             }
         }
 
-        setGateOpen(false);
-        setGateFeedback('idle');
+        // Smoothly transition the whole card to theme background + Lottie, wait 1.25s, download, then close
+        setGateFeedback('success');
+        await new Promise((resolve) => {
+            feedbackTimerRef.current = setTimeout(resolve, 1250);
+        });
         await executeDownload();
+        setGateOpen(false);
     };
 
     const displaySrc = isClient ? imageSrc : (image.previewPath || imageSrc);
+    const showImageLoader = (!imgLoaded || !displaySrc) && !imgError;
+
+    useEffect(() => {
+        if (!showImageLoader) return undefined;
+        const container = imageLoaderLottieRef.current;
+        if (!container) return undefined;
+        const anim = lottie.loadAnimation({
+            container,
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            animationData: imageLoaderAnimation,
+        });
+        return () => anim.destroy();
+    }, [showImageLoader]);
 
     useEffect(() => {
         setImgError(false);
@@ -661,7 +729,7 @@ export default function ImageDetail({
 
             <main className="w-full px-4 sm:px-10 md:px-16 py-6 sm:py-8">
                 {/* Breadcrumbs */}
-                <nav aria-label="Breadcrumb" className="mb-4 text-xs text-foreground/50 flex items-center gap-1.5 flex-wrap">
+                <nav aria-label="Breadcrumb" className="hidden xl:flex mb-4 text-xs text-foreground/50 items-center gap-1.5 flex-wrap">
                     <Link href="/" className="hover:text-primary-glow transition-colors">Home</Link>
                     <span>/</span>
                     <Link href="/latest" className="hover:text-primary-glow transition-colors">Images</Link>
@@ -675,25 +743,25 @@ export default function ImageDetail({
                     </h1>
 
                     {/* Spec Badges */}
-                    <div className="flex items-center justify-center gap-2 mt-3 flex-wrap text-xs">
+                    <div className="flex items-center justify-center gap-1 sm:gap-2 mt-2.5 sm:mt-3 flex-nowrap sm:flex-wrap text-[10px] sm:text-xs">
                         {is4K ? (
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold uppercase tracking-wider">
+                            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-bold uppercase tracking-wide sm:tracking-wider whitespace-nowrap">
                                 4K Ultra HD
                             </span>
                         ) : isHD ? (
-                            <span className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 font-semibold uppercase tracking-wider">
+                            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-blue-500/15 text-blue-400 font-semibold uppercase tracking-wide sm:tracking-wider whitespace-nowrap">
                                 Full HD
                             </span>
                         ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 font-semibold uppercase tracking-wider">
+                            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-blue-500/15 text-blue-400 font-semibold uppercase tracking-wide sm:tracking-wider whitespace-nowrap">
                                 High Res
                             </span>
                         )}
-                        <span className="px-2.5 py-1 rounded-full bg-primary-glow/15 text-primary-glow border border-primary-glow/30 font-medium">
+                        <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary-glow/15 text-primary-glow font-medium whitespace-nowrap">
                             Transparent PNG
                         </span>
                         {image.width && image.height && (
-                            <span className="px-2.5 py-1 rounded-full bg-card-bg text-foreground/70 border border-card-border font-mono">
+                            <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-card-bg text-foreground/70 font-mono whitespace-nowrap">
                                 {image.width} &times; {image.height} px
                             </span>
                         )}
@@ -763,20 +831,12 @@ export default function ImageDetail({
                                 <div className="absolute inset-0 bg-blue-500/5 blur-3xl rounded-full transform scale-75 z-0" />
                             )}
 
-                            {(!imgLoaded || !displaySrc) && !imgError && (
+                            {showImageLoader && (
                                 <div
                                     aria-label="Loading preview"
-                                    className="absolute inset-0 z-20 bg-card-bg flex flex-col items-center justify-center gap-4 pointer-events-none select-none"
+                                    className="absolute inset-0 z-20 bg-card-bg flex flex-col items-center justify-center gap-3 pointer-events-none select-none"
                                 >
-                                    <div className="relative flex items-center justify-center">
-                                        <div className="absolute w-32 h-32 rounded-full bg-primary-glow/10 blur-2xl animate-pulse" />
-                                        <div className="w-16 h-16 rounded-full border-2 border-primary-glow/15 border-t-primary-glow animate-spin" />
-                                        <div
-                                            className="absolute w-11 h-11 rounded-full border-2 border-blue-400/15 border-b-blue-400 animate-spin"
-                                            style={{ animationDirection: 'reverse', animationDuration: '1.4s' }}
-                                        />
-                                        <ImageIcon className="absolute w-5 h-5 text-primary-glow animate-pulse" />
-                                    </div>
+                                    <div ref={imageLoaderLottieRef} className="w-24 h-24 sm:w-28 sm:h-28" />
                                     <span className="text-[11px] font-semibold tracking-widest uppercase text-foreground/45">
                                         Preparing preview...
                                     </span>
@@ -796,9 +856,8 @@ export default function ImageDetail({
                                     onError={() => {
                                         if (isClient) setImgError(true);
                                     }}
-                                    className={`relative z-10 max-w-full max-h-[360px] sm:max-h-[600px] object-contain select-none transition-opacity duration-300 ${
-                                        imgLoaded ? 'opacity-100' : 'opacity-0'
-                                    }`}
+                                    className={`relative z-10 max-w-full max-h-[360px] sm:max-h-[600px] object-contain select-none transition-opacity duration-300 ${imgLoaded ? 'opacity-100' : 'opacity-0'
+                                        }`}
                                 />
                             ) : imgError ? (
                                 <div className="relative z-10 flex flex-col items-center justify-center gap-2 text-foreground/35 py-12">
@@ -831,23 +890,22 @@ export default function ImageDetail({
                                             aria-label={mode.label}
                                             title={mode.label}
                                             onClick={() => setBgMode(mode.key)}
-                                            className={`w-8 h-8 sm:w-auto sm:h-auto p-0 sm:px-3 sm:py-1.5 rounded-full sm:rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center sm:gap-1.5 ${
-                                                active
-                                                    ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-card-bg sm:ring-0 sm:ring-offset-0 sm:bg-blue-600 sm:text-white shadow-sm'
-                                                    : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
-                                            }`}
+                                            className={`w-8 h-8 sm:w-auto sm:h-auto p-0 sm:px-3 sm:py-1.5 rounded-full sm:rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center justify-center sm:gap-1.5 ${active
+                                                ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-card-bg sm:ring-0 sm:ring-offset-0 sm:bg-blue-600 sm:text-white shadow-sm'
+                                                : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
+                                                }`}
                                         >
                                             <span
                                                 className={`w-6 h-6 sm:w-3 sm:h-3 rounded-full border ${mode.dotClass} inline-block shrink-0`}
                                                 style={
                                                     mode.isCheckerSwatch
                                                         ? {
-                                                              backgroundColor: '#f1f5f9',
-                                                              backgroundImage:
-                                                                  'linear-gradient(45deg, #94a3b8 25%, transparent 25%), linear-gradient(-45deg, #94a3b8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #94a3b8 75%), linear-gradient(-45deg, transparent 75%, #94a3b8 75%)',
-                                                              backgroundSize: '8px 8px',
-                                                              backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
-                                                          }
+                                                            backgroundColor: '#f1f5f9',
+                                                            backgroundImage:
+                                                                'linear-gradient(45deg, #94a3b8 25%, transparent 25%), linear-gradient(-45deg, #94a3b8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #94a3b8 75%), linear-gradient(-45deg, transparent 75%, #94a3b8 75%)',
+                                                            backgroundSize: '8px 8px',
+                                                            backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0px',
+                                                        }
                                                         : undefined
                                                 }
                                             />
@@ -866,11 +924,10 @@ export default function ImageDetail({
                                             setShowGradientPicker(false);
                                             setShowColorPicker((prev) => !prev);
                                         }}
-                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                            bgMode === 'custom'
-                                                ? 'bg-blue-600 text-white shadow-sm'
-                                                : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
-                                        }`}
+                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${bgMode === 'custom'
+                                            ? 'bg-blue-600 text-white shadow-sm'
+                                            : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
+                                            }`}
                                     >
                                         <span
                                             className="w-3 h-3 rounded-full border border-white/60 inline-block shadow-inner"
@@ -896,13 +953,11 @@ export default function ImageDetail({
                                                         ? `translate(calc(-50% + ${customPickerOffset.x}px), calc(-50% + ${customPickerOffset.y}px))`
                                                         : `translate(${customPickerOffset.x}px, ${customPickerOffset.y}px)`,
                                                 }}
-                                                className={`${
-                                                    isSmallViewport
-                                                        ? 'fixed left-1/2 top-1/2 z-[120]'
-                                                        : 'absolute right-0 bottom-full mb-3 z-50'
-                                                } p-3.5 bg-card-bg border border-card-border rounded-2xl shadow-2xl flex flex-col items-center gap-3 cursor-move select-none touch-none max-w-[calc(100vw-1.5rem)] ${
-                                                    eyedropperTarget === 'custom' ? 'opacity-0 pointer-events-none' : ''
-                                                }`}
+                                                className={`${isSmallViewport
+                                                    ? 'fixed left-1/2 top-1/2 z-[120]'
+                                                    : 'absolute right-0 bottom-full mb-3 z-50'
+                                                    } p-3.5 bg-card-bg border border-card-border rounded-2xl shadow-2xl flex flex-col items-center gap-3 cursor-move select-none touch-none max-w-[calc(100vw-1.5rem)] ${eyedropperTarget === 'custom' ? 'opacity-0 pointer-events-none' : ''
+                                                    }`}
                                             >
                                                 <div className="flex items-center justify-between w-full pb-1 border-b border-card-border/50 text-[11px] font-bold text-foreground/50">
                                                     <div className="flex items-center gap-1.5 pointer-events-none">
@@ -1000,11 +1055,10 @@ export default function ImageDetail({
                                             setShowColorPicker(false);
                                             setShowGradientPicker((prev) => !prev);
                                         }}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                            bgMode === 'gradient'
-                                                ? 'bg-blue-600 text-white shadow-sm'
-                                                : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
-                                        }`}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${bgMode === 'gradient'
+                                            ? 'bg-blue-600 text-white shadow-sm'
+                                            : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
+                                            }`}
                                     >
                                         <span
                                             className="w-3 h-3 rounded-full border border-white/60 inline-block shadow-inner"
@@ -1034,13 +1088,11 @@ export default function ImageDetail({
                                                         ? `translate(calc(-50% + ${gradientPickerOffset.x}px), calc(-50% + ${gradientPickerOffset.y}px))`
                                                         : `translate(${gradientPickerOffset.x}px, ${gradientPickerOffset.y}px)`,
                                                 }}
-                                                className={`${
-                                                    isSmallViewport
-                                                        ? 'fixed left-1/2 top-1/2 z-[120]'
-                                                        : 'absolute right-0 bottom-full mb-3 z-50'
-                                                } p-4 bg-card-bg border border-card-border rounded-2xl shadow-2xl flex flex-col gap-3 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] max-h-[90vh] overflow-y-auto cursor-move select-none touch-none ${
-                                                    eyedropperTarget === 'gradient' ? 'opacity-0 pointer-events-none' : ''
-                                                }`}
+                                                className={`${isSmallViewport
+                                                    ? 'fixed left-1/2 top-1/2 z-[120]'
+                                                    : 'absolute right-0 bottom-full mb-3 z-50'
+                                                    } p-4 bg-card-bg border border-card-border rounded-2xl shadow-2xl flex flex-col gap-3 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] max-h-[90vh] overflow-y-auto cursor-move select-none touch-none ${eyedropperTarget === 'gradient' ? 'opacity-0 pointer-events-none' : ''
+                                                    }`}
                                             >
                                                 <div className="flex items-center justify-between w-full pb-1 border-b border-card-border/50 text-[11px] font-bold text-foreground/50">
                                                     <div className="flex items-center gap-1.5 pointer-events-none">
@@ -1091,11 +1143,10 @@ export default function ImageDetail({
                                                     <button
                                                         type="button"
                                                         onClick={() => setActiveGradientStop('from')}
-                                                        className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                                                            activeGradientStop === 'from'
-                                                                ? 'border-blue-500 bg-blue-500/15 text-blue-400'
-                                                                : 'border-card-border bg-card-header-bg text-foreground/60 hover:text-foreground'
-                                                        }`}
+                                                        className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${activeGradientStop === 'from'
+                                                            ? 'border-blue-500 bg-blue-500/15 text-blue-400'
+                                                            : 'border-card-border bg-card-header-bg text-foreground/60 hover:text-foreground'
+                                                            }`}
                                                     >
                                                         <span className="w-3.5 h-3.5 rounded-full border border-card-border inline-block" style={{ backgroundColor: gradientFrom }} />
                                                         <span>Color 1</span>
@@ -1103,11 +1154,10 @@ export default function ImageDetail({
                                                     <button
                                                         type="button"
                                                         onClick={() => setActiveGradientStop('to')}
-                                                        className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${
-                                                            activeGradientStop === 'to'
-                                                                ? 'border-blue-500 bg-blue-500/15 text-blue-400'
-                                                                : 'border-card-border bg-card-header-bg text-foreground/60 hover:text-foreground'
-                                                        }`}
+                                                        className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all cursor-pointer ${activeGradientStop === 'to'
+                                                            ? 'border-blue-500 bg-blue-500/15 text-blue-400'
+                                                            : 'border-card-border bg-card-header-bg text-foreground/60 hover:text-foreground'
+                                                            }`}
                                                     >
                                                         <span className="w-3.5 h-3.5 rounded-full border border-card-border inline-block" style={{ backgroundColor: gradientTo }} />
                                                         <span>Color 2</span>
@@ -1159,77 +1209,75 @@ export default function ImageDetail({
                                                     </button>
                                                 </div>
 
-                                            <div className="flex items-center justify-between text-xs">
-                                                <span className="font-semibold text-foreground/70">Type:</span>
-                                                <div className="flex items-center gap-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setGradientType('linear');
-                                                            setBgMode('gradient');
-                                                        }}
-                                                        className={`px-2.5 py-1 rounded-md font-medium text-xs transition-all cursor-pointer ${
-                                                            gradientType === 'linear' ? 'bg-blue-600 text-white' : 'bg-card-header-bg text-foreground/60'
-                                                        }`}
-                                                    >
-                                                        Linear
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setGradientType('radial');
-                                                            setBgMode('gradient');
-                                                        }}
-                                                        className={`px-2.5 py-1 rounded-md font-medium text-xs transition-all cursor-pointer ${
-                                                            gradientType === 'radial' ? 'bg-blue-600 text-white' : 'bg-card-header-bg text-foreground/60'
-                                                        }`}
-                                                    >
-                                                        Radial
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            {gradientType === 'linear' && (
-                                                <div className="flex items-center justify-between gap-3 text-xs">
-                                                    <span className="font-semibold text-foreground/70">Angle:</span>
-                                                    <input
-                                                        type="range"
-                                                        min={0}
-                                                        max={360}
-                                                        value={gradientAngle}
-                                                        onChange={(e) => {
-                                                            setGradientAngle(Number(e.target.value));
-                                                            setBgMode('gradient');
-                                                        }}
-                                                        className="flex-1 accent-blue-500 cursor-pointer touch-none"
-                                                    />
-                                                    <span className="font-mono text-foreground/60 w-8 text-right">{gradientAngle}&deg;</span>
-                                                </div>
-                                            )}
-
-                                            <div className="pt-2 border-t border-card-border/60">
-                                                <span className="text-[10px] font-bold text-foreground/50 uppercase tracking-wider block mb-1.5">
-                                                    Linear Presets (12):
-                                                </span>
-                                                <div className="grid grid-cols-6 gap-1.5">
-                                                    {GRADIENT_PRESETS.map((preset) => (
+                                                <div className="flex items-center justify-between text-xs">
+                                                    <span className="font-semibold text-foreground/70">Type:</span>
+                                                    <div className="flex items-center gap-1.5">
                                                         <button
-                                                            key={preset.name}
                                                             type="button"
                                                             onClick={() => {
-                                                                setGradientFrom(preset.from);
-                                                                setGradientTo(preset.to);
                                                                 setGradientType('linear');
-                                                                setGradientAngle(preset.angle);
                                                                 setBgMode('gradient');
                                                             }}
-                                                            className="w-full h-6 rounded-md border border-card-border hover:scale-110 transition-transform cursor-pointer shadow-sm"
-                                                            style={{ background: `linear-gradient(${preset.angle}deg, ${preset.from}, ${preset.to})` }}
-                                                            title={preset.name}
-                                                        />
-                                                    ))}
+                                                            className={`px-2.5 py-1 rounded-md font-medium text-xs transition-all cursor-pointer ${gradientType === 'linear' ? 'bg-blue-600 text-white' : 'bg-card-header-bg text-foreground/60'
+                                                                }`}
+                                                        >
+                                                            Linear
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setGradientType('radial');
+                                                                setBgMode('gradient');
+                                                            }}
+                                                            className={`px-2.5 py-1 rounded-md font-medium text-xs transition-all cursor-pointer ${gradientType === 'radial' ? 'bg-blue-600 text-white' : 'bg-card-header-bg text-foreground/60'
+                                                                }`}
+                                                        >
+                                                            Radial
+                                                        </button>
+                                                    </div>
                                                 </div>
-                                            </div>
+
+                                                {gradientType === 'linear' && (
+                                                    <div className="flex items-center justify-between gap-3 text-xs">
+                                                        <span className="font-semibold text-foreground/70">Angle:</span>
+                                                        <input
+                                                            type="range"
+                                                            min={0}
+                                                            max={360}
+                                                            value={gradientAngle}
+                                                            onChange={(e) => {
+                                                                setGradientAngle(Number(e.target.value));
+                                                                setBgMode('gradient');
+                                                            }}
+                                                            className="flex-1 accent-blue-500 cursor-pointer touch-none"
+                                                        />
+                                                        <span className="font-mono text-foreground/60 w-8 text-right">{gradientAngle}&deg;</span>
+                                                    </div>
+                                                )}
+
+                                                <div className="pt-2 border-t border-card-border/60">
+                                                    <span className="text-[10px] font-bold text-foreground/50 uppercase tracking-wider block mb-1.5">
+                                                        Linear Presets (12):
+                                                    </span>
+                                                    <div className="grid grid-cols-6 gap-1.5">
+                                                        {GRADIENT_PRESETS.map((preset) => (
+                                                            <button
+                                                                key={preset.name}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setGradientFrom(preset.from);
+                                                                    setGradientTo(preset.to);
+                                                                    setGradientType('linear');
+                                                                    setGradientAngle(preset.angle);
+                                                                    setBgMode('gradient');
+                                                                }}
+                                                                className="w-full h-6 rounded-md border border-card-border hover:scale-110 transition-transform cursor-pointer shadow-sm"
+                                                                style={{ background: `linear-gradient(${preset.angle}deg, ${preset.from}, ${preset.to})` }}
+                                                                title={preset.name}
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                </div>
                                             </div>
                                         );
                                         if (isSmallViewport && typeof document !== 'undefined') {
@@ -1275,11 +1323,10 @@ export default function ImageDetail({
                                         type="button"
                                         data-testid="download-format-png"
                                         onClick={() => setDownloadFormat('png')}
-                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                            downloadFormat === 'png'
-                                                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                                                : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
-                                        }`}
+                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${downloadFormat === 'png'
+                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                                            : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
+                                            }`}
                                     >
                                         <span className="sm:hidden">PNG</span>
                                         <span className="hidden sm:inline">PNG (Lossless)</span>
@@ -1288,11 +1335,10 @@ export default function ImageDetail({
                                         type="button"
                                         data-testid="download-format-webp"
                                         onClick={() => setDownloadFormat('webp')}
-                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                                            downloadFormat === 'webp'
-                                                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                                                : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
-                                        }`}
+                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${downloadFormat === 'webp'
+                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                                            : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
+                                            }`}
                                     >
                                         <span className="sm:hidden">WebP</span>
                                         <span className="hidden sm:inline">WebP (Fast)</span>
@@ -1301,11 +1347,10 @@ export default function ImageDetail({
                                         type="button"
                                         data-testid="download-format-jpeg"
                                         onClick={() => setDownloadFormat('jpeg')}
-                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                                            downloadFormat === 'jpeg'
-                                                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                                                : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
-                                        }`}
+                                        className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${downloadFormat === 'jpeg'
+                                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                                            : 'bg-card-header-bg text-foreground/60 hover:text-foreground hover:bg-blue-200 dark:hover:bg-blue-500/30'
+                                            }`}
                                     >
                                         <span
                                             className="w-2.5 h-2.5 rounded-full border border-slate-400 inline-block shrink-0"
@@ -1521,11 +1566,10 @@ export default function ImageDetail({
                                             type="button"
                                             data-testid="jpg-aspect-lock"
                                             onClick={() => setJpgLockAspect((p) => !p)}
-                                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                                                jpgLockAspect
-                                                    ? 'bg-blue-600/15 border-blue-500/40 text-blue-500 dark:text-blue-400'
-                                                    : 'bg-card-header-bg border-card-border text-foreground/65 hover:text-foreground'
-                                            }`}
+                                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${jpgLockAspect
+                                                ? 'bg-blue-600/15 border-blue-500/40 text-blue-500 dark:text-blue-400'
+                                                : 'bg-card-header-bg border-card-border text-foreground/65 hover:text-foreground'
+                                                }`}
                                         >
                                             {jpgLockAspect ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
                                             <span>{jpgLockAspect ? 'Locked' : 'Free Ratio'}</span>
@@ -1582,11 +1626,10 @@ export default function ImageDetail({
                                                         setJpgCanvasWidth(preset.w);
                                                         setJpgCanvasHeight(preset.h);
                                                     }}
-                                                    className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                                                        active
-                                                            ? 'bg-blue-600 text-white border-blue-500'
-                                                            : 'bg-card-header-bg border-card-border text-foreground/65 hover:text-foreground'
-                                                    }`}
+                                                    className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${active
+                                                        ? 'bg-blue-600 text-white border-blue-500'
+                                                        : 'bg-card-header-bg border-card-border text-foreground/65 hover:text-foreground'
+                                                        }`}
                                                 >
                                                     {preset.label}
                                                 </button>
@@ -1633,11 +1676,10 @@ export default function ImageDetail({
                                                 key={presetPad}
                                                 type="button"
                                                 onClick={() => setJpgPadding(presetPad)}
-                                                className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${
-                                                    safePad === presetPad
-                                                        ? 'bg-blue-600 text-white border-blue-500'
-                                                        : 'bg-card-header-bg border-card-border text-foreground/65 hover:text-foreground'
-                                                }`}
+                                                className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer ${safePad === presetPad
+                                                    ? 'bg-blue-600 text-white border-blue-500'
+                                                    : 'bg-card-header-bg border-card-border text-foreground/65 hover:text-foreground'
+                                                    }`}
                                             >
                                                 {presetPad === 0 ? 'No Padding (0px)' : `${presetPad}px`}
                                             </button>
@@ -1671,16 +1713,28 @@ export default function ImageDetail({
             })()}
 
             {/* Download Countdown & Captcha Verification Modal */}
-            {gateOpen && (
+            {gateMounted && (
                 <div
-                    className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-                    onClick={() => !gateVerifying && setGateOpen(false)}
+                    className={`fixed inset-0 z-[130] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 transition-opacity duration-300 ease-out ${gateVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                        }`}
+                    onClick={() => !gateVerifying && gateFeedback !== 'success' && setGateOpen(false)}
                 >
                     <form
                         onSubmit={handleConfirmGateDownload}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md rounded-2xl bg-card-bg border border-card-border shadow-2xl overflow-hidden"
+                        className={`relative w-full max-w-md rounded-2xl bg-card-bg border border-card-border shadow-2xl overflow-hidden transition-all duration-300 ease-out ${gateVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-2'
+                            }`}
                     >
+                        {/* Full-Card Success Overlay (smoothly transitions to dark/light card bg + Lottie) */}
+                        <div
+                            aria-hidden={gateFeedback !== 'success'}
+                            className={`absolute inset-0 z-20 flex items-center justify-center bg-card-bg transition-all duration-300 ease-out ${gateFeedback === 'success'
+                                ? 'opacity-100 scale-100 pointer-events-auto'
+                                : 'opacity-0 scale-95 pointer-events-none'
+                                }`}
+                        >
+                            <div ref={successLottieRef} className="w-40 h-40 sm:w-48 sm:h-48" />
+                        </div>
                         <div className="px-6 py-4 border-b border-card-border flex items-center justify-between gap-3">
                             <div className="flex items-center gap-2.5">
                                 <div className="p-2 rounded-lg bg-primary-glow/15 text-primary-glow">
@@ -1753,40 +1807,44 @@ export default function ImageDetail({
                                         />
                                     )}
 
-                                    {gateError && (
-                                        <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                                            {gateError}
-                                        </p>
-                                    )}
+                                    <div
+                                        className={`grid transition-all duration-300 ease-out ${gateError
+                                            ? 'grid-rows-[1fr] opacity-100 translate-y-0'
+                                            : 'grid-rows-[0fr] opacity-0 -translate-y-1 pointer-events-none !mt-0'
+                                            }`}
+                                    >
+                                        <div className="overflow-hidden">
+                                            <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                                                {gateError}
+                                            </p>
+                                        </div>
+                                    </div>
 
-                                    <div className="flex items-center justify-between gap-3 pt-1">
-                                        <div className="flex items-center gap-2 min-h-[40px]">
-                                            {gateFeedback === 'success' && (
-                                                <div className="relative inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 text-xs font-bold">
-                                                    <span className="relative flex items-center justify-center">
-                                                        <span className="absolute inset-0 rounded-full bg-emerald-400/35 animate-captcha-ring" />
-                                                        <ThumbsUp className="w-4 h-4 relative animate-captcha-thumb-up" />
-                                                    </span>
-                                                    <span>Verified!</span>
-                                                </div>
-                                            )}
-                                            {gateFeedback === 'error' && (
-                                                <div className="relative inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-red-500/15 border border-red-500/35 text-red-400 text-xs font-bold">
-                                                    <span className="relative flex items-center justify-center">
-                                                        <span className="absolute inset-0 rounded-full bg-red-400/35 animate-captcha-ring" />
-                                                        <ThumbsDown className="w-4 h-4 relative animate-captcha-thumb-down" />
-                                                    </span>
-                                                    <span>Wrong!</span>
-                                                </div>
-                                            )}
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+                                        <div
+                                            className={`flex items-center justify-center sm:justify-start overflow-hidden sm:overflow-visible transition-all duration-300 ease-out sm:min-h-[40px] ${gateFeedback === 'error'
+                                                ? 'max-h-12 opacity-100'
+                                                : 'max-h-0 -mb-3 sm:max-h-none sm:mb-0 opacity-0 pointer-events-none'
+                                                }`}
+                                        >
+                                            <div
+                                                aria-hidden={gateFeedback !== 'error'}
+                                                className={`relative inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-xl bg-red-500/15 border border-red-500/35 text-red-400 text-xs font-bold transition-all duration-300 ease-out ${gateFeedback === 'error'
+                                                    ? 'opacity-100 scale-100 translate-y-0'
+                                                    : 'opacity-0 scale-95 translate-y-1 pointer-events-none'
+                                                    }`}
+                                            >
+                                                <span ref={errorLottieRef} className="w-7 h-7 block shrink-0" />
+                                                <span>Wrong!</span>
+                                            </div>
                                         </div>
 
-                                        <div className="flex items-center gap-3">
+                                        <div className="grid grid-cols-[1fr_1.5fr] sm:flex sm:items-center gap-3 w-full sm:w-auto">
                                             <button
                                                 type="button"
                                                 onClick={() => setGateOpen(false)}
                                                 disabled={gateVerifying || gateFeedback === 'success'}
-                                                className="px-4 py-2.5 rounded-xl text-xs font-semibold border border-card-border text-foreground/70 hover:text-foreground transition-colors cursor-pointer disabled:opacity-45"
+                                                className="w-full sm:w-auto inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs font-semibold border border-card-border text-foreground/70 hover:text-foreground transition-colors cursor-pointer disabled:opacity-45"
                                             >
                                                 Cancel
                                             </button>
@@ -1798,31 +1856,20 @@ export default function ImageDetail({
                                                     gateFeedback === 'success' ||
                                                     (captchaConfig?.provider && captchaConfig.provider !== 'none' && !captchaData.token)
                                                 }
-                                                className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white shadow-lg transition-all duration-300 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                                                    gateFeedback === 'error'
-                                                        ? 'bg-gradient-to-r from-red-600 via-rose-500 to-red-600 shadow-red-600/35 animate-captcha-shake !opacity-100'
-                                                        : gateFeedback === 'success'
-                                                        ? 'bg-gradient-to-r from-emerald-500 via-green-500 to-teal-500 shadow-emerald-500/35 !opacity-100'
-                                                        : 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-600/25 hover:brightness-110'
-                                                }`}
+                                                className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider text-white shadow-lg whitespace-nowrap transition-all duration-300 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${gateFeedback === 'error'
+                                                    ? 'bg-gradient-to-r from-red-600 via-rose-500 to-red-600 shadow-red-600/35 animate-captcha-shake !opacity-100'
+                                                    : 'bg-gradient-to-r from-blue-600 to-indigo-600 shadow-blue-600/25 hover:brightness-110'
+                                                    }`}
                                             >
-                                                {gateFeedback === 'success' ? (
-                                                    <ThumbsUp className="w-4 h-4 animate-captcha-thumb-up" />
-                                                ) : gateFeedback === 'error' ? (
-                                                    <ThumbsDown className="w-4 h-4 animate-captcha-thumb-down" />
-                                                ) : (
-                                                    <Download className="w-4 h-4" />
-                                                )}
+                                                <Download className="w-4 h-4 shrink-0" />
                                                 <span>
                                                     {countdown > 0
                                                         ? `Wait ${countdown}s`
-                                                        : gateFeedback === 'success'
-                                                        ? 'Starting Download...'
                                                         : gateFeedback === 'error'
-                                                        ? 'Try Again'
-                                                        : gateVerifying
-                                                        ? 'Verifying...'
-                                                        : `Download ${downloadFormat.toUpperCase()}`}
+                                                            ? 'Try Again'
+                                                            : gateVerifying
+                                                                ? 'Verifying...'
+                                                                : `Download ${downloadFormat.toUpperCase()}`}
                                                 </span>
                                             </button>
                                         </div>
