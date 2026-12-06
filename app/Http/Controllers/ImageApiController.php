@@ -158,7 +158,7 @@ class ImageApiController extends Controller
                 $pageSize = $limit ?: 30;
                 if ($qParam !== '') {
                     $allMatching = $query->orderByDesc('createdAt')
-                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'altText', 'description', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'aiHints', 'altText', 'description', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
                     $filtered = \App\Services\SearchService::filterAndRank($allMatching, $qParam);
 
@@ -182,7 +182,7 @@ class ImageApiController extends Controller
                 $columns = ['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight'];
                 if ($status === 'draft' || $request->boolean('withMeta')) {
                     $query->with(['categories.category']);
-                    $columns = array_merge($columns, ['tags', 'altText', 'description']);
+                    $columns = array_merge($columns, ['tags', 'aiHints', 'altText', 'description']);
                 }
                 $images = $query->orderByDesc('createdAt')
                     ->offset($offset)
@@ -290,6 +290,23 @@ class ImageApiController extends Controller
                 }
             }
 
+            $aiHints = [];
+            $aiHintsInput = $request->input('aiHints');
+            if (is_array($aiHintsInput)) {
+                $aiHints = $aiHintsInput;
+            } elseif (is_string($aiHintsInput) && trim($aiHintsInput) !== '') {
+                $decodedHints = json_decode($aiHintsInput, true);
+                if (is_array($decodedHints)) {
+                    $aiHints = $decodedHints;
+                } else {
+                    $aiHints = [trim($aiHintsInput)];
+                }
+            }
+            $aiHints = array_values(array_unique(array_filter(array_map(
+                fn ($h) => is_string($h) ? trim($h) : '',
+                $aiHints
+            ), fn ($h) => $h !== '')));
+
             $newImage = Image::create([
                 'filename' => $filename,
                 'path' => "{$relativeDir}/{$filename}",
@@ -297,6 +314,7 @@ class ImageApiController extends Controller
                 'thumbPath' => $thumbOk ? "{$relativeDir}/{$thumbFilename}" : null,
                 'name' => $name ?: $filename,
                 'tags' => $tags,
+                'aiHints' => !empty($aiHints) ? $aiHints : null,
                 'status' => 'draft',
                 'width' => $width,
                 'height' => $height,
@@ -439,8 +457,22 @@ class ImageApiController extends Controller
         if ($request->has('tags')) {
             $image->tags = $request->input('tags');
         }
+        if ($request->has('aiHints')) {
+            $rawHints = $request->input('aiHints');
+            $cleanHints = is_array($rawHints)
+                ? array_values(array_unique(array_filter(array_map(
+                    fn ($h) => is_string($h) ? trim($h) : '',
+                    $rawHints
+                ), fn ($h) => $h !== '')))
+                : [];
+            $image->aiHints = !empty($cleanHints) ? $cleanHints : null;
+        }
         if ($request->has('status')) {
             $image->status = $request->input('status');
+        }
+        // Clear draft AI hints automatically once the image is published
+        if ($image->status === 'published') {
+            $image->aiHints = null;
         }
         if ($request->has('altText')) {
             $image->altText = $request->input('altText');
@@ -1012,7 +1044,8 @@ class ImageApiController extends Controller
         };
         $dataUri = 'data:' . $mime . ';base64,' . base64_encode($bytes);
 
-        $result = GeminiService::generateImageMetadataForBatch($dataUri, $apiKey);
+        $hints = is_array($image->aiHints) ? $image->aiHints : [];
+        $result = GeminiService::generateImageMetadataForBatch($dataUri, $apiKey, $hints);
         if (empty($result['success'])) {
             return response()->json([
                 'success' => false,

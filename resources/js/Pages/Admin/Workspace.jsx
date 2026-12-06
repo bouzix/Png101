@@ -605,7 +605,7 @@ export default function TeamWorkspace() {
 
                                                         {canUpload ? (
                                                             <Link
-                                                                href="/admin/upload"
+                                                                href={`/admin/upload?hint=${encodeURIComponent(row.query)}`}
                                                                 className="inline-flex items-center justify-center w-7 h-7 p-0 xl:w-auto xl:h-auto xl:px-2.5 xl:py-1.5 xl:gap-1 rounded-lg bg-primary-glow/15 hover:bg-primary-glow/25 border border-primary-glow/30 text-xs font-bold text-primary-glow"
                                                                 title="Upload PNG"
                                                                 aria-label="Upload PNG"

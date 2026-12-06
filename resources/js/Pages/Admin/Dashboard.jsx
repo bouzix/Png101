@@ -59,7 +59,8 @@ export default function Dashboard() {
     }, []);
     const [targetKeyword, setTargetKeyword] = useState(() => {
         if (typeof window !== 'undefined') {
-            return new URLSearchParams(window.location.search).get('keyword') || '';
+            const params = new URLSearchParams(window.location.search);
+            return params.get('hint') || params.get('keyword') || '';
         }
         return '';
     });
@@ -168,6 +169,7 @@ export default function Dashboard() {
         preview: img.thumbPath || img.path,
         name: img.name,
         tags: img.tags || [],
+        aiHints: Array.isArray(img.aiHints) ? img.aiHints : [],
         altText: img.altText || '',
         description: img.description || '',
         categoryIds: img.categories?.map(c => c.categoryId) || [],
@@ -265,7 +267,8 @@ export default function Dashboard() {
 
     const handleFilesDropped = (files) => {
         if (files.length === 0) return;
-        startStagingUpload(files);
+        const hint = targetKeyword.trim();
+        startStagingUpload(files, null, hint ? { aiHints: [hint] } : {});
     };
 
     const toBulkItemPayload = (f) => ({
@@ -532,7 +535,10 @@ export default function Dashboard() {
                                     Filling Search Demand Gap
                                 </div>
                                 <p className="text-sm text-foreground">
-                                    Target keyword from Dashboard: <span className="font-bold text-amber-300">"{targetKeyword}"</span>
+                                    Active AI Hint: <span className="font-bold text-amber-300">"{targetKeyword}"</span>
+                                    <span className="block text-xs text-foreground/60 mt-0.5">
+                                        Automatically attached as a persistent AI hint (not a tag) on every draft you upload until dismissed.
+                                    </span>
                                 </p>
                             </div>
                         </div>

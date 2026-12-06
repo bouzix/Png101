@@ -21,12 +21,13 @@ class Image extends Model
 
     protected $fillable = [
         'id', 'filename', 'path', 'previewPath', 'thumbPath', 'name', 'description',
-        'altText', 'tags', 'status', 'width', 'height', 'size', 'mimeType',
+        'altText', 'tags', 'aiHints', 'status', 'width', 'height', 'size', 'mimeType',
         'luminance', 'contrastBgDark', 'contrastBgLight', 'deletedAt',
     ];
 
     protected $casts = [
         'tags' => 'array',
+        'aiHints' => 'array',
         'width' => 'integer',
         'height' => 'integer',
         'size' => 'integer',

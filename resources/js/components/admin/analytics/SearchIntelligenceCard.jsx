@@ -519,7 +519,7 @@ export function SearchIntelligenceCard({
                                                 </a>
                                                 {row.avgResults <= 3 && (
                                                     <Link
-                                                        href="/admin/dashboard/upload"
+                                                        href={`/admin/dashboard/upload?hint=${encodeURIComponent(row.query)}`}
                                                         title="Upload PNGs for this query"
                                                         className="p-1.5 rounded-lg text-amber-400/80 hover:text-amber-400 hover:bg-amber-500/10 transition-colors"
                                                     >

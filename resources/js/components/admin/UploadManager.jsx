@@ -286,6 +286,9 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
             if (item.kind === 'staging') {
                 const formData = new FormData();
                 formData.append('file', item.file);
+                if (Array.isArray(item.aiHints) && item.aiHints.length > 0) {
+                    formData.append('aiHints', JSON.stringify(item.aiHints));
+                }
 
                 try {
                     const res = await fetch('/api/upload', {
@@ -302,6 +305,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                             preview: data.image.path,
                             name: data.image.name,
                             tags: [],
+                            aiHints: Array.isArray(data.image.aiHints) ? data.image.aiHints : (item.aiHints || []),
                             altText: '',
                             description: '',
                             categoryIds: [],
@@ -589,6 +593,9 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
         async (files, attemptMap = null, options = {}) => {
             if (!files || files.length === 0) return;
             const startMinimized = Boolean(options?.startMinimized);
+            const aiHints = Array.isArray(options?.aiHints)
+                ? options.aiHints.map((h) => String(h || '').trim()).filter(Boolean)
+                : [];
 
             const limits = uploadLimitsRef.current;
             const inspections = await Promise.all(
@@ -611,6 +618,7 @@ export function UploadManagerProvider({ children, initialUploadLimits = null }) 
                         file,
                         name: file.name,
                         attempts,
+                        aiHints,
                     });
                 } else {
                     const previewUrl = String(file?.type || '').startsWith('image/')
