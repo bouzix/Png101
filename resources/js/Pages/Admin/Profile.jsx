@@ -21,6 +21,7 @@ import {
     Info,
 } from 'lucide-react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import AvatarCropModal from '@/components/admin/AvatarCropModal';
 import { isPasskeySupported, registerPasskey } from '@/lib/passkey';
 
 function MobileInfoTooltip({ text }) {
@@ -101,6 +102,7 @@ export default function ProfilePage({ initialProfile }) {
 
     // Avatar
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
+    const [pendingAvatarFile, setPendingAvatarFile] = useState(null);
 
     // Account info
     const [name, setName] = useState(initialProfile?.name || '');
@@ -142,17 +144,24 @@ export default function ProfilePage({ initialProfile }) {
         window.dispatchEvent(new CustomEvent('png101-profile-updated'));
     };
 
-    const handleAvatarChange = async (e) => {
+    const handleAvatarChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
+        setPendingAvatarFile(file);
+        e.target.value = '';
+    };
+
+    const handleUploadCroppedAvatar = async (croppedFile) => {
+        if (!croppedFile) return;
         setUploadingAvatar(true);
         try {
             const fd = new FormData();
-            fd.append('avatar', file);
+            fd.append('avatar', croppedFile);
             const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd });
             const data = await res.json();
             if (res.ok && data.profile) {
                 setProfile(data.profile);
+                setPendingAvatarFile(null);
                 toast.success('Profile photo updated!');
                 refreshLayoutSession();
             } else {
@@ -162,7 +171,6 @@ export default function ProfilePage({ initialProfile }) {
             toast.error('Network error uploading photo');
         } finally {
             setUploadingAvatar(false);
-            e.target.value = '';
         }
     };
 
@@ -1059,6 +1067,12 @@ export default function ProfilePage({ initialProfile }) {
                     </div>
                 </div>
             </div>
+            <AvatarCropModal
+                file={pendingAvatarFile}
+                uploading={uploadingAvatar}
+                onCancel={() => setPendingAvatarFile(null)}
+                onConfirm={handleUploadCroppedAvatar}
+            />
         </AdminLayout>
     );
 }
