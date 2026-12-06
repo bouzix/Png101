@@ -56,13 +56,18 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
 
         syncHeight();
         const raf = requestAnimationFrame(syncHeight);
+        const t1 = setTimeout(syncHeight, 150);
+        const t2 = setTimeout(syncHeight, 500);
         window.addEventListener('resize', syncHeight);
 
         let ro;
         if (typeof ResizeObserver !== 'undefined') {
             ro = new ResizeObserver(syncHeight);
-            if (downloadButtonRef?.current?.parentElement) {
-                ro.observe(downloadButtonRef.current.parentElement);
+            const dlEl = downloadButtonRef?.current;
+            if (dlEl) {
+                ro.observe(dlEl);
+                if (dlEl.parentElement) ro.observe(dlEl.parentElement);
+                if (dlEl.parentElement?.parentElement) ro.observe(dlEl.parentElement.parentElement);
             }
             if (keywordsCardRef.current?.parentElement) {
                 ro.observe(keywordsCardRef.current.parentElement);
@@ -71,6 +76,8 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
 
         return () => {
             cancelAnimationFrame(raf);
+            clearTimeout(t1);
+            clearTimeout(t2);
             window.removeEventListener('resize', syncHeight);
             if (ro) ro.disconnect();
         };
