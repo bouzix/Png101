@@ -150,6 +150,7 @@ function CollapsibleCard({
 export default function AnalyticsPage() {
     const [chartTimeRange, setChartTimeRange] = useState('7d');
     const [popularTimeRange, setPopularTimeRange] = useState('7d');
+    const [searchTimeRange, setSearchTimeRange] = useState('7d');
 
     const [stats, setStats] = useState(null);
     const [chartData, setChartData] = useState(null);
@@ -282,6 +283,7 @@ export default function AnalyticsPage() {
         try {
             const params = new URLSearchParams();
             params.set('range', popularTimeRange);
+            params.set('searchRange', searchTimeRange);
             params.set('page', page.toString());
             params.set('limit', '10');
             params.set('sortBy', filters.sortBy);
@@ -300,7 +302,7 @@ export default function AnalyticsPage() {
         } finally {
             setLoadingStats(false);
         }
-    }, [popularTimeRange, page, filters]);
+    }, [popularTimeRange, searchTimeRange, page, filters]);
 
     useEffect(() => {
         fetchChart();
@@ -830,6 +832,9 @@ export default function AnalyticsPage() {
                     zeroResultQueries={stats?.zeroResultQueries || []}
                     lowResultQueries={stats?.lowResultQueries || []}
                     searchSummary={stats?.searchSummary || null}
+                    timeRange={searchTimeRange}
+                    onTimeRangeChange={setSearchTimeRange}
+                    loading={loadingStats}
                     isOpen={openCards.searchIntelligence}
                     onToggle={() => toggleCard('searchIntelligence')}
                 />

@@ -53,11 +53,30 @@ function formatTimeAgo(dateStr) {
     return `${Math.floor(hrs / 24)}d ago`;
 }
 
+const TIME_RANGES = [
+    { key: '1h', label: '1h' },
+    { key: '24h', label: '24h' },
+    { key: '7d', label: '7d' },
+    { key: '30d', label: '30d' },
+    { key: '90d', label: '90d' },
+    { key: '1y', label: '1y' },
+];
+
+function mapToGscRange(range) {
+    if (range === '7d') return '7d';
+    if (range === '90d') return '90d';
+    if (range === '1y') return '12m';
+    return '28d';
+}
+
 export function SearchIntelligenceCard({
     topSearches = [],
     zeroResultQueries = [],
     lowResultQueries = [],
     searchSummary = null,
+    timeRange = '7d',
+    onTimeRangeChange = () => {},
+    loading = false,
     isOpen = false,
     onToggle = () => {},
 }) {
@@ -68,13 +87,15 @@ export function SearchIntelligenceCard({
     const [gscQueries, setGscQueries] = useState([]);
     const [gscLoading, setGscLoading] = useState(false);
     const [gscError, setGscError] = useState(null);
-    const [gscLoaded, setGscLoaded] = useState(false);
+    const [gscLoadedRange, setGscLoadedRange] = useState(null);
+
+    const gscRange = mapToGscRange(timeRange);
 
     useEffect(() => {
-        if (activeTab !== 'gsc' || gscLoaded) return;
+        if (activeTab !== 'gsc' || gscLoadedRange === gscRange) return;
         setGscLoading(true);
         setGscError(null);
-        fetch('/api/analytics/gsc/data?range=28d')
+        fetch(`/api/analytics/gsc/data?range=${encodeURIComponent(gscRange)}`)
             .then(async (res) => {
                 const json = await res.json();
                 if (res.ok) {
@@ -86,9 +107,9 @@ export function SearchIntelligenceCard({
             .catch(() => setGscError('Could not reach Google Search Console endpoint.'))
             .finally(() => {
                 setGscLoading(false);
-                setGscLoaded(true);
+                setGscLoadedRange(gscRange);
             });
-    }, [activeTab, gscLoaded]);
+    }, [activeTab, gscRange, gscLoadedRange]);
 
     const handleTabChange = (nextTab) => {
         setActiveTab(nextTab);
@@ -142,27 +163,56 @@ export function SearchIntelligenceCard({
         toast.success(`Copied "${text}"`);
     };
 
+    const renderTimeRangeSwitcher = (extraClass = '') => (
+        <div
+            className={`grid grid-cols-6 sm:flex items-center gap-1 bg-card-header-bg border border-card-border p-1 rounded-xl w-full sm:w-fit ${extraClass}`}
+        >
+            {TIME_RANGES.map((tr) => (
+                <button
+                    key={tr.key}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => onTimeRangeChange(tr.key)}
+                    className={`h-7 px-2 sm:px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center disabled:opacity-60 ${
+                        timeRange === tr.key
+                            ? 'bg-primary-glow text-white shadow-sm'
+                            : 'bg-card-bg text-foreground/70 hover:text-primary-glow shadow-sm'
+                    }`}
+                >
+                    {tr.label}
+                </button>
+            ))}
+        </div>
+    );
+
     return (
         <GlassCard className="p-5 sm:p-6 shadow-none flex flex-col">
             {/* Collapsible Header (minimizable & minimized by default on < xl) */}
-            <button
-                type="button"
-                onClick={onToggle}
-                aria-expanded={isOpen}
-                className="w-full flex items-center justify-between gap-3 text-left cursor-pointer xl:cursor-default xl:pointer-events-none"
-            >
-                <div className="min-w-0">
-                    <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                        <Search className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span className="truncate">Search Intelligence</span>
-                    </h3>
+            <div className="flex items-center justify-between gap-3">
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-expanded={isOpen}
+                    className="flex-1 xl:flex-initial flex items-center justify-between gap-3 text-left cursor-pointer xl:cursor-default xl:pointer-events-none min-w-0"
+                >
+                    <div className="min-w-0">
+                        <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                            <Search className="w-4 h-4 text-amber-400 shrink-0" />
+                            <span className="truncate">Search Intelligence</span>
+                        </h3>
+                    </div>
+                    <ChevronDown
+                        className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-300 xl:hidden ${
+                            isOpen ? 'rotate-180 text-primary-glow' : ''
+                        }`}
+                    />
+                </button>
+
+                {/* Desktop Timespan Switcher */}
+                <div className="hidden xl:block shrink-0">
+                    {renderTimeRangeSwitcher()}
                 </div>
-                <ChevronDown
-                    className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-300 xl:hidden ${
-                        isOpen ? 'rotate-180 text-primary-glow' : ''
-                    }`}
-                />
-            </button>
+            </div>
 
             <div
                 className={`grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -173,6 +223,10 @@ export function SearchIntelligenceCard({
             >
                 <div className="overflow-hidden">
                     <div className="pt-4 mt-4 border-t border-card-border space-y-5">
+                        {/* Mobile & Tablet Timespan Switcher */}
+                        <div className="xl:hidden">
+                            {renderTimeRangeSwitcher()}
+                        </div>
                         {/* 3 Compact KPI Pills */}
                         <div className="grid grid-cols-3 gap-2 sm:gap-3">
                             <div className="px-3 py-2 rounded-xl bg-background/60 border border-card-border">
@@ -233,7 +287,7 @@ export function SearchIntelligenceCard({
                             key: 'gsc',
                             label: 'Google Queries (GSC)',
                             mobileLabel: 'GSC',
-                            count: gscLoaded ? gscQueries.length : null,
+                            count: gscLoadedRange ? gscQueries.length : null,
                             icon: GoogleGIcon,
                             activeCls: 'bg-emerald-600 text-white',
                         },

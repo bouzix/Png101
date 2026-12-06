@@ -62,6 +62,7 @@ class AnalyticsController extends Controller
 
         try {
             $range = $request->query('range', '7d');
+            $searchRange = $request->query('searchRange', $range);
             $deviceFilter = $request->query('device');
             $countryFilter = $request->query('country');
             $tagsParam = $request->query('tags', '');
@@ -72,6 +73,7 @@ class AnalyticsController extends Controller
             $limit = max(1, min(100, (int) $request->query('limit', 10)));
 
             $dateThreshold = AnalyticsService::getRangeStartDate($range);
+            $searchDateThreshold = AnalyticsService::getRangeStartDate($searchRange);
             $diffSeconds = max(1, (int) abs(now()->diffInSeconds($dateThreshold, false)));
             $prevStart = $dateThreshold->copy()->subSeconds($diffSeconds);
 
@@ -214,12 +216,12 @@ class AnalyticsController extends Controller
                     ];
                 });
 
-            $totalSearchesCount = SearchLog::where('createdAt', '>=', $dateThreshold)->count();
-            $uniqueSearchQueriesCount = SearchLog::where('createdAt', '>=', $dateThreshold)
+            $totalSearchesCount = SearchLog::where('createdAt', '>=', $searchDateThreshold)->count();
+            $uniqueSearchQueriesCount = SearchLog::where('createdAt', '>=', $searchDateThreshold)
                 ->distinct('query')
                 ->count('query');
 
-            $topSearches = SearchLog::where('createdAt', '>=', $dateThreshold)
+            $topSearches = SearchLog::where('createdAt', '>=', $searchDateThreshold)
                 ->select(
                     'query',
                     DB::raw('COUNT(*) as count'),
@@ -238,7 +240,7 @@ class AnalyticsController extends Controller
                 ]);
 
             $zeroResultQueries = SearchLog::where('resultsCount', 0)
-                ->where('createdAt', '>=', $dateThreshold)
+                ->where('createdAt', '>=', $searchDateThreshold)
                 ->select(
                     'query',
                     DB::raw('COUNT(*) as count'),
@@ -256,7 +258,7 @@ class AnalyticsController extends Controller
                 ]);
 
             $lowResultQueries = SearchLog::whereBetween('resultsCount', [1, 3])
-                ->where('createdAt', '>=', $dateThreshold)
+                ->where('createdAt', '>=', $searchDateThreshold)
                 ->select(
                     'query',
                     DB::raw('COUNT(*) as count'),
@@ -275,7 +277,7 @@ class AnalyticsController extends Controller
                 ]);
 
             $zeroResultSearchesCount = SearchLog::where('resultsCount', 0)
-                ->where('createdAt', '>=', $dateThreshold)
+                ->where('createdAt', '>=', $searchDateThreshold)
                 ->count();
 
             $searchSummary = [
