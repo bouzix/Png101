@@ -449,16 +449,16 @@ export default function AdminToolsPage() {
                                 </h2>
                             </div>
 
-                            <div className="flex flex-col md:flex-row md:items-center gap-2 w-full md:w-auto min-w-0">
-                                <div className="w-full md:w-44 lg:w-56 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
-                                    <div className="relative h-7 rounded-lg bg-card-bg shadow-sm flex items-center px-2.5 gap-2 focus-within:ring-1 focus-within:ring-primary-glow/60 transition-all">
+                            <div className="flex flex-col md:flex-row md:items-center md:justify-end gap-2 w-full md:flex-1 min-w-0">
+                                <div className="w-full md:flex-1 md:min-w-[100px] md:max-w-[180px] lg:max-w-[224px] p-1 bg-card-header-bg border border-card-border rounded-xl">
+                                    <div className="relative h-7 rounded-lg bg-card-bg shadow-sm flex items-center px-2.5 gap-2 focus-within:ring-1 focus-within:ring-primary-glow/60 transition-all min-w-0">
                                         <Search className="w-3.5 h-3.5 text-foreground/45 shrink-0 pointer-events-none" />
                                         <input
                                             type="text"
                                             value={searchQuery}
                                             onChange={(e) => setSearchQuery(e.target.value)}
                                             placeholder="Search tools..."
-                                            className="w-full h-full bg-transparent text-xs font-medium text-foreground placeholder:text-foreground/40 focus:outline-none"
+                                            className="w-full min-w-0 h-full bg-transparent text-xs font-medium text-foreground placeholder:text-foreground/40 focus:outline-none"
                                         />
                                     </div>
                                 </div>
