@@ -275,7 +275,7 @@ class SeoGeneratorService
             $sitemapMetrics[] = $shard;
         }
 
-        // 4. sitemap-tags.xml (auto-sharded)
+        // 4. Remove any legacy sitemap-tags*.xml files (internal /search?q=... URLs are disallowed & noindexed)
         $uniqueTagsMap = [];
         foreach ($publishedImages as $img) {
             foreach ((is_array($img->tags) ? $img->tags : []) as $rawTag) {
@@ -290,16 +290,10 @@ class SeoGeneratorService
         }
         $uniqueTags = array_values($uniqueTagsMap);
 
-        $tagsHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
-        $tagEntries = [];
-        foreach ($uniqueTags as $tag) {
-            $tagUrl = self::escapeXml("{$baseUrl}/search?q=" . rawurlencode($tag));
-            $tagEntries[] = "  <url>\n    <loc>{$tagUrl}</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>\n";
-        }
-        foreach (self::writeShardedSitemap($publicDir, 'sitemap-tags', $tagsHeader, $tagEntries) as $shard) {
-            $subSitemaps[] = $shard['file'];
-            $filesGenerated[] = '/' . $shard['file'];
-            $sitemapMetrics[] = $shard;
+        foreach (glob($publicDir . '/sitemap-tags*.xml') ?: [] as $legacyTagSitemap) {
+            if (is_file($legacyTagSitemap)) {
+                @unlink($legacyTagSitemap);
+            }
         }
 
         // 5. sitemap.xml (master index referencing all shards)
@@ -362,7 +356,6 @@ class SeoGeneratorService
                 "- [Master Sitemap Index]({$baseUrl}/sitemap.xml)",
                 "- [Collections Sitemap ({$collections->count()} packs)]({$baseUrl}/sitemap-collections.xml)",
                 "- [Images Sitemap ({$publishedImages->count()} PNGs)]({$baseUrl}/sitemap-images.xml)",
-                "- [Tags Sitemap (" . count($uniqueTags) . " tags)]({$baseUrl}/sitemap-tags.xml)",
             ];
             if (!empty($topCollections)) {
                 $llms = array_merge($llms, ['', '## Curated Collections'], $topCollections);
