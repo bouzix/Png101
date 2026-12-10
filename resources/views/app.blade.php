@@ -8,6 +8,7 @@
         $seo = $page['props']['seo'] ?? [];
         $websiteInfo = $page['props']['websiteInfo'] ?? [];
         $codeInjection = $page['props']['codeInjection'] ?? [];
+        $isInternalRoute = request()->is('admin*', 'team*');
         $siteTitle = $websiteInfo['websiteName'] ?? 'Png101';
         $pageTitle = $seo['title'] ?? $siteTitle;
         $pageDesc = $seo['description'] ?? ($websiteInfo['tagline'] ?? 'Discover and download free, high-resolution transparent PNG images.');
@@ -69,7 +70,7 @@
         })();
     </script>
 
-    @if(($websiteInfo['cookieConsentEnabled'] ?? true) && !request()->is('admin*'))
+    @if(($websiteInfo['cookieConsentEnabled'] ?? true) && !$isInternalRoute)
     <script>
         (function() {
             try {
@@ -91,14 +92,18 @@
     </script>
     @endif
 
-    {!! $codeInjection['headCode'] ?? '' !!}
+    @if(!$isInternalRoute)
+        {!! $codeInjection['headCode'] ?? '' !!}
+    @endif
 
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.jsx'])
     @inertiaHead
 </head>
 <body class="antialiased min-h-screen flex flex-col">
-    {!! $codeInjection['bodyCode'] ?? '' !!}
+    @if(!$isInternalRoute)
+        {!! $codeInjection['bodyCode'] ?? '' !!}
+    @endif
     @inertia
     @if(!request()->is('admin*', 'team*'))
     <noscript>
@@ -125,7 +130,9 @@
         </div>
     </noscript>
     @endif
-    {!! $codeInjection['footerCode'] ?? '' !!}
+    @if(!$isInternalRoute)
+        {!! $codeInjection['footerCode'] ?? '' !!}
+    @endif
 </body>
 </html>
 
