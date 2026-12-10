@@ -32,6 +32,8 @@
     <title inertia>{{ $pageTitle }}</title>
     @if(request()->is('admin*', 'team*'))
         <meta name="robots" content="noindex, nofollow" />
+    @elseif(request()->is('search*'))
+        <meta name="robots" content="noindex, follow" />
     @endif
     <meta name="description" content="{{ $pageDesc }}" />
     <meta property="og:type" content="website" />
@@ -98,6 +100,31 @@
 <body class="antialiased min-h-screen flex flex-col">
     {!! $codeInjection['bodyCode'] ?? '' !!}
     @inertia
+    @if(!request()->is('admin*', 'team*'))
+    <noscript>
+        <div style="max-width:960px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;line-height:1.6;">
+            <h1>{{ $pageTitle }}</h1>
+            <p>{{ $pageDesc }}</p>
+            @if(!empty($page['props']['image']['description']))
+                <p>{{ $page['props']['image']['description'] }}</p>
+            @endif
+            @if(!empty($page['props']['image']['path']))
+                <img src="{{ url($page['props']['image']['path']) }}" alt="{{ $page['props']['image']['altText'] ?? $pageTitle }}" style="max-width:100%;height:auto;" />
+            @endif
+            <nav aria-label="Site links" style="margin-top:1.5rem;">
+                <a href="{{ url('/') }}">Home</a> &middot;
+                <a href="{{ url('/latest') }}">Latest PNGs</a> &middot;
+                <a href="{{ url('/collections') }}">Collections</a> &middot;
+                <a href="{{ url('/tags') }}">Tags</a> &middot;
+                <a href="{{ url('/about-us') }}">About Us</a> &middot;
+                <a href="{{ url('/contact-us') }}">Contact</a> &middot;
+                <a href="{{ url('/privacy-policy') }}">Privacy Policy</a> &middot;
+                <a href="{{ url('/terms-of-service') }}">Terms of Service</a> &middot;
+                <a href="{{ url('/dmca-policy') }}">DMCA Policy</a>
+            </nav>
+        </div>
+    </noscript>
+    @endif
     {!! $codeInjection['footerCode'] ?? '' !!}
 </body>
 </html>

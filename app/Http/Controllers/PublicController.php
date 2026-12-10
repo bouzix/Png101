@@ -228,10 +228,24 @@ class PublicController extends Controller
             }
         }
 
+        // Only include substantial topics (>= 5 images) and cap at top 500 to prevent thin/doorway bloat
+        $minTagCount = 5;
         $allUniqueTags = [];
         foreach ($tagCounts as $tag => $count) {
-            $allUniqueTags[] = ['tag' => $tag, 'count' => $count];
+            if ($count >= $minTagCount) {
+                $allUniqueTags[] = ['tag' => $tag, 'count' => $count];
+            }
         }
+        // Fallback if catalog is still small: include tags with >= 2 images
+        if (empty($allUniqueTags)) {
+            foreach ($tagCounts as $tag => $count) {
+                if ($count >= 2) {
+                    $allUniqueTags[] = ['tag' => $tag, 'count' => $count];
+                }
+            }
+        }
+        usort($allUniqueTags, fn($a, $b) => $b['count'] <=> $a['count']);
+        $allUniqueTags = array_slice($allUniqueTags, 0, 500);
         usort($allUniqueTags, fn($a, $b) => strcmp($a['tag'], $b['tag']));
 
         $groupedTags = [];

@@ -1513,7 +1513,7 @@ class ConverterToolsService
             'toolsActive' => $anyGroupEnabled,
             'showInPublicNav' => $anyGroupEnabled && !empty($settings['showInPublicNav']),
             'enableCatalogHandoff' => $anyGroupEnabled && !empty($settings['enableCatalogHandoff']),
-            'footerTools' => $anyGroupEnabled ? self::getFooterTools(5) : [],
+            'footerTools' => $anyGroupEnabled ? self::getFooterTools(6) : [],
             'megaMenuGenres' => ($anyGroupEnabled && !empty($settings['showInPublicNav'])) ? self::getMegaMenuGenres() : [],
         ];
     }
@@ -1612,8 +1612,26 @@ class ConverterToolsService
 
         $selectedSlugs = array_slice($popularSlugs, 0, $limit);
         if (count($selectedSlugs) < $limit) {
+            $priorityFallback = [
+                'png-to-jpg',
+                'jpg-to-png',
+                'png-to-webp',
+                'webp-to-png',
+                'image-resizer',
+                'image-compressor',
+                'background-remover',
+                'svg-to-png',
+                'heic-to-png',
+                'ico-to-png',
+            ];
             $remainingSlugs = array_values(array_diff(array_keys($enabled), $selectedSlugs));
-            shuffle($remainingSlugs);
+            usort($remainingSlugs, function ($a, $b) use ($priorityFallback) {
+                $ia = array_search($a, $priorityFallback, true);
+                $ib = array_search($b, $priorityFallback, true);
+                $pa = $ia === false ? 999 : $ia;
+                $pb = $ib === false ? 999 : $ib;
+                return $pa <=> $pb;
+            });
             foreach ($remainingSlugs as $slug) {
                 $selectedSlugs[] = $slug;
                 if (count($selectedSlugs) >= $limit) {
@@ -1626,6 +1644,7 @@ class ConverterToolsService
             'slug' => $slug,
             'shortTitle' => $enabled[$slug]['shortTitle'] ?? $enabled[$slug]['title'],
             'title' => $enabled[$slug]['title'],
+            'description' => $enabled[$slug]['subtitle'] ?? $enabled[$slug]['description'] ?? '',
             'href' => $enabled[$slug]['url'] ?? self::getToolUrl($slug, $enabled[$slug]['category'] ?? null),
         ], $selectedSlugs);
     }

@@ -154,6 +154,7 @@ export default function Latest({ websiteInfo = {} }) {
                                             className="block h-full min-h-0"
                                         >
                                             <ImageCard
+                                                image={img}
                                                 src={img.thumbPath || img.path}
                                                 luminance={img.luminance}
                                                 contrastBgDark={img.contrastBgDark}

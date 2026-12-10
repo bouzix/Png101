@@ -121,6 +121,7 @@ export default function CollectionShow({
                                             className="group block h-full min-h-0"
                                         >
                                             <ImageCard
+                                                image={img}
                                                 src={img.thumbPath || img.path}
                                                 luminance={img.luminance}
                                                 contrastBgDark={img.contrastBgDark}

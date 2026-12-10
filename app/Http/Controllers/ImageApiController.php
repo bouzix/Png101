@@ -22,15 +22,15 @@ class ImageApiController extends Controller
     public function homepage()
     {
         try {
-            $cacheKey = 'homepage_weekly_popular_v1';
+            $cacheKey = 'homepage_weekly_popular_v2';
             $cacheTtlSeconds = 24 * 60 * 60;
-            $popularLimit = 14;
-            $latestLimit = 28;
+            $popularLimit = 21;
+            $latestLimit = 49;
 
             $latestImages = Image::where('status', 'published')
                 ->orderByDesc('createdAt')
                 ->limit($latestLimit)
-                ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
             $totalPublishedCount = Image::where('status', 'published')->count();
             $targetPopularCount = min($popularLimit, $totalPublishedCount);
@@ -45,7 +45,7 @@ class ImageApiController extends Controller
                     if ($ageSeconds < $cacheTtlSeconds) {
                         $cachedRecords = Image::whereIn('id', $parsed['imageIds'])
                             ->where('status', 'published')
-                            ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
+                            ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
                             ->keyBy('id');
 
                         $ordered = [];
@@ -158,7 +158,7 @@ class ImageApiController extends Controller
                 $pageSize = $limit ?: 30;
                 if ($qParam !== '') {
                     $allMatching = $query->orderByDesc('createdAt')
-                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'aiHints', 'altText', 'description', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                        ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'aiHints', 'altText', 'description', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
                     $filtered = \App\Services\SearchService::filterAndRank($allMatching, $qParam);
 
@@ -179,7 +179,7 @@ class ImageApiController extends Controller
                 }
 
                 $total = (clone $query)->count();
-                $columns = ['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight'];
+                $columns = ['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight'];
                 if ($status === 'draft' || $request->boolean('withMeta')) {
                     $query->with(['categories.category']);
                     $columns = array_merge($columns, ['tags', 'aiHints', 'altText', 'description']);
@@ -456,6 +456,11 @@ class ImageApiController extends Controller
 
         if ($request->has('tags')) {
             $image->tags = $request->input('tags');
+        }
+        if ($request->has('shortTitle')) {
+            $rawShort = $request->input('shortTitle');
+            $trimmedShort = is_string($rawShort) ? trim($rawShort) : '';
+            $image->shortTitle = $trimmedShort !== '' ? mb_substr($trimmedShort, 0, 160) : null;
         }
         if ($request->has('aiHints')) {
             $rawHints = $request->input('aiHints');
@@ -1058,6 +1063,9 @@ class ImageApiController extends Controller
         $data = $result['data'] ?? [];
         if (is_string($data['title'] ?? null) && trim($data['title']) !== '') {
             $image->name = trim($data['title']);
+        }
+        if (is_string($data['shortTitle'] ?? null) && trim($data['shortTitle']) !== '') {
+            $image->shortTitle = mb_substr(trim($data['shortTitle']), 0, 160);
         }
         if (is_string($data['altText'] ?? null) && trim($data['altText']) !== '') {
             $image->altText = trim($data['altText']);

@@ -168,6 +168,7 @@ export default function Dashboard() {
         file: null,
         preview: img.thumbPath || img.path,
         name: img.name,
+        shortTitle: img.shortTitle || '',
         tags: img.tags || [],
         aiHints: Array.isArray(img.aiHints) ? img.aiHints : [],
         altText: img.altText || '',

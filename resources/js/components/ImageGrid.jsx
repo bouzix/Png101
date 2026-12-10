@@ -9,12 +9,13 @@ import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGr
 const ImageGrid = () => {
     const isDesktopXl = useIsDesktopXl();
     const cols = useGridColumns();
-    const popularLimit = isDesktopXl ? 14 : 12;
-    const latestLimit = isDesktopXl ? 28 : 24;
+    const popularLimit = isDesktopXl ? 21 : 18;
+    const latestLimit = isDesktopXl ? 49 : 42;
     const popularMaxRows = Math.max(1, Math.round(popularLimit / cols));
     const latestMaxRows = Math.max(1, Math.round(latestLimit / cols));
     const [popularImages, setPopularImages] = useState([]);
     const [latestImages, setLatestImages] = useState([]);
+    const [totalPublishedCount, setTotalPublishedCount] = useState(0);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -23,6 +24,7 @@ const ImageGrid = () => {
             .then((data) => {
                 setPopularImages(Array.isArray(data.popularImages) ? data.popularImages : []);
                 setLatestImages(Array.isArray(data.latestImages) ? data.latestImages : []);
+                setTotalPublishedCount(Number(data.totalPublishedCount) || 0);
                 setLoading(false);
             })
             .catch((err) => {
@@ -69,6 +71,7 @@ const ImageGrid = () => {
                                     className="block h-full min-h-0"
                                 >
                                     <ImageCard
+                                        image={img}
                                         src={img.thumbPath || img.path}
                                         luminance={img.luminance}
                                         contrastBgDark={img.contrastBgDark}
@@ -89,6 +92,20 @@ const ImageGrid = () => {
 
             {/* Trending Collections Section (Last 7 Days) */}
             <TrendingCollections />
+
+            {/* Centered Curated Collection Intro */}
+            <section className="max-w-3xl mx-auto text-center py-4 space-y-3">
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">
+                    Explore our curated collection of{' '}
+                    <span className="text-primary-glow">
+                        {totalPublishedCount > 0 ? totalPublishedCount.toLocaleString() : 'thousands of'}
+                    </span>{' '}
+                    free transparent PNG images
+                </h1>
+                <p className="text-sm sm:text-base text-foreground/65 leading-relaxed">
+                    Png101 is a growing library of high-resolution transparent PNG graphics that you can download for free and use in your personal, non-commercial, or educational projects. Explore our collections and latest uploads below to discover crisp background-free clipart, icons, and hand-picked cutout images.
+                </p>
+            </section>
 
             {/* Section 2: Latest Uploaded Images (Max 30 + "More" button) */}
             <section>
@@ -133,6 +150,7 @@ const ImageGrid = () => {
                                     className="block h-full min-h-0"
                                 >
                                     <ImageCard
+                                        image={img}
                                         src={img.thumbPath || img.path}
                                         luminance={img.luminance}
                                         contrastBgDark={img.contrastBgDark}

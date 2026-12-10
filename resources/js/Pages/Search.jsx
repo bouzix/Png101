@@ -170,6 +170,7 @@ export default function Search({
                                             className="block h-full min-h-0"
                                         >
                                             <ImageCard
+                                                image={image}
                                                 src={image.thumbPath || image.path}
                                                 luminance={image.luminance}
                                                 contrastBgDark={image.contrastBgDark}

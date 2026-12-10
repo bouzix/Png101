@@ -1475,6 +1475,47 @@ export default function ImageDetail({
                     </div>
                 </div>
 
+                {/* Editorial Description & Format Usage Guide */}
+                <section className="mt-10 bg-card-bg border border-card-border rounded-2xl p-5 sm:p-6 space-y-5">
+                    <div className="space-y-2">
+                        <h2 className="text-base sm:text-lg font-bold text-foreground">
+                            About {imageTitle}
+                        </h2>
+                        <p className="text-sm text-foreground/75 leading-relaxed">
+                            {image?.description && image.description.trim()
+                                ? image.description.trim()
+                                : `Download ${imageTitle} as a clean, high-resolution transparent PNG (${originalWidth} × ${originalHeight} px) ready for presentations, web graphics, social media posts, thumbnails, and print layouts without manual background removal.`}
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-card-border text-xs text-foreground/70 leading-relaxed">
+                        <div className="space-y-1">
+                            <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
+                                Transparent PNG &amp; WebP
+                            </h3>
+                            <p>
+                                Download in lossless <strong>PNG</strong> for crisp edges and full alpha transparency in Photoshop, Figma, Canva, or PowerPoint, or choose <strong>WebP</strong> for smaller file sizes on websites.
+                            </p>
+                        </div>
+                        <div className="space-y-1">
+                            <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
+                                Live Background &amp; JPG Export
+                            </h3>
+                            <p>
+                                Use the <strong>Test Background</strong> switcher above to preview how this cutout looks on light, dark, solid, or gradient backdrops — then export directly as a flattened <strong>JPG</strong> with custom padding.
+                            </p>
+                        </div>
+                        <div className="space-y-1">
+                            <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
+                                Custom Dimensions &amp; Licensing
+                            </h3>
+                            <p>
+                                Resize to any exact pixel width or height before downloading while locking aspect ratio. Assets on {siteName} are provided free for personal and educational projects.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
                 {/* Related Images */}
                 <RelatedImages images={relatedImages} currentId={image.id} totalCount={totalRelatedImages} />
             </main>

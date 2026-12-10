@@ -303,6 +303,7 @@ The content is for a PNG image site, so focus on visual elements, transparency, 
 Required Output Format (JSON):
 {
   "title": "A catchy, descriptive, and SEO-friendly title",
+  "shortTitle": "Very short, clean 2-4 word card title ending with PNG (e.g. if title is 'Official TikTok Logo PNG Transparent - Social Media App Icon Download', shortTitle must be 'TikTok Logo PNG')",
   "altText": "Concise description for accessibility (similar to title)",
   "description": "Short, engaging description of the image content",
   "tags": ["tag1", "tag2", ... 20-30 tags]

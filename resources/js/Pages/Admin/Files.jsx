@@ -284,6 +284,7 @@ export default function AdminFiles() {
         filename: img.name || img.filename,
         path: img.path || img.thumbPath,
         tags: img.tags,
+        shortTitle: img.shortTitle || '',
         altText: img.altText,
         description: img.description,
         categoryIds: img.categories?.map((c) => c.categoryId),

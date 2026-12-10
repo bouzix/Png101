@@ -33,7 +33,7 @@ export default function Footer({ info = {}, currentUrl = '', showConverters = fa
                 { name: 'Home', href: '/' },
                 { name: 'Latest Uploads', href: '/latest' },
                 { name: 'Collections', href: '/collections' },
-                { name: 'Tags (A–Z)', href: '/tags', accent: true },
+                { name: 'Tags (A–Z)', href: '/tags' },
                 ...(showConvertersInNav ? [{ name: 'Image Converters', href: '/tools/convert' }] : []),
                 ...(showEditorInFooter ? [{ name: editorNavLabel, href: '/image-editor', badge: true }] : []),
             ],
@@ -48,7 +48,7 @@ export default function Footer({ info = {}, currentUrl = '', showConverters = fa
                               name: tool.shortTitle || tool.title,
                               href: tool.href,
                           })),
-                          { name: 'All Tools →', href: '/tools', accent: true },
+                          { name: 'All Tools →', href: '/tools' },
                       ],
                   },
               ]

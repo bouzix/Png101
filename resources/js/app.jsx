@@ -257,9 +257,10 @@ createInertiaApp({
                 currentComponent === 'ImageEditor' ||
                 currentUrl.startsWith('/image-editor') ||
                 (typeof window !== 'undefined' && window.location.pathname.startsWith('/image-editor'));
+            const isAdminRoute =
+                currentUrl.startsWith('/admin') || currentUrl.startsWith('/team');
             const isPublicFrontend =
-                !currentUrl.startsWith('/admin') &&
-                !currentUrl.startsWith('/team') &&
+                !isAdminRoute &&
                 !isEditorRoute &&
                 currentUrl !== '/maintenance';
 
@@ -285,8 +286,8 @@ createInertiaApp({
                                 {isPublicFrontend && (
                                     <CookieConsentBanner enabled={websiteInfo?.cookieConsentEnabled !== false} />
                                 )}
-                                <GlobalBulkEditSidebar />
-                                <FloatingUploadTracker />
+                                {isAdminRoute && <GlobalBulkEditSidebar />}
+                                {isAdminRoute && <FloatingUploadTracker />}
                                 {!isEditorRoute && <SmartToaster />}
                             </div>
                         </BulkEditProvider>

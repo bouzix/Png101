@@ -103,6 +103,7 @@ function normalizeImageItem(img) {
         id: img.id,
         name: img.filename ?? img.name ?? '',
         tags: Array.isArray(img.tags) ? img.tags : [],
+        shortTitle: img.shortTitle || '',
         altText: img.altText || '',
         description: img.description || '',
         preview: img.path || img.preview || img.thumbPath || '',
@@ -1290,6 +1291,7 @@ export function GlobalBulkEditSidebar() {
                             aiGenerated: true,
                             aiHints: effectiveHints,
                             name: metadata.title || item.name,
+                            shortTitle: metadata.shortTitle || item.shortTitle,
                             altText: metadata.altText || item.altText,
                             description: metadata.description || item.description,
                             tags:
@@ -1513,6 +1515,7 @@ export function GlobalBulkEditSidebar() {
             id: data.id,
             name: data.name,
             tags: data.tags,
+            shortTitle: data.shortTitle ?? '',
             altText: data.altText || undefined,
             description: data.description || undefined,
             contrastBgDark: data.contrastBgDark,
@@ -3277,6 +3280,18 @@ export function GlobalBulkEditSidebar() {
                                                         onChange={(e) => handleInputChange(data.id, 'name', e.target.value)}
                                                         className="w-full bg-card-bg border border-card-border text-foreground px-3 py-2 rounded-lg focus:outline-none focus:border-primary-glow focus:ring-1 focus:ring-primary-glow/50 transition-all text-sm font-medium"
                                                         placeholder="Image title"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-xs font-bold text-foreground/60 uppercase tracking-wider mb-1.5">
+                                                        Short Title <span className="font-normal normal-case text-foreground/40">(Card label)</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={data.shortTitle || ''}
+                                                        onChange={(e) => handleInputChange(data.id, 'shortTitle', e.target.value)}
+                                                        className="w-full bg-card-bg border border-card-border text-foreground px-3 py-2 rounded-lg focus:outline-none focus:border-primary-glow focus:ring-1 focus:ring-primary-glow/50 transition-all text-sm"
+                                                        placeholder="Short 1-line card title (e.g. Red Sports Car PNG)"
                                                     />
                                                 </div>
                                                 <div>

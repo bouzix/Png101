@@ -20,7 +20,7 @@ class Image extends Model
     const DELETED_AT = 'deletedAt';
 
     protected $fillable = [
-        'id', 'filename', 'path', 'previewPath', 'thumbPath', 'name', 'description',
+        'id', 'filename', 'path', 'previewPath', 'thumbPath', 'name', 'shortTitle', 'description',
         'altText', 'tags', 'aiHints', 'status', 'width', 'height', 'size', 'mimeType',
         'luminance', 'contrastBgDark', 'contrastBgLight', 'deletedAt',
     ];
