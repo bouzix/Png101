@@ -116,11 +116,11 @@
                 <a href="{{ url('/latest') }}">Latest PNGs</a> &middot;
                 <a href="{{ url('/collections') }}">Collections</a> &middot;
                 <a href="{{ url('/tags') }}">Tags</a> &middot;
-                <a href="{{ url('/about-us') }}">About Us</a> &middot;
-                <a href="{{ url('/contact-us') }}">Contact</a> &middot;
-                <a href="{{ url('/privacy-policy') }}">Privacy Policy</a> &middot;
-                <a href="{{ url('/terms-of-service') }}">Terms of Service</a> &middot;
-                <a href="{{ url('/dmca-policy') }}">DMCA Policy</a>
+                <a href="{{ url('/about') }}">About Us</a> &middot;
+                <a href="{{ url('/contact') }}">Contact</a> &middot;
+                <a href="{{ url('/privacy') }}">Privacy Policy</a> &middot;
+                <a href="{{ url('/terms') }}">Terms of Service</a> &middot;
+                <a href="{{ url('/dmca') }}">DMCA Policy</a>
             </nav>
         </div>
     </noscript>

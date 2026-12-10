@@ -57,11 +57,11 @@ export default function Footer({ info = {}, currentUrl = '', showConverters = fa
             id: 'company',
             title: 'Company & Legal',
             links: [
-                { name: 'About Us', href: '/about-us' },
-                { name: 'Contact Us', href: '/contact-us' },
-                { name: 'Terms of Service', href: '/terms-of-service' },
-                { name: 'Privacy Policy', href: '/privacy-policy' },
-                { name: 'DMCA Policy', href: '/dmca-policy' },
+                { name: 'About Us', href: '/about' },
+                { name: 'Contact Us', href: '/contact' },
+                { name: 'Terms of Service', href: '/terms' },
+                { name: 'Privacy Policy', href: '/privacy' },
+                { name: 'DMCA Policy', href: '/dmca' },
             ],
         },
     ];
@@ -253,15 +253,15 @@ export default function Footer({ info = {}, currentUrl = '', showConverters = fa
                         &copy; {currentYear} {info.companyName || siteName}. All rights reserved.
                     </p>
                     <div className="hidden sm:flex items-center gap-3 md:pr-12">
-                        <Link href="/privacy-policy" className="hover:text-primary-glow transition-colors">
+                        <Link href="/privacy" className="hover:text-primary-glow transition-colors">
                             Privacy
                         </Link>
                         <span aria-hidden="true" className="text-foreground/25">·</span>
-                        <Link href="/terms-of-service" className="hover:text-primary-glow transition-colors">
+                        <Link href="/terms" className="hover:text-primary-glow transition-colors">
                             Terms
                         </Link>
                         <span aria-hidden="true" className="text-foreground/25">·</span>
-                        <Link href="/dmca-policy" className="hover:text-primary-glow transition-colors">
+                        <Link href="/dmca" className="hover:text-primary-glow transition-colors">
                             DMCA
                         </Link>
                     </div>

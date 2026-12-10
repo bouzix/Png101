@@ -43,11 +43,16 @@ Route::get('/editor-fonts.css', [EditorController::class, 'fontCss'])->name('edi
 Route::get('/editor-fonts/file/{filename}', [EditorController::class, 'serveFontFile'])->name('editor.fonts.file');
 
 // Legal & Info pages
-Route::get('/about-us', [PublicController::class, 'about'])->name('about');
-Route::get('/contact-us', [PublicController::class, 'contact'])->name('contact');
-Route::get('/terms-of-service', [PublicController::class, 'terms'])->name('terms');
-Route::get('/privacy-policy', [PublicController::class, 'privacy'])->name('privacy');
-Route::get('/dmca-policy', [PublicController::class, 'dmca'])->name('dmca');
+Route::get('/about', [PublicController::class, 'about'])->name('about');
+Route::get('/contact', [PublicController::class, 'contact'])->name('contact');
+Route::get('/terms', [PublicController::class, 'terms'])->name('terms');
+Route::get('/privacy', [PublicController::class, 'privacy'])->name('privacy');
+Route::get('/dmca', [PublicController::class, 'dmca'])->name('dmca');
+Route::permanentRedirect('/about-us', '/about');
+Route::permanentRedirect('/contact-us', '/contact');
+Route::permanentRedirect('/terms-of-service', '/terms');
+Route::permanentRedirect('/privacy-policy', '/privacy');
+Route::permanentRedirect('/dmca-policy', '/dmca');
 
 // Maintenance & Error pages
 Route::get('/maintenance', [PublicController::class, 'maintenance'])->name('maintenance');

@@ -60,7 +60,7 @@ class ErrorPagesService
                 'primaryButtonText' => 'Refresh Page',
                 'primaryButtonLink' => '#reload',
                 'secondaryButtonText' => 'Contact Support',
-                'secondaryButtonLink' => '/contact-us',
+                'secondaryButtonLink' => '/contact',
                 'estimatedEndTime' => '',
             ],
         ];

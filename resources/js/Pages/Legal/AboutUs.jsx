@@ -140,7 +140,7 @@ export default function AboutUs({ websiteInfo = {}, legalContent = null }) {
                     </div>
                     <div className="flex items-center justify-center gap-2.5 sm:gap-4 shrink-0">
                         <Link
-                            href="/contact-us"
+                            href="/contact"
                             className="px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-base whitespace-nowrap bg-primary-glow text-white font-semibold rounded-xl hover:bg-blue-600 transition-colors shadow-lg shadow-primary-glow/20"
                         >
                             {content.ctaPrimaryText || 'Contact Us'}

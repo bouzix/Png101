@@ -63,7 +63,7 @@ class LegalPagesService
                 'supportTitle' => 'General Support & Inquiries',
                 'supportDescriptionHtml' => '<p>For questions, partnerships, or feedback about {{websiteName}}:</p>',
                 'dmcaTitle' => 'DMCA & Copyright Notices',
-                'dmcaDescriptionHtml' => '<p>For copyright or takedown requests (see our <a href="/dmca-policy">DMCA Policy</a>):</p>',
+                'dmcaDescriptionHtml' => '<p>For copyright or takedown requests (see our <a href="/dmca">DMCA Policy</a>):</p>',
                 'orgTitle' => 'Organization Info',
                 'orgNoteHtml' => '',
                 'formTitle' => 'Send Us a Message',
@@ -87,13 +87,13 @@ class LegalPagesService
                     ],
                     [
                         'id' => 'prohibited',
-                        'heading' => '3. Prohibited Conduct',
+                        'heading' => '3. Acceptable Use & Prohibited Conduct',
                         'bodyHtml' => '<p>When using {{websiteName}}, you agree not to:</p><ul><li>Redistribute, resell, sublicense, or bundle raw PNG files from {{websiteName}} on competing stock image websites or asset marketplaces.</li><li>Use automated scrapers, bots, crawlers, or bulk-harvesting tools to download assets in a manner that places excessive load on our servers.</li><li>Hotlink directly to image files hosted on {{websiteName}} servers from external websites.</li><li>Use any downloaded image in a defamatory, unlawful, deceptive, or infringing manner.</li></ul>',
                     ],
                     [
                         'id' => 'ip',
                         'heading' => '4. Intellectual Property Rights',
-                        'bodyHtml' => '<p>The compilation, layout, search technology, branding, and original content on {{websiteName}} are owned by <strong>{{companyName}}</strong>. If you believe any content hosted on {{websiteName}} infringes upon your copyright or intellectual property rights, please review our <a href="/dmca-policy">DMCA Policy</a> or email our copyright team at <a href="mailto:{{dmcaEmail}}">{{dmcaEmail}}</a>.</p>',
+                        'bodyHtml' => '<p>The compilation, layout, search technology, branding, and original content on {{websiteName}} are owned by <strong>{{companyName}}</strong>. If you believe any content hosted on {{websiteName}} infringes upon your copyright or intellectual property rights, please review our <a href="/dmca">DMCA Policy</a> or email our copyright team at <a href="mailto:{{dmcaEmail}}">{{dmcaEmail}}</a>.</p>',
                     ],
                     [
                         'id' => 'warranties',

@@ -112,35 +112,35 @@ const PAGE_TABS = [
     {
         key: 'aboutUs',
         label: 'About Us',
-        href: '/about-us',
+        href: '/about',
         icon: FileText,
         description: 'Mission story, 4 highlight cards, and CTA banner.',
     },
     {
         key: 'contactUs',
         label: 'Contact Us',
-        href: '/contact-us',
+        href: '/contact',
         icon: Mail,
         description: 'Support & DMCA cards, organization info, and form copy.',
     },
     {
         key: 'termsOfService',
         label: 'Terms of Service',
-        href: '/terms-of-service',
+        href: '/terms',
         icon: Scale,
         description: 'Header and numbered legal agreement sections.',
     },
     {
         key: 'privacyPolicy',
         label: 'Privacy Policy',
-        href: '/privacy-policy',
+        href: '/privacy',
         icon: ShieldCheck,
         description: 'Data collection, cookies, and privacy rights sections.',
     },
     {
         key: 'dmcaPolicy',
         label: 'DMCA Policy',
-        href: '/dmca-policy',
+        href: '/dmca',
         icon: ShieldAlert,
         description: 'Copyright compliance, takedown steps, and agent contact.',
     },
@@ -507,7 +507,7 @@ export default function LegalPagesSettingsPage({ initialConfig = {}, defaults = 
                                         Feature Cards ({(currentPage.highlights || []).length})
                                     </h2>
                                     <p className="hidden sm:block text-xs text-foreground/55">
-                                        Cards displayed in the 2-column feature grid on /about-us.
+                                        Cards displayed in the 2-column feature grid on /about.
                                     </p>
                                 </div>
                                 <button
