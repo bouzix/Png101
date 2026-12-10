@@ -322,6 +322,7 @@ class SeoGeneratorService
             $robots[] = 'Disallow: /admin';
             $robots[] = 'Disallow: /team';
             $robots[] = 'Disallow: /api/';
+            $robots[] = 'Disallow: /search';
         }
         if (!empty(trim($seoSettings['customRobotsRules'] ?? ''))) {
             $robots[] = '';
