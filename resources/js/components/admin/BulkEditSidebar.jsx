@@ -93,13 +93,44 @@ export function hasItemMetadata(item) {
     return hasTitle && hasTags;
 }
 
+function buildItemSnapshot(item) {
+    return {
+        name: String(item.name ?? ''),
+        shortTitle: String(item.shortTitle ?? ''),
+        tags: Array.isArray(item.tags) ? item.tags.map((t) => String(t)) : [],
+        altText: String(item.altText ?? ''),
+        description: String(item.description ?? ''),
+        contrastBgDark: item.contrastBgDark ?? null,
+        contrastBgLight: item.contrastBgLight ?? null,
+    };
+}
+
+function isItemDirty(item) {
+    if (!item) return false;
+    if (item.pendingReplaceFile) return true;
+    const snap = item._initialSnapshot;
+    if (!snap) return true;
+    if (String(item.name ?? '') !== snap.name) return true;
+    if (String(item.shortTitle ?? '') !== snap.shortTitle) return true;
+    if (String(item.altText ?? '') !== snap.altText) return true;
+    if (String(item.description ?? '') !== snap.description) return true;
+    if ((item.contrastBgDark ?? null) !== snap.contrastBgDark) return true;
+    if ((item.contrastBgLight ?? null) !== snap.contrastBgLight) return true;
+    const curTags = Array.isArray(item.tags) ? item.tags.map((t) => String(t)) : [];
+    if (curTags.length !== snap.tags.length) return true;
+    for (let i = 0; i < curTags.length; i++) {
+        if (curTags[i] !== snap.tags[i]) return true;
+    }
+    return false;
+}
+
 function normalizeImageItem(img) {
     const luminance = img.luminance || null;
     const hasExistingMeta =
         (Array.isArray(img.tags) && img.tags.length > 0) ||
         Boolean(img.altText && String(img.altText).trim()) ||
         Boolean(img.description && String(img.description).trim());
-    return {
+    const normalized = {
         id: img.id,
         name: img.filename ?? img.name ?? '',
         tags: Array.isArray(img.tags) ? img.tags : [],
@@ -120,6 +151,8 @@ function normalizeImageItem(img) {
                     window.location.pathname.includes('/admin/dashboard/files'))
         ),
     };
+    normalized._initialSnapshot = buildItemSnapshot(normalized);
+    return normalized;
 }
 
 let emptyDragCanvas = null;
@@ -1508,10 +1541,20 @@ export function GlobalBulkEditSidebar() {
 
     const activeApiKey = apiKeys.find((k) => k.isActive) || null;
 
+    const dirtyItems = formsData.filter(isItemDirty);
+    const dirtyCount = dirtyItems.length;
+
     const handleSaveAll = (publishReady = false) => {
         if (hasValidationErrors || isSaving) return;
 
-        const updates = formsData.map((data) => ({
+        // When saving changes (not publishing drafts), only send images that were actually modified
+        const itemsToSave = !publishReady && isEditingPublishedOnly ? dirtyItems : formsData;
+        if (itemsToSave.length === 0) {
+            toast.info('No changes to save.');
+            return;
+        }
+
+        const updates = itemsToSave.map((data) => ({
             id: data.id,
             name: data.name,
             tags: data.tags,
@@ -3474,14 +3517,16 @@ export function GlobalBulkEditSidebar() {
                         <button
                             type="button"
                             onClick={() => handleSaveAll(false)}
-                            disabled={hasValidationErrors || isSaving || formsData.length === 0}
+                            disabled={hasValidationErrors || isSaving || dirtyCount === 0}
                             className="w-full py-4 px-8 bg-primary-glow hover:bg-primary-glow/90 text-white font-bold rounded-xl transition-all shadow-lg shadow-blue-500/20 hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
                         >
                             {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
                             <span>
                                 {isSaving
                                     ? `SAVING CHANGES (${saveProgress.completed}/${saveProgress.total})...`
-                                    : `SAVE ALL CHANGES (${formsData.length})`}
+                                    : dirtyCount === 0
+                                        ? 'NO CHANGES TO SAVE'
+                                        : `SAVE CHANGES (${dirtyCount})`}
                             </span>
                         </button>
                     ) : (
