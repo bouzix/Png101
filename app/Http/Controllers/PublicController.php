@@ -96,7 +96,7 @@ class PublicController extends Controller
             '@type' => 'ImageObject',
             'contentUrl' => $absoluteContentUrl,
             'license' => 'https://creativecommons.org/licenses/by/4.0/',
-            'acquireLicensePage' => rtrim($info['websiteUrl'], '/') . '/terms-of-service',
+            'acquireLicensePage' => rtrim($info['websiteUrl'], '/') . '/terms',
             'creditText' => $siteName,
             'creator' => [
                 '@type' => 'Organization',
