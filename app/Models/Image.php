@@ -21,7 +21,7 @@ class Image extends Model
 
     protected $fillable = [
         'id', 'filename', 'path', 'previewPath', 'thumbPath', 'name', 'shortTitle', 'description',
-        'altText', 'tags', 'aiHints', 'status', 'width', 'height', 'size', 'mimeType',
+        'altText', 'tags', 'aiHints', 'status', 'publishedAt', 'width', 'height', 'size', 'mimeType',
         'luminance', 'contrastBgDark', 'contrastBgLight', 'deletedAt',
     ];
 
@@ -31,6 +31,7 @@ class Image extends Model
         'width' => 'integer',
         'height' => 'integer',
         'size' => 'integer',
+        'publishedAt' => 'datetime',
     ];
 
     public function categories()

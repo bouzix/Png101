@@ -28,9 +28,10 @@ class ImageApiController extends Controller
             $latestLimit = 49;
 
             $latestImages = Image::where('status', 'published')
+                ->orderByRaw('COALESCE(publishedAt, createdAt) DESC')
                 ->orderByDesc('createdAt')
                 ->limit($latestLimit)
-                ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'publishedAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
             $totalPublishedCount = Image::where('status', 'published')->count();
             $targetPopularCount = min($popularLimit, $totalPublishedCount);
@@ -154,11 +155,18 @@ class ImageApiController extends Controller
                 $query->whereHas('categories', fn($q) => $q->whereIn('categoryId', $catIds));
             }
 
+            $applyDefaultOrder = function ($q) use ($status) {
+                if ($status === 'published') {
+                    return $q->orderByRaw('COALESCE(publishedAt, createdAt) DESC')->orderByDesc('createdAt');
+                }
+                return $q->orderByDesc('createdAt');
+            };
+
             if ($paginated) {
                 $pageSize = $limit ?: 30;
                 if ($qParam !== '') {
-                    $allMatching = $query->orderByDesc('createdAt')
-                        ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'aiHints', 'altText', 'description', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+                    $allMatching = $applyDefaultOrder($query)
+                        ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'tags', 'aiHints', 'altText', 'description', 'createdAt', 'publishedAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
 
                     $filtered = \App\Services\SearchService::filterAndRank($allMatching, $qParam);
 
@@ -179,12 +187,12 @@ class ImageApiController extends Controller
                 }
 
                 $total = (clone $query)->count();
-                $columns = ['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'luminance', 'contrastBgDark', 'contrastBgLight'];
+                $columns = ['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'publishedAt', 'luminance', 'contrastBgDark', 'contrastBgLight'];
                 if ($status === 'draft' || $request->boolean('withMeta')) {
                     $query->with(['categories.category']);
                     $columns = array_merge($columns, ['tags', 'aiHints', 'altText', 'description']);
                 }
-                $images = $query->orderByDesc('createdAt')
+                $images = $applyDefaultOrder($query)
                     ->offset($offset)
                     ->limit($pageSize)
                     ->get($columns);
@@ -198,7 +206,7 @@ class ImageApiController extends Controller
                 ]);
             }
 
-            $query->with(['categories.category'])->orderByDesc('createdAt');
+            $applyDefaultOrder($query->with(['categories.category']));
             if ($limit !== null) {
                 $query->limit($limit);
             }
@@ -475,9 +483,12 @@ class ImageApiController extends Controller
         if ($request->has('status')) {
             $image->status = $request->input('status');
         }
-        // Clear draft AI hints automatically once the image is published
+        // Clear draft AI hints and record publish timestamp once the image is published
         if ($image->status === 'published') {
             $image->aiHints = null;
+            if (!$wasPublished || !$image->publishedAt) {
+                $image->publishedAt = now();
+            }
         }
         if ($request->has('altText')) {
             $image->altText = $request->input('altText');
