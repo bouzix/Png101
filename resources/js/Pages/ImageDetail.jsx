@@ -1490,35 +1490,17 @@ export default function ImageDetail({
                         <p className="text-sm text-foreground/75 leading-relaxed">
                             {image?.description && image.description.trim()
                                 ? image.description.trim()
-                                : `Download ${imageTitle} as a clean, high-resolution transparent PNG (${originalWidth} × ${originalHeight} px) ready for presentations, web graphics, social media posts, thumbnails, and print layouts without manual background removal.`}
+                                : `${imageTitle} (${originalWidth} × ${originalHeight} px) transparent PNG ready for personal and educational projects without manual background removal.`}
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-card-border text-xs text-foreground/70 leading-relaxed">
-                        <div className="space-y-1">
-                            <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
-                                Transparent PNG &amp; WebP
-                            </h3>
-                            <p>
-                                Download in lossless <strong>PNG</strong> for crisp edges and full alpha transparency in Photoshop, Figma, Canva, or PowerPoint, or choose <strong>WebP</strong> for smaller file sizes on websites.
-                            </p>
-                        </div>
-                        <div className="space-y-1">
-                            <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
-                                Live Background &amp; JPG Export
-                            </h3>
-                            <p>
-                                Use the <strong>Test Background</strong> switcher above to preview how this cutout looks on light, dark, solid, or gradient backdrops — then export directly as a flattened <strong>JPG</strong> with custom padding.
-                            </p>
-                        </div>
-                        <div className="space-y-1">
-                            <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">
-                                Custom Dimensions &amp; Licensing
-                            </h3>
-                            <p>
-                                Resize to any exact pixel width or height before downloading while locking aspect ratio. Assets on {siteName} are provided free for personal and educational non-commercial use only; all third-party logos, trademarks, and characters remain the property of their respective owners.
-                            </p>
-                        </div>
+                    <div className="pt-3 border-t border-card-border flex flex-wrap items-center justify-between gap-2 text-xs text-foreground/60 leading-relaxed">
+                        <span>
+                            Export as lossless <strong className="text-foreground/80">PNG</strong>, <strong className="text-foreground/80">WebP</strong>, or custom-background <strong className="text-foreground/80">JPG</strong> at any resized dimension.
+                        </span>
+                        <span>
+                            Personal &amp; educational use only; all third-party logos, trademarks, and characters belong to their respective owners.
+                        </span>
                     </div>
                 </section>
 

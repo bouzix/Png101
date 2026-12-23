@@ -21,6 +21,11 @@ class RelatedImagesService
         'white', 'black', 'red', 'blue', 'green', 'yellow', 'orange', 'purple',
         'silver', 'gold', 'dark', 'light', 'flat', '3d', 'modern', 'vintage',
         'classic', 'new', 'old', 'circle', 'round', 'square',
+        'anime', 'manga', 'cartoon', 'character', 'cute', 'cool', 'funny', 'sticker',
+        'mascot', 'silhouette', 'shape', 'style', 'digital', 'artwork', 'smiling',
+        'laughing', 'hair', 'face', 'head', 'person', 'human', 'animal', 'object',
+        'colorful', 'minimalist', 'simple', 'clean', 'abstract', 'decorative',
+        'pattern', 'element', 'asset', 'edit', 'fan', 'text', 'word', 'letter',
     ];
 
     private static function normalizeText(string $value): string
@@ -70,7 +75,7 @@ class RelatedImagesService
 
     public static function getRankedRelatedImages(string $imageId, int $limit = 10, int $offset = 0): array
     {
-        $rankedAll = Cache::remember("related_images_v2:{$imageId}", 1800, function () use ($imageId) {
+        $rankedAll = Cache::remember("related_images_v3:{$imageId}", 1800, function () use ($imageId) {
             return self::computeRankedRelatedImages($imageId);
         });
 
@@ -343,7 +348,13 @@ class RelatedImagesService
             return strcmp((string) $b['createdAt'], (string) $a['createdAt']);
         });
 
-        return array_slice($scored, 0, 120);
+        // Filter out weak/unrelated fallback matches so Related Images stay genuinely relevant
+        $strongMatches = array_values(array_filter($scored, fn($row) => $row['score'] >= 7.5));
+        $filtered = count($strongMatches) >= 4
+            ? $strongMatches
+            : array_values(array_filter($scored, fn($row) => $row['score'] >= 4.5));
+
+        return array_slice($filtered, 0, 120);
     }
 }
 

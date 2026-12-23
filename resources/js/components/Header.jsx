@@ -106,6 +106,9 @@ const Header = ({
                             </svg>
 
                             <input
+                                id="header-search-input"
+                                name="q"
+                                aria-label="Search PNG images"
                                 type="text"
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}

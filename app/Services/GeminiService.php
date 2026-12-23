@@ -334,7 +334,7 @@ PROMPT;
         'design', 'graphic', 'graphics', 'art', 'artwork', 'asset', 'illustration',
         'clipart', 'clip art', 'cutout', 'character cutout', 'image cutout',
         'high quality', 'high resolution', 'high res', 'hd', '4k', 'ultra hd',
-        'free', 'download', 'free download', 'free png', 'vector style',
+        'free', 'download', 'free download', 'free png', 'vector style', 'vector',
         'background', 'image', 'images', 'photo', 'picture', 'overlay',
         'web design', 'clean', 'professional', 'fan art asset', 'anime graphic', 'anime edit', 'anime png',
     ];

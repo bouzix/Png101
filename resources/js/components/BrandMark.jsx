@@ -23,6 +23,8 @@ export function BrandIcon({
                 <img
                     src={iconUrl}
                     alt={alt}
+                    width={36}
+                    height={36}
                     className="w-full h-full object-contain"
                 />
             </div>
@@ -81,6 +83,8 @@ export function BrandLogo({
                 <img
                     src={logoUrl}
                     alt={resolvedName}
+                    width={size === 'hero' ? 240 : 180}
+                    height={size === 'hero' ? 56 : 36}
                     className={`${imgClass} ${
                         size === 'header' || size === 'footer'
                             ? 'scale-100 group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform'

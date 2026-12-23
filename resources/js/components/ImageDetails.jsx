@@ -418,7 +418,7 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                                 'png', 'png image', 'digital art', 'digital asset', 'graphic design',
                                 'graphic design element', 'design element', 'clipart', 'cutout', 'character cutout',
                                 'high quality', 'high resolution', 'hd', 'free', 'download', 'free download',
-                                'vector style', 'background', 'image', 'overlay', 'web design', 'clean',
+                                'vector style', 'vector', 'graphic', 'graphics', 'design', 'background', 'image', 'overlay', 'web design', 'clean',
                                 'professional', 'fan art asset', 'anime graphic', 'anime edit', 'anime png',
                             ]);
                             const rawTags = Array.isArray(image.tags) ? image.tags : [];

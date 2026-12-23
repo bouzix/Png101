@@ -17,6 +17,9 @@ const SearchBar = ({ initialQuery = '' }) => {
       <div className="relative">
         <form onSubmit={handleSearch}>
           <input
+            id="hero-search-input"
+            name="q"
+            aria-label="Search PNG images"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

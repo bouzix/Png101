@@ -121,10 +121,7 @@
     <noscript>
         <div style="max-width:960px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;line-height:1.6;">
             <h1>{{ $pageTitle }}</h1>
-            <p>{{ $pageDesc }}</p>
-            @if(!empty($page['props']['image']['description']))
-                <p>{{ $page['props']['image']['description'] }}</p>
-            @endif
+            <p>{{ !empty($page['props']['image']['description']) ? $page['props']['image']['description'] : $pageDesc }}</p>
             @if(!empty($page['props']['image']['path']))
                 <img src="{{ url($page['props']['image']['path']) }}" alt="{{ $page['props']['image']['altText'] ?? $pageTitle }}" style="max-width:100%;height:auto;" />
             @endif

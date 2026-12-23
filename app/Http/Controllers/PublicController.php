@@ -140,6 +140,13 @@ class PublicController extends Controller
         };
         $termsUrl = rtrim((string) ($info['websiteUrl'] ?? ''), '/') . '/terms';
 
+        $contentPathOnDisk = !preg_match('/^https?:\/\//i', $rawContentUrl)
+            ? public_path(ltrim($rawContentUrl, '/'))
+            : null;
+        $actualContentBytes = ($contentPathOnDisk && is_file($contentPathOnDisk))
+            ? @filesize($contentPathOnDisk)
+            : ($rawContentUrl === ($image->path ?? '') ? $image->size : null);
+
         $jsonLd = [
             '@context' => 'https://schema.org',
             '@type' => 'ImageObject',
@@ -154,13 +161,13 @@ class PublicController extends Controller
             'height' => $image->height ? "{$image->height} px" : null,
             'encodingFormat' => $schemaMime,
             'fileFormat' => $schemaMime,
-            'contentSize' => $image->size ? round($image->size / 1024) . ' KB' : null,
+            'contentSize' => $actualContentBytes ? round($actualContentBytes / 1024) . ' KB' : null,
             'caption' => $image->altText ?: $imgName,
         ];
 
         $seoTitle = stripos($imgName, 'png') !== false
-            ? "{$imgName} - {$siteName}"
-            : "{$imgName} PNG - {$siteName}";
+            ? "{$imgName} | {$siteName}"
+            : "{$imgName} PNG | {$siteName}";
 
         return Inertia::render('ImageDetail', [
             'image' => $image,
