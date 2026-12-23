@@ -1,24 +1,37 @@
 import React, { useEffect, useState } from 'react';
 import ImageCard from './ImageCard';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { slugify } from '@/lib/utils';
 import TrendingCollections from './TrendingCollections';
 import { useIsDesktopXl } from '@/hooks/useIsDesktopXl';
 import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 
 const ImageGrid = () => {
+    const { props } = usePage();
+    const preloaded = props?.initialHomepageData;
+    const hasPreloaded = Boolean(
+        preloaded &&
+            (Array.isArray(preloaded.popularImages) || Array.isArray(preloaded.latestImages))
+    );
     const isDesktopXl = useIsDesktopXl();
     const cols = useGridColumns();
     const popularLimit = isDesktopXl ? 21 : 18;
     const latestLimit = isDesktopXl ? 49 : 42;
     const popularMaxRows = Math.max(1, Math.round(popularLimit / cols));
     const latestMaxRows = Math.max(1, Math.round(latestLimit / cols));
-    const [popularImages, setPopularImages] = useState([]);
-    const [latestImages, setLatestImages] = useState([]);
-    const [totalPublishedCount, setTotalPublishedCount] = useState(0);
-    const [loading, setLoading] = useState(true);
+    const [popularImages, setPopularImages] = useState(() =>
+        hasPreloaded && Array.isArray(preloaded.popularImages) ? preloaded.popularImages : []
+    );
+    const [latestImages, setLatestImages] = useState(() =>
+        hasPreloaded && Array.isArray(preloaded.latestImages) ? preloaded.latestImages : []
+    );
+    const [totalPublishedCount, setTotalPublishedCount] = useState(() =>
+        hasPreloaded ? Number(preloaded.totalPublishedCount) || 0 : 0
+    );
+    const [loading, setLoading] = useState(!hasPreloaded);
 
     useEffect(() => {
+        if (hasPreloaded) return;
         fetch('/api/images/homepage')
             .then((res) => res.json())
             .then((data) => {
@@ -31,7 +44,7 @@ const ImageGrid = () => {
                 console.error('Failed to load homepage images', err);
                 setLoading(false);
             });
-    }, []);
+    }, [hasPreloaded]);
 
     return (
         <div className="w-full px-6 sm:px-10 md:px-16 pb-24 space-y-20">

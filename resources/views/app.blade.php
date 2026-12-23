@@ -42,6 +42,9 @@
         <meta name="robots" content="noindex, nofollow" />
     @elseif(request()->is('search*'))
         <meta name="robots" content="noindex, follow" />
+    @elseif(!empty($seo['robots']))
+        <meta name="robots" content="{{ $seo['robots'] }}" />
+        <link rel="canonical" href="{{ $canonicalUrl }}" />
     @else
         <link rel="canonical" href="{{ $canonicalUrl }}" />
     @endif

@@ -178,6 +178,8 @@ Route::prefix('api')->group(function () {
         Route::post('/images/generate-meta', [ImageApiController::class, 'generateMeta'])->middleware('throttle:30,1');
         Route::get('/images/needs-metadata', [ImageApiController::class, 'needsMetadata']);
         Route::post('/images/batch-ai-process', [ImageApiController::class, 'batchAiProcess']);
+        Route::get('/images/black-review', [ImageApiController::class, 'blackReview']);
+        Route::post('/images/black-review/unpublish-all', [ImageApiController::class, 'unpublishBlackReview']);
         Route::patch('/images', [ImageApiController::class, 'update']);
         Route::patch('/images/update', [ImageApiController::class, 'update']);
         Route::delete('/images', [ImageApiController::class, 'destroy']);

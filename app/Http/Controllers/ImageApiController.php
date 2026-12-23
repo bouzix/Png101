@@ -19,111 +19,117 @@ use Illuminate\Support\Facades\DB;
 
 class ImageApiController extends Controller
 {
+    public static function getHomepageFeedData(): array
+    {
+        $cacheKey = 'homepage_weekly_popular_v2';
+        $cacheTtlSeconds = 24 * 60 * 60;
+        $popularLimit = 21;
+        $latestLimit = 49;
+
+        $latestImages = Image::where('status', 'published')
+            ->orderByRaw('COALESCE(publishedAt, createdAt) DESC')
+            ->orderByDesc('createdAt')
+            ->limit($latestLimit)
+            ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'publishedAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+
+        $totalPublishedCount = Image::where('status', 'published')->count();
+        $targetPopularCount = min($popularLimit, $totalPublishedCount);
+        $popularImages = [];
+        $needsRefresh = true;
+
+        $cacheSetting = Setting::find($cacheKey);
+        if ($cacheSetting && $cacheSetting->value) {
+            $parsed = json_decode($cacheSetting->value, true);
+            if (is_array($parsed) && !empty($parsed['updatedAt']) && !empty($parsed['imageIds'])) {
+                $ageSeconds = time() - (int) floor($parsed['updatedAt'] / 1000);
+                if ($ageSeconds < $cacheTtlSeconds) {
+                    $cachedRecords = Image::whereIn('id', $parsed['imageIds'])
+                        ->where('status', 'published')
+                        ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
+                        ->keyBy('id');
+
+                    $ordered = [];
+                    foreach ($parsed['imageIds'] as $id) {
+                        if ($cachedRecords->has($id)) {
+                            $ordered[] = $cachedRecords->get($id);
+                        }
+                    }
+
+                    if (count($ordered) === $targetPopularCount) {
+                        $popularImages = $ordered;
+                        $needsRefresh = false;
+                    }
+                }
+            }
+        }
+
+        if ($needsRefresh) {
+            $sevenDaysAgo = now()->subDays(7);
+            $topRows = DB::table('Download as d')
+                ->join('Image as i', 'd.imageId', '=', 'i.id')
+                ->whereNull('i.deletedAt')
+                ->where('d.createdAt', '>=', $sevenDaysAgo)
+                ->where('i.status', 'published')
+                ->select('d.imageId', DB::raw('COUNT(*) as dlCount'))
+                ->groupBy('d.imageId')
+                ->orderByDesc('dlCount')
+                ->limit($popularLimit)
+                ->get();
+
+            $topIds = $topRows->pluck('imageId')->all();
+            $topImages = !empty($topIds)
+                ? Image::whereIn('id', $topIds)->where('status', 'published')
+                    ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
+                    ->keyBy('id')
+                : collect();
+
+            $orderedTop = [];
+            foreach ($topIds as $id) {
+                if ($topImages->has($id)) {
+                    $orderedTop[] = $topImages->get($id);
+                }
+            }
+
+            $remaining = $popularLimit - count($orderedTop);
+            $filler = [];
+            if ($remaining > 0) {
+                $q = Image::where('status', 'published');
+                if (!empty($orderedTop)) {
+                    $q->whereNotIn('id', array_map(fn($img) => $img->id, $orderedTop));
+                }
+                $filler = $q->inRandomOrder()
+                    ->limit($remaining)
+                    ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
+                    ->all();
+            }
+
+            $popularImages = array_slice(array_merge($orderedTop, $filler), 0, $popularLimit);
+
+            Setting::updateOrCreate(
+                ['key' => $cacheKey],
+                [
+                    'value' => json_encode([
+                        'updatedAt' => (int) round(microtime(true) * 1000),
+                        'imageIds' => array_map(fn($img) => $img->id, $popularImages),
+                    ]),
+                ]
+            );
+        }
+
+        ImageProcessingService::attachWebpThumbnails($popularImages);
+        ImageProcessingService::attachWebpThumbnails($latestImages);
+
+        return [
+            'popularImages' => $popularImages,
+            'latestImages' => $latestImages,
+            'totalPublishedCount' => $totalPublishedCount,
+        ];
+    }
+
     public function homepage()
     {
         try {
-            $cacheKey = 'homepage_weekly_popular_v2';
-            $cacheTtlSeconds = 24 * 60 * 60;
-            $popularLimit = 21;
-            $latestLimit = 49;
-
-            $latestImages = Image::where('status', 'published')
-                ->orderByRaw('COALESCE(publishedAt, createdAt) DESC')
-                ->orderByDesc('createdAt')
-                ->limit($latestLimit)
-                ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'publishedAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
-
-            $totalPublishedCount = Image::where('status', 'published')->count();
-            $targetPopularCount = min($popularLimit, $totalPublishedCount);
-            $popularImages = [];
-            $needsRefresh = true;
-
-            $cacheSetting = Setting::find($cacheKey);
-            if ($cacheSetting && $cacheSetting->value) {
-                $parsed = json_decode($cacheSetting->value, true);
-                if (is_array($parsed) && !empty($parsed['updatedAt']) && !empty($parsed['imageIds'])) {
-                    $ageSeconds = time() - (int) floor($parsed['updatedAt'] / 1000);
-                    if ($ageSeconds < $cacheTtlSeconds) {
-                        $cachedRecords = Image::whereIn('id', $parsed['imageIds'])
-                            ->where('status', 'published')
-                            ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
-                            ->keyBy('id');
-
-                        $ordered = [];
-                        foreach ($parsed['imageIds'] as $id) {
-                            if ($cachedRecords->has($id)) {
-                                $ordered[] = $cachedRecords->get($id);
-                            }
-                        }
-
-                        if (count($ordered) === $targetPopularCount) {
-                            $popularImages = $ordered;
-                            $needsRefresh = false;
-                        }
-                    }
-                }
-            }
-
-            if ($needsRefresh) {
-                $sevenDaysAgo = now()->subDays(7);
-                $topRows = DB::table('Download as d')
-                    ->join('Image as i', 'd.imageId', '=', 'i.id')
-                    ->whereNull('i.deletedAt')
-                    ->where('d.createdAt', '>=', $sevenDaysAgo)
-                    ->where('i.status', 'published')
-                    ->select('d.imageId', DB::raw('COUNT(*) as dlCount'))
-                    ->groupBy('d.imageId')
-                    ->orderByDesc('dlCount')
-                    ->limit($popularLimit)
-                    ->get();
-
-                $topIds = $topRows->pluck('imageId')->all();
-                $topImages = !empty($topIds)
-                    ? Image::whereIn('id', $topIds)->where('status', 'published')
-                        ->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])
-                        ->keyBy('id')
-                    : collect();
-
-                $orderedTop = [];
-                foreach ($topIds as $id) {
-                    if ($topImages->has($id)) {
-                        $orderedTop[] = $topImages->get($id);
-                    }
-                }
-
-                $remaining = $popularLimit - count($orderedTop);
-                $filler = [];
-                if ($remaining > 0) {
-                    $q = Image::where('status', 'published');
-                    if (!empty($orderedTop)) {
-                        $q->whereNotIn('id', array_map(fn($img) => $img->id, $orderedTop));
-                    }
-                    $pool = $q->get(['id', 'name', 'filename', 'path', 'thumbPath', 'width', 'height', 'luminance', 'contrastBgDark', 'contrastBgLight'])->all();
-                    shuffle($pool);
-                    $filler = array_slice($pool, 0, $remaining);
-                }
-
-                $popularImages = array_slice(array_merge($orderedTop, $filler), 0, $popularLimit);
-
-                Setting::updateOrCreate(
-                    ['key' => $cacheKey],
-                    [
-                        'value' => json_encode([
-                            'updatedAt' => (int) round(microtime(true) * 1000),
-                            'imageIds' => array_map(fn($img) => $img->id, $popularImages),
-                        ]),
-                    ]
-                );
-            }
-
-            ImageProcessingService::attachWebpThumbnails($popularImages);
-            ImageProcessingService::attachWebpThumbnails($latestImages);
-
-            return response()->json([
-                'popularImages' => $popularImages,
-                'latestImages' => $latestImages,
-                'totalPublishedCount' => $totalPublishedCount,
-            ]);
+            return response()->json(self::getHomepageFeedData());
         } catch (\Throwable $e) {
             return response()->json([
                 'popularImages' => [],
@@ -1116,6 +1122,100 @@ class ImageApiController extends Controller
         }
 
         return redirect('/');
+    }
+
+    private static function blackReviewQuery()
+    {
+        $titlePatterns = [
+            'solid black',
+            'pure black',
+            'black background',
+            'black square',
+            'black rectangle',
+            'black line',
+            'matte black',
+            'pitch black',
+            'jet black',
+            'solid dark',
+            'blank black',
+            'flat black',
+        ];
+
+        $tagPatterns = [
+            'solid black',
+            'pure black',
+            'black background',
+            'black square',
+            'black rectangle',
+            'pitch black',
+            'matte black',
+        ];
+
+        return Image::query()->where(function ($q) use ($titlePatterns, $tagPatterns) {
+            foreach ($titlePatterns as $term) {
+                $q->orWhereRaw('LOWER(name) LIKE ?', ['%' . $term . '%'])
+                  ->orWhereRaw('LOWER(COALESCE(shortTitle, \'\')) LIKE ?', ['%' . $term . '%']);
+            }
+            foreach ($tagPatterns as $tagTerm) {
+                $q->orWhereRaw('LOWER(COALESCE(tags, \'\')) LIKE ?', ['%' . $tagTerm . '%']);
+            }
+        });
+    }
+
+    public function blackReview(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (!TeamService::hasAnyPermission($session, ['edit_images', 'upload_images'])) {
+            return response()->json(['success' => false, 'message' => 'Forbidden'], 403);
+        }
+
+        $query = self::blackReviewQuery();
+        $images = $query
+            ->with(['categories.category'])
+            ->orderByRaw("CASE WHEN status = 'published' THEN 0 ELSE 1 END ASC")
+            ->orderByDesc('createdAt')
+            ->get([
+                'id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height',
+                'tags', 'aiHints', 'altText', 'description', 'status', 'createdAt', 'publishedAt',
+                'luminance', 'contrastBgDark', 'contrastBgLight',
+            ]);
+
+        ImageProcessingService::attachWebpThumbnails($images);
+
+        $publishedCount = $images->where('status', 'published')->count();
+        $draftCount = $images->count() - $publishedCount;
+
+        return response()->json([
+            'images' => $images,
+            'total' => $images->count(),
+            'publishedCount' => $publishedCount,
+            'draftCount' => $draftCount,
+        ]);
+    }
+
+    public function unpublishBlackReview(Request $request)
+    {
+        $session = TeamService::getCurrentSession($request);
+        if (!TeamService::hasPermission($session, 'edit_images')) {
+            return response()->json(['success' => false, 'message' => 'Forbidden: Missing edit_images permission.'], 403);
+        }
+
+        $unpublishedCount = self::blackReviewQuery()
+            ->where('status', 'published')
+            ->update(['status' => 'draft']);
+
+        if ($unpublishedCount > 0) {
+            try {
+                SeoGeneratorService::generateAll('black-review-unpublish');
+            } catch (\Throwable $e) {
+                // Non-fatal
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'unpublishedCount' => $unpublishedCount,
+        ]);
     }
 }
 

@@ -11,13 +11,16 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { StatCard } from '@/components/ui/StatCard';
 import { filterAndRankImages } from '@/lib/searchMatch';
 import { toast } from 'sonner';
-import { CheckSquare, CheckCheck, Square, Trash2, Pencil, RotateCcw, AlertTriangle, FolderOpen, Image as ImageIcon, Search, X, Loader2 } from 'lucide-react';
+import { CheckSquare, CheckCheck, Square, Trash2, Pencil, RotateCcw, AlertTriangle, FolderOpen, Image as ImageIcon, Search, X, Loader2, EyeOff } from 'lucide-react';
 
 export default function AdminFiles() {
     const { auth } = usePage().props;
     const isSuperAdmin = auth?.role === 'super_admin';
-    const [viewMode, setViewMode] = useState('active'); // 'active' | 'trash'
+    const [viewMode, setViewMode] = useState('active'); // 'active' | 'review' | 'trash'
     const [images, setImages] = useState([]);
+    const [reviewImages, setReviewImages] = useState([]);
+    const [reviewPublishedCount, setReviewPublishedCount] = useState(0);
+    const [reviewDraftCount, setReviewDraftCount] = useState(0);
     const [trashedImages, setTrashedImages] = useState([]);
 
     useEffect(() => {
@@ -25,6 +28,9 @@ export default function AdminFiles() {
             const updated = e?.detail?.image;
             if (!updated?.id) return;
             setImages((prev) =>
+                prev.map((img) => (img.id === updated.id ? { ...img, ...updated } : img))
+            );
+            setReviewImages((prev) =>
                 prev.map((img) => (img.id === updated.id ? { ...img, ...updated } : img))
             );
         };
@@ -82,6 +88,8 @@ export default function AdminFiles() {
     );
     const [loading, setLoading] = useState(false);
     const [loadingImages, setLoadingImages] = useState(true);
+    const [loadingReview, setLoadingReview] = useState(true);
+    const [unpublishingReview, setUnpublishingReview] = useState(false);
     const [loadingTrash, setLoadingTrash] = useState(true);
     const [isBarSticky, setIsBarSticky] = useState(false);
     const stickyBarRef = useRef(null);
@@ -96,6 +104,7 @@ export default function AdminFiles() {
 
     useEffect(() => {
         fetchImages();
+        fetchBlackReview();
         if (isSuperAdmin) {
             fetchTrash();
         } else {
@@ -119,6 +128,9 @@ export default function AdminFiles() {
                 })
             );
             setSelectedIds([]);
+            // Re-sync Needs Review & Active lists so fixed/published items move out of review automatically
+            fetchBlackReview();
+            fetchImages();
         });
     }, [subscribeBulkEdit]);
 
@@ -141,6 +153,46 @@ export default function AdminFiles() {
             .finally(() => setLoadingImages(false));
     };
 
+    const fetchBlackReview = () => {
+        setLoadingReview(true);
+        fetch('/api/images/black-review')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data && Array.isArray(data.images)) {
+                    setReviewImages(data.images);
+                    setReviewPublishedCount(Number(data.publishedCount || 0));
+                    setReviewDraftCount(Number(data.draftCount || 0));
+                }
+            })
+            .catch(() => {})
+            .finally(() => setLoadingReview(false));
+    };
+
+    const handleUnpublishAllReview = async () => {
+        setUnpublishingReview(true);
+        try {
+            const res = await fetch('/api/images/black-review/unpublish-all', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+            });
+            const data = await res.json();
+            if (res.ok && data?.success) {
+                toast.success(
+                    `Unpublished ${data.unpublishedCount} flagged image(s). They remain in Needs Review as drafts until you fix and republish them.`
+                );
+                setSelectedIds([]);
+                fetchBlackReview();
+                fetchImages();
+            } else {
+                toast.error(data?.message || 'Failed to unpublish flagged images');
+            }
+        } catch {
+            toast.error('Network error while unpublishing flagged images');
+        } finally {
+            setUnpublishingReview(false);
+        }
+    };
+
     const fetchTrash = () => {
         if (!isSuperAdmin) {
             setLoadingTrash(false);
@@ -161,7 +213,12 @@ export default function AdminFiles() {
             .finally(() => setLoadingTrash(false));
     };
 
-    const currentDataset = viewMode === 'trash' ? trashedImages : images;
+    const currentDataset =
+        viewMode === 'trash'
+            ? trashedImages
+            : viewMode === 'review'
+            ? reviewImages
+            : images;
 
     const filteredImages = useMemo(() => {
         if (!search.trim()) return currentDataset;
@@ -287,11 +344,12 @@ export default function AdminFiles() {
         shortTitle: img.shortTitle || '',
         altText: img.altText,
         description: img.description,
+        aiHints: Array.isArray(img.aiHints) ? img.aiHints : [],
         categoryIds: img.categories?.map((c) => c.categoryId),
         luminance: img.luminance,
         contrastBgDark: img.contrastBgDark,
         contrastBgLight: img.contrastBgLight,
-        isPublished: true,
+        isPublished: img.status ? img.status === 'published' : viewMode === 'active',
     });
 
     const handleEdit = (id) => {
@@ -299,7 +357,8 @@ export default function AdminFiles() {
             toast.error('You do not have permission to edit images.');
             return;
         }
-        const img = images.find((item) => item.id === id);
+        const sourceList = viewMode === 'review' ? reviewImages : images;
+        const img = sourceList.find((item) => item.id === id);
         if (!img) return;
         if (!selectedIds.includes(img.id)) {
             lastSelectedIdRef.current = img.id;
@@ -314,19 +373,21 @@ export default function AdminFiles() {
             toast.error('You do not have permission to edit images.');
             return;
         }
-        const selected = images.filter((img) => selectedIds.includes(img.id));
+        const sourceList = viewMode === 'review' ? reviewImages : images;
+        const selected = sourceList.filter((img) => selectedIds.includes(img.id));
         if (selected.length === 0) return;
         openBulkEdit(selected.map(toBulkItemPayload));
     };
 
     const handleCardDragStart = (e, img) => {
-        if (viewMode !== 'active' || !canEdit) return;
+        if ((viewMode !== 'active' && viewMode !== 'review') || !canEdit) return;
         if (!selectedIds.includes(img.id)) {
             lastSelectedIdRef.current = img.id;
             lastSelectedActionRef.current = 'select';
             setSelectedIds((prev) => (prev.includes(img.id) ? prev : [...prev, img.id]));
         }
-        const selected = images.filter((item) => selectedIds.includes(item.id));
+        const sourceList = viewMode === 'review' ? reviewImages : images;
+        const selected = sourceList.filter((item) => selectedIds.includes(item.id));
         const itemsToDrag =
             selected.length > 0
                 ? selected.some((s) => s.id === img.id)
@@ -349,7 +410,8 @@ export default function AdminFiles() {
         if (selectedIds.length === 0) return;
 
         const idsToDelete = [...selectedIds];
-        const itemsById = new Map(images.map((img) => [img.id, img]));
+        const sourceList = viewMode === 'review' ? reviewImages : images;
+        const itemsById = new Map(sourceList.map((img) => [img.id, img]));
         const firstItem = itemsById.get(idsToDelete[0]);
         startDeleteBatch(
             idsToDelete.length,
@@ -396,9 +458,11 @@ export default function AdminFiles() {
             if (deletedIds.length > 0) {
                 const deletedSet = new Set(deletedIds);
                 setImages((prev) => prev.filter((img) => !deletedSet.has(img.id)));
+                setReviewImages((prev) => prev.filter((img) => !deletedSet.has(img.id)));
                 removeBulkEditItems(deletedIds);
                 setSelectedIds([]);
                 fetchTrash();
+                fetchBlackReview();
                 toast.success('Moved selected image(s) to Trash Bin');
             } else {
                 toast.error('Failed to delete images');
@@ -566,22 +630,31 @@ export default function AdminFiles() {
                         <h1 className="text-xl sm:text-2xl xl:text-3xl font-bold text-foreground flex items-center gap-2.5 sm:gap-3">
                             {viewMode === 'trash' ? (
                                 <Trash2 className="w-6 h-6 sm:w-7 sm:h-7 text-rose-400 shrink-0" />
+                            ) : viewMode === 'review' ? (
+                                <AlertTriangle className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400 shrink-0" />
                             ) : (
                                 <FolderOpen className="w-6 h-6 sm:w-7 sm:h-7 text-primary-glow shrink-0" />
                             )}
-                            <span>{viewMode === 'trash' ? 'Trash Bin' : 'My Files'}</span>
+                            <span>
+                                {viewMode === 'trash'
+                                    ? 'Trash Bin'
+                                    : viewMode === 'review'
+                                    ? 'Needs Review (Black BG)'
+                                    : 'My Files'}
+                            </span>
                         </h1>
                         <p className="hidden xl:block text-sm text-foreground/55 mt-1">
                             {search.trim()
                                 ? `Showing ${filteredImages.length} matching file${filteredImages.length !== 1 ? 's' : ''} out of ${currentDataset.length}.`
                                 : viewMode === 'trash'
                                 ? 'Review, restore, or permanently remove deleted PNG assets.'
+                                : viewMode === 'review'
+                                ? 'Temporary review queue for images Gemini flagged as "Solid Black Background/Square/Rectangle". Edit and publish to clear them.'
                                 : 'Browse, search, bulk edit metadata, and manage your published PNG catalog.'}
                         </p>
                     </div>
 
-                    {/* Active vs Trash Switcher (Super Admin Only) */}
-                    {isSuperAdmin && (
+                    {/* View Switcher: Active Catalog | Needs Review (Black BG) | Trash Bin */}
                     <div className="inline-flex rounded-xl bg-card-bg border border-card-border p-1 gap-1 shadow-sm shrink-0">
                         <button
                             type="button"
@@ -601,6 +674,28 @@ export default function AdminFiles() {
                             <FolderOpen className="w-3.5 h-3.5 shrink-0" />
                             <span className="hidden sm:inline">Active Catalog ({images.length})</span>
                         </button>
+                        {canEdit && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setViewMode('review');
+                                    setSelectedIds([]);
+                                    setCurrentPage(1);
+                                    fetchBlackReview();
+                                }}
+                                title={`Needs Review - Black BG (${reviewImages.length})`}
+                                aria-label={`Needs Review - Black BG (${reviewImages.length})`}
+                                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    viewMode === 'review'
+                                        ? 'bg-amber-500 text-white shadow-md shadow-amber-500/25'
+                                        : 'text-amber-500 hover:text-amber-400'
+                                }`}
+                            >
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                <span className="hidden sm:inline">Needs Review ({reviewImages.length})</span>
+                            </button>
+                        )}
+                        {isSuperAdmin && (
                         <button
                             type="button"
                             onClick={() => {
@@ -620,8 +715,8 @@ export default function AdminFiles() {
                             <Trash2 className="w-3.5 h-3.5 shrink-0" />
                             <span className="hidden sm:inline">Trash Bin ({trashedImages.length})</span>
                         </button>
+                        )}
                     </div>
-                    )}
                 </div>
 
                 {/* KPI Overview Row (Desktop / Laptop >= 1280px only) */}
@@ -667,6 +762,42 @@ export default function AdminFiles() {
                         color="green"
                     />
                 </div>
+
+                {viewMode === 'review' && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-foreground/85">
+                        <div className="flex items-start sm:items-center gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                            <span>
+                                <strong>{reviewImages.length}</strong> image(s) flagged with solid-black AI metadata (
+                                <strong className="text-primary-glow">{reviewPublishedCount} published</strong>,{' '}
+                                <strong className="text-amber-400">{reviewDraftCount} unpublished draft</strong>).
+                                Unpublish them off the live site &amp; sitemap, then edit and republish — fixed images automatically leave this tab.
+                            </span>
+                        </div>
+                        {canEdit && reviewPublishedCount > 0 && (
+                            <button
+                                type="button"
+                                disabled={unpublishingReview}
+                                onClick={() =>
+                                    setConfirmDialog({
+                                        isOpen: true,
+                                        title: 'Unpublish All Flagged Images',
+                                        message: `Move all ${reviewPublishedCount} currently published "Solid Black" flagged image(s) to draft status and regenerate sitemaps? They will stay right here in the Needs Review tab so you can edit and republish them.`,
+                                        onConfirm: handleUnpublishAllReview,
+                                    })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors shrink-0 cursor-pointer shadow-sm disabled:opacity-50"
+                            >
+                                {unpublishingReview ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                )}
+                                <span>Unpublish All Published ({reviewPublishedCount})</span>
+                            </button>
+                        )}
+                    </div>
+                )}
 
                 {viewMode === 'trash' && (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-foreground/80">
@@ -1071,11 +1202,19 @@ export default function AdminFiles() {
                         </div>
                     </div>
 
-                    {(viewMode === 'trash' ? loadingTrash && trashedImages.length === 0 : loadingImages && images.length === 0) ? (
+                    {(viewMode === 'trash'
+                        ? loadingTrash && trashedImages.length === 0
+                        : viewMode === 'review'
+                        ? loadingReview && reviewImages.length === 0
+                        : loadingImages && images.length === 0) ? (
                         <div className="py-16 flex flex-col items-center justify-center gap-3">
                             <div className="w-10 h-10 rounded-full border-4 border-primary-glow/20 border-t-primary-glow animate-spin shadow-[0_0_15px_rgba(59,130,246,0.25)]" />
                             <span className="text-xs font-semibold text-foreground/55">
-                                {viewMode === 'trash' ? 'Loading Trash Bin...' : 'Loading files...'}
+                                {viewMode === 'trash'
+                                    ? 'Loading Trash Bin...'
+                                    : viewMode === 'review'
+                                    ? 'Scanning flagged images...'
+                                    : 'Loading files...'}
                             </span>
                         </div>
                     ) : paginatedImages.length > 0 ? (
@@ -1094,8 +1233,8 @@ export default function AdminFiles() {
                                             previewUrl={img.thumbPath || img.path}
                                             hasMetadata={true}
                                             isSelected={selectedSet.has(img.id)}
-                                            isInBulkEdit={viewMode === 'active' && bulkEditIdSet.has(img.id)}
-                                            draggable={viewMode === 'active' && canEdit}
+                                            isInBulkEdit={(viewMode === 'active' || viewMode === 'review') && bulkEditIdSet.has(img.id)}
+                                            draggable={(viewMode === 'active' || viewMode === 'review') && canEdit}
                                             onDragStart={(e) => handleCardDragStart(e, img)}
                                             onDragEnd={endDraggingItems}
                                             onEdit={() => (viewMode === 'trash' ? handleRestore([img.id]) : handleEdit(img.id))}
@@ -1104,7 +1243,59 @@ export default function AdminFiles() {
                                             contrastBgDark={img.contrastBgDark}
                                             contrastBgLight={img.contrastBgLight}
                                         />
-                                        {viewMode === 'trash' && (
+                                        {viewMode === 'review' && (
+                                            <div className="mt-1.5 flex items-center justify-between gap-1 text-[11px] px-1">
+                                                <span className="text-foreground/65 truncate" title={img.name || img.filename}>
+                                                    {img.name || img.filename}
+                                                </span>
+                                                <span
+                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                                                        img.status === 'published'
+                                                            ? 'bg-primary-glow/15 text-primary-glow'
+                                                            : 'bg-amber-500/15 text-amber-400'
+                                                    }`}
+                                                >
+                                                    {img.status === 'published' ? 'Published' : 'Draft'}
+                                                </span>
+                                            </div>
+                                        )}
+                                        {viewMode === 'review' && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-foreground/85">
+                        <div className="flex items-start sm:items-center gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                            <span>
+                                <strong>{reviewImages.length}</strong> image(s) flagged with solid-black AI metadata (
+                                <strong className="text-primary-glow">{reviewPublishedCount} published</strong>,{' '}
+                                <strong className="text-amber-400">{reviewDraftCount} unpublished draft</strong>).
+                                Unpublish them off the live site &amp; sitemap, then edit and republish — fixed images automatically leave this tab.
+                            </span>
+                        </div>
+                        {canEdit && reviewPublishedCount > 0 && (
+                            <button
+                                type="button"
+                                disabled={unpublishingReview}
+                                onClick={() =>
+                                    setConfirmDialog({
+                                        isOpen: true,
+                                        title: 'Unpublish All Flagged Images',
+                                        message: `Move all ${reviewPublishedCount} currently published "Solid Black" flagged image(s) to draft status and regenerate sitemaps? They will stay right here in the Needs Review tab so you can edit and republish them.`,
+                                        onConfirm: handleUnpublishAllReview,
+                                    })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold bg-amber-500 hover:bg-amber-600 text-white transition-colors shrink-0 cursor-pointer shadow-sm disabled:opacity-50"
+                            >
+                                {unpublishingReview ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                )}
+                                <span>Unpublish All Published ({reviewPublishedCount})</span>
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {viewMode === 'trash' && (
                                             <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
                                                 <span className="text-foreground/60 truncate max-w-[110px]" title={img.name || img.filename}>
                                                     {img.name || img.filename}

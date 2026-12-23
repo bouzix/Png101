@@ -758,13 +758,18 @@ export default function ImageDetail({
         }
     };
 
-    const is4K = (image.width && image.width >= 3840) || (image.height && image.height >= 2160);
-    const isHD = (image.width && image.width >= 1920) || (image.height && image.height >= 1080);
-    const isHighRes = (image.width && image.width >= 1000) || (image.height && image.height >= 1000);
+    const maxDim = Math.max(Number(image.width) || 0, Number(image.height) || 0);
+    const minDim = Math.min(Number(image.width) || 0, Number(image.height) || 0);
+    const is4K = maxDim >= 3840 && minDim >= 2160;
+    const isHD = maxDim >= 1920 && minDim >= 1080;
+    const isHighRes = maxDim >= 1000;
+    const pageHeadTitle = /\bpng\b/i.test(imageTitle)
+        ? `${imageTitle} | ${siteName}`
+        : `${imageTitle} PNG | ${siteName}`;
 
     return (
         <div className="min-h-screen bg-background text-foreground font-sans selection:bg-blue-500/30">
-            <Head title={`${imageTitle} - Free Transparent PNG | ${siteName}`} />
+            <Head title={pageHeadTitle} />
             <Header />
 
             <main className="w-full px-4 sm:px-10 md:px-16 py-6 sm:py-8">

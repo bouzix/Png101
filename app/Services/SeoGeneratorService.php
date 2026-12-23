@@ -195,10 +195,8 @@ class SeoGeneratorService
 
         // 1. sitemap-pages.xml
         $staticPages = [
-            ['path' => '', 'priority' => '1.0', 'changefreq' => 'daily'],
+            ['path' => '/', 'priority' => '1.0', 'changefreq' => 'daily'],
             ['path' => '/latest', 'priority' => '0.9', 'changefreq' => 'daily'],
-            ['path' => '/collections', 'priority' => '0.9', 'changefreq' => 'daily'],
-            ['path' => '/tags', 'priority' => '0.8', 'changefreq' => 'daily'],
             ['path' => '/about', 'priority' => '0.7', 'changefreq' => 'monthly'],
             ['path' => '/contact', 'priority' => '0.6', 'changefreq' => 'monthly'],
             ['path' => '/terms', 'priority' => '0.5', 'changefreq' => 'yearly'],
@@ -237,17 +235,12 @@ class SeoGeneratorService
             $fullImgUrl = str_starts_with($rawImgPath, 'http')
                 ? $rawImgPath
                 : $baseUrl . (str_starts_with($rawImgPath, '/') ? '' : '/') . $rawImgPath;
-            $lastMod = $img->updatedAt ? $img->updatedAt->toISOString() : $nowIso;
+            $lastModDate = $img->publishedAt ?: $img->createdAt ?: $img->updatedAt;
+            $lastMod = $lastModDate ? $lastModDate->toISOString() : $nowIso;
 
             $entry = "  <url>\n    <loc>" . self::escapeXml($pageUrl) . "</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>";
             if ($seoSettings['includeImageXml']) {
-                $title = self::escapeXml($img->name ?: $img->filename ?: 'PNG Image');
-                $caption = $img->description ?: $img->altText ?: '';
-                $entry .= "\n    <image:image>\n      <image:loc>" . self::escapeXml($fullImgUrl) . "</image:loc>\n      <image:title>{$title}</image:title>";
-                if ($caption !== '') {
-                    $entry .= "\n      <image:caption>" . self::escapeXml($caption) . "</image:caption>";
-                }
-                $entry .= "\n    </image:image>";
+                $entry .= "\n    <image:image>\n      <image:loc>" . self::escapeXml($fullImgUrl) . "</image:loc>\n    </image:image>";
             }
             $entry .= "\n  </url>\n";
             $imageEntries[] = $entry;
@@ -258,21 +251,29 @@ class SeoGeneratorService
             $sitemapMetrics[] = $shard;
         }
 
-        // 3. sitemap-collections.xml (auto-sharded)
-        $collectionsHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
-        $collectionEntries = [
-            "  <url>\n    <loc>" . self::escapeXml("{$baseUrl}/collections") . "</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n",
-        ];
-        foreach ($collections as $col) {
-            $colUrl = self::escapeXml("{$baseUrl}/collections/{$col->slug}");
-            $lastMod = $col->updatedAt ? $col->updatedAt->toISOString() : $nowIso;
-            $prio = $col->isFeatured ? '0.9' : '0.8';
-            $collectionEntries[] = "  <url>\n    <loc>{$colUrl}</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>{$prio}</priority>\n  </url>\n";
-        }
-        foreach (self::writeShardedSitemap($publicDir, 'sitemap-collections', $collectionsHeader, $collectionEntries) as $shard) {
-            $subSitemaps[] = $shard['file'];
-            $filesGenerated[] = '/' . $shard['file'];
-            $sitemapMetrics[] = $shard;
+        // 3. sitemap-collections.xml (only emitted once at least 1 collection is published)
+        if ($collections->isNotEmpty()) {
+            $collectionsHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+            $collectionEntries = [
+                "  <url>\n    <loc>" . self::escapeXml("{$baseUrl}/collections") . "</loc>\n    <lastmod>{$nowIso}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>\n",
+            ];
+            foreach ($collections as $col) {
+                $colUrl = self::escapeXml("{$baseUrl}/collections/{$col->slug}");
+                $lastMod = $col->updatedAt ? $col->updatedAt->toISOString() : $nowIso;
+                $prio = $col->isFeatured ? '0.9' : '0.8';
+                $collectionEntries[] = "  <url>\n    <loc>{$colUrl}</loc>\n    <lastmod>{$lastMod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>{$prio}</priority>\n  </url>\n";
+            }
+            foreach (self::writeShardedSitemap($publicDir, 'sitemap-collections', $collectionsHeader, $collectionEntries) as $shard) {
+                $subSitemaps[] = $shard['file'];
+                $filesGenerated[] = '/' . $shard['file'];
+                $sitemapMetrics[] = $shard;
+            }
+        } else {
+            foreach (glob($publicDir . '/sitemap-collections*.xml') ?: [] as $emptyColSitemap) {
+                if (is_file($emptyColSitemap)) {
+                    @unlink($emptyColSitemap);
+                }
+            }
         }
 
         // 4. Remove any legacy sitemap-tags*.xml files (internal /search?q=... URLs are disallowed & noindexed)
@@ -313,6 +314,7 @@ class SeoGeneratorService
             'Allow: /',
         ];
         if ($seoSettings['disallowAdminInRobots']) {
+            $robots[] = 'Allow: /api/images';
             $robots[] = 'Disallow: /admin';
             $robots[] = 'Disallow: /team';
             $robots[] = 'Disallow: /api/';
@@ -325,9 +327,6 @@ class SeoGeneratorService
         }
         $robots[] = '';
         $robots[] = "Sitemap: {$baseUrl}/sitemap.xml";
-        foreach ($subSitemaps as $file) {
-            $robots[] = "Sitemap: {$baseUrl}/{$file}";
-        }
         file_put_contents($publicDir . '/robots.txt', implode("\n", $robots) . "\n");
         $filesGenerated[] = '/robots.txt';
 

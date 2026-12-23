@@ -229,6 +229,9 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                         {/* Width Input Box with Branded Steppers */}
                         <div className="relative flex-1 min-w-0 flex items-center bg-input-bg border border-input-border rounded-lg overflow-hidden focus-within:border-blue-500 transition-colors">
                             <input
+                                id="resize-png-width"
+                                name="resizeWidth"
+                                aria-label="Resize width in pixels"
                                 type="number"
                                 value={width}
                                 onChange={handleWidthChange}
@@ -283,6 +286,9 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                         {/* Height Input Box with Branded Steppers */}
                         <div className="relative flex-1 min-w-0 flex items-center bg-input-bg border border-input-border rounded-lg overflow-hidden focus-within:border-blue-500 transition-colors">
                             <input
+                                id="resize-png-height"
+                                name="resizeHeight"
+                                aria-label="Resize height in pixels"
                                 type="number"
                                 value={height}
                                 onChange={handleHeightChange}
@@ -406,20 +412,36 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                     data-testid="png-keywords-body"
                 >
                     <div className="flex flex-wrap gap-2">
-                        {image.tags && image.tags.length > 0 ? (
-                            image.tags.map((tag, index) => (
-                                <Link
-                                    key={index}
-                                    href={`/search?q=${encodeURIComponent(tag)}`}
-                                    rel="nofollow"
-                                    className="px-3 py-1 bg-tag-bg hover:bg-tag-bg-hover text-tag-text text-xs rounded-md cursor-pointer transition-colors border border-tag-border"
-                                >
-                                    {tag}
-                                </Link>
-                            ))
-                        ) : (
-                            <span className="text-slate-500 text-xs italic">No tags available</span>
-                        )}
+                        {(() => {
+                            const GENERIC_TAGS = new Set([
+                                'transparent', 'transparent background', 'transparent png', 'transparent image',
+                                'png', 'png image', 'digital art', 'digital asset', 'graphic design',
+                                'graphic design element', 'design element', 'clipart', 'cutout', 'character cutout',
+                                'high quality', 'high resolution', 'hd', 'free', 'download', 'free download',
+                                'vector style', 'background', 'image', 'overlay', 'web design', 'clean',
+                                'professional', 'fan art asset', 'anime graphic', 'anime edit', 'anime png',
+                            ]);
+                            const rawTags = Array.isArray(image.tags) ? image.tags : [];
+                            const cleanTags = rawTags
+                                .filter((t) => typeof t === 'string' && t.trim() && !GENERIC_TAGS.has(t.trim().toLowerCase()))
+                                .slice(0, 15);
+                            const displayTags = cleanTags.length > 0 ? cleanTags : rawTags.slice(0, 15);
+
+                            return displayTags.length > 0 ? (
+                                displayTags.map((tag, index) => (
+                                    <Link
+                                        key={index}
+                                        href={`/search?q=${encodeURIComponent(tag)}`}
+                                        rel="nofollow"
+                                        className="px-3 py-1 bg-tag-bg hover:bg-tag-bg-hover text-tag-text text-xs rounded-md cursor-pointer transition-colors border border-tag-border"
+                                    >
+                                        {tag}
+                                    </Link>
+                                ))
+                            ) : (
+                                <span className="text-slate-500 text-xs italic">No tags available</span>
+                            );
+                        })()}
                     </div>
                 </div>
                 <div

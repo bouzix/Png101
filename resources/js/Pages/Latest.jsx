@@ -6,8 +6,14 @@ import { slugify } from '@/lib/utils';
 import { useIsDesktopXl } from '@/hooks/useIsDesktopXl';
 import { useGridColumns, packBentoItems, getBentoGridStyle } from '@/lib/bentoGrid';
 
-export default function Latest({ websiteInfo = {} }) {
+export default function Latest({
+    websiteInfo = {},
+    initialImages = null,
+    initialTotal = null,
+    initialHasMore = true,
+}) {
     const siteName = websiteInfo?.websiteName || 'Png101';
+    const hasPreloaded = Array.isArray(initialImages);
     const isDesktopXl = useIsDesktopXl();
     const cols = useGridColumns();
     const batchSize = isDesktopXl ? 28 : 24;
@@ -16,15 +22,15 @@ export default function Latest({ websiteInfo = {} }) {
     const batchSizeRef = useRef(batchSize);
     batchSizeRef.current = batchSize;
 
-    const [images, setImages] = useState([]);
-    const [total, setTotal] = useState(null);
-    const [loadingInitial, setLoadingInitial] = useState(true);
+    const [images, setImages] = useState(() => (hasPreloaded ? initialImages : []));
+    const [total, setTotal] = useState(() => (typeof initialTotal === 'number' ? initialTotal : null));
+    const [loadingInitial, setLoadingInitial] = useState(!hasPreloaded);
     const [loadingMore, setLoadingMore] = useState(false);
-    const [hasMore, setHasMore] = useState(true);
+    const [hasMore, setHasMore] = useState(() => (hasPreloaded ? Boolean(initialHasMore) : true));
 
-    const offsetRef = useRef(0);
+    const offsetRef = useRef(hasPreloaded ? initialImages.length : 0);
     const loadingRef = useRef(false);
-    const hasMoreRef = useRef(true);
+    const hasMoreRef = useRef(hasPreloaded ? Boolean(initialHasMore) : true);
     const sentinelRef = useRef(null);
 
     const fetchBatch = useCallback(async (isInitial) => {
@@ -76,8 +82,9 @@ export default function Latest({ websiteInfo = {} }) {
     }, []);
 
     useEffect(() => {
+        if (hasPreloaded) return;
         fetchBatch(true);
-    }, [fetchBatch]);
+    }, [fetchBatch, hasPreloaded]);
 
     useEffect(() => {
         if (loadingInitial || !hasMore) return;

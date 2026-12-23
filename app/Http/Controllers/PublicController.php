@@ -29,11 +29,38 @@ class PublicController extends Controller
             'limit' => $maxItems,
         ]);
 
+        try {
+            $initialHomepageData = ImageApiController::getHomepageFeedData();
+        } catch (\Throwable $e) {
+            $initialHomepageData = ['popularImages' => [], 'latestImages' => [], 'totalPublishedCount' => 0];
+        }
+
+        $baseUrl = rtrim((string) ($info['websiteUrl'] ?? url('/')), '/');
+        $siteName = $info['websiteName'] ?: 'Png101';
+        $homeJsonLd = [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'WebSite',
+                    'name' => $siteName,
+                    'url' => $baseUrl . '/',
+                    'description' => $info['tagline'],
+                ],
+                [
+                    '@type' => 'Organization',
+                    'name' => $info['companyName'] ?: $siteName,
+                    'url' => $baseUrl . '/',
+                ],
+            ],
+        ];
+
         return Inertia::render('Home', [
             'seo' => [
-                'title' => $info['websiteName'],
+                'title' => "{$siteName} - Free Transparent PNG Images",
                 'description' => $info['tagline'],
+                'jsonLd' => $homeJsonLd,
             ],
+            'initialHomepageData' => $initialHomepageData,
             'popularKeywords' => AnalyticsService::getHomepageTopKeywords(10, 7),
             'trendingSliderConfig' => $trendingSliderConfig,
             'trendingCollections' => $trendingCollections,
@@ -57,10 +84,22 @@ class PublicController extends Controller
     public function latest()
     {
         $info = WebsiteInfoService::get();
+        $initialLimit = 28;
+        $total = Image::where('status', 'published')->count();
+        $initialImages = Image::where('status', 'published')
+            ->orderByRaw('COALESCE(publishedAt, createdAt) DESC')
+            ->orderByDesc('createdAt')
+            ->limit($initialLimit)
+            ->get(['id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'width', 'height', 'createdAt', 'publishedAt', 'luminance', 'contrastBgDark', 'contrastBgLight']);
+        ImageProcessingService::attachWebpThumbnails($initialImages);
+
         return Inertia::render('Latest', [
+            'initialImages' => $initialImages,
+            'initialTotal' => $total,
+            'initialHasMore' => $initialImages->count() < $total,
             'seo' => [
-                'title' => "Latest PNG Uploads - {$info['websiteName']}",
-                'description' => "Browse the latest high-resolution transparent PNG images uploaded to {$info['websiteName']}.",
+                'title' => "Latest PNG Images - {$info['websiteName']}",
+                'description' => "Browse the latest high-resolution transparent PNG images published on {$info['websiteName']} for personal and educational projects.",
             ],
         ]);
     }
@@ -119,6 +158,10 @@ class PublicController extends Controller
             'caption' => $image->altText ?: $imgName,
         ];
 
+        $seoTitle = stripos($imgName, 'png') !== false
+            ? "{$imgName} - {$siteName}"
+            : "{$imgName} PNG - {$siteName}";
+
         return Inertia::render('ImageDetail', [
             'image' => $image,
             'relatedImages' => $related['images'],
@@ -126,10 +169,10 @@ class PublicController extends Controller
             'collections' => $collections,
             'partOfCollectionsSliderConfig' => $partOfCollectionsSliderConfig,
             'seo' => [
-                'title' => "{$imgName} - {$siteName}",
-                'description' => $image->description ?: "Download {$imgName} PNG image. Free high-quality PNG image.",
-                'ogTitle' => "{$imgName} - {$siteName}",
-                'ogDescription' => $image->description ?: "Download {$imgName} PNG image.",
+                'title' => $seoTitle,
+                'description' => $image->description ?: "Download {$imgName} transparent PNG image for personal and educational projects on {$siteName}.",
+                'ogTitle' => $seoTitle,
+                'ogDescription' => $image->description ?: "Download {$imgName} transparent PNG image on {$siteName}.",
                 'ogImage' => $image->previewPath ?: $image->path,
                 'jsonLd' => array_filter($jsonLd, fn($v) => $v !== null),
             ],
@@ -166,7 +209,8 @@ class PublicController extends Controller
             'featuredCollectionsSliderConfig' => SliderSettingsService::get('featured_collections'),
             'seo' => [
                 'title' => "Curated PNG Collections & Clipart Packs - {$info['websiteName']}",
-                'description' => "Explore curated collections of transparent PNG images, seasonal clipart, themed design packs, and brand graphics on {$info['websiteName']}.",
+                'description' => "Explore curated collections of transparent PNG images, seasonal clipart, and themed graphic packs on {$info['websiteName']}.",
+                'robots' => empty($collections) ? 'noindex, follow' : null,
             ],
         ]);
     }
@@ -265,8 +309,9 @@ class PublicController extends Controller
             'groupedTags' => $groupedTags,
             'totalTagsCount' => count($allUniqueTags),
             'seo' => [
-                'title' => "All PNG Tags & Brand Directory - {$info['websiteName']}",
-                'description' => "Browse all transparent PNG tags, brand logos, icons, and categories alphabetically on {$info['websiteName']}.",
+                'title' => "All PNG Tags - {$info['websiteName']}",
+                'description' => "Browse popular transparent PNG topics, icons, and categories alphabetically on {$info['websiteName']}.",
+                'robots' => 'noindex, follow',
             ],
         ]);
     }
@@ -276,7 +321,10 @@ class PublicController extends Controller
         $info = WebsiteInfoService::get();
         return Inertia::render('Legal/AboutUs', [
             'legalContent' => LegalPagesService::getResolvedPage('aboutUs', $info),
-            'seo' => ['title' => "About Us - {$info['websiteName']}"],
+            'seo' => [
+                'title' => "About Us - {$info['websiteName']}",
+                'description' => "Learn about {$info['websiteName']}, our mission to provide clean transparent PNG graphics and free browser-based image tools for creative and educational projects.",
+            ],
         ]);
     }
 
@@ -285,7 +333,10 @@ class PublicController extends Controller
         $info = WebsiteInfoService::get();
         return Inertia::render('Legal/ContactUs', [
             'legalContent' => LegalPagesService::getResolvedPage('contactUs', $info),
-            'seo' => ['title' => "Contact Us - {$info['websiteName']}"],
+            'seo' => [
+                'title' => "Contact Us - {$info['websiteName']}",
+                'description' => "Get in touch with the {$info['websiteName']} team for support, feedback, partnerships, or copyright takedown requests.",
+            ],
         ]);
     }
 
@@ -294,7 +345,10 @@ class PublicController extends Controller
         $info = WebsiteInfoService::get();
         return Inertia::render('Legal/TermsOfService', [
             'legalContent' => LegalPagesService::getResolvedPage('termsOfService', $info),
-            'seo' => ['title' => "Terms of Service - {$info['websiteName']}"],
+            'seo' => [
+                'title' => "Terms of Service - {$info['websiteName']}",
+                'description' => "Read the {$info['websiteName']} Terms of Service covering personal non-commercial use, acceptable conduct, intellectual property, and limitations of liability.",
+            ],
         ]);
     }
 
@@ -303,7 +357,10 @@ class PublicController extends Controller
         $info = WebsiteInfoService::get();
         return Inertia::render('Legal/PrivacyPolicy', [
             'legalContent' => LegalPagesService::getResolvedPage('privacyPolicy', $info),
-            'seo' => ['title' => "Privacy Policy - {$info['websiteName']}"],
+            'seo' => [
+                'title' => "Privacy Policy - {$info['websiteName']}",
+                'description' => "Read the {$info['websiteName']} Privacy Policy explaining how we handle analytics, cookies, browser storage, and your privacy rights.",
+            ],
         ]);
     }
 
@@ -312,7 +369,10 @@ class PublicController extends Controller
         $info = WebsiteInfoService::get();
         return Inertia::render('Legal/DmcaPolicy', [
             'legalContent' => LegalPagesService::getResolvedPage('dmcaPolicy', $info),
-            'seo' => ['title' => "DMCA Policy - {$info['websiteName']}"],
+            'seo' => [
+                'title' => "DMCA Policy - {$info['websiteName']}",
+                'description' => "Submit a DMCA copyright takedown notice or intellectual property removal request to {$info['websiteName']}.",
+            ],
         ]);
     }
 

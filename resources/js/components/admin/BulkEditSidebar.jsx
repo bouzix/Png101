@@ -144,12 +144,14 @@ function normalizeImageItem(img) {
         previewMode: img.previewMode || (luminance === 'light' ? 'light' : 'dark'),
         aiHints: Array.isArray(img.aiHints) ? img.aiHints : [],
         aiGenerated: Boolean(img.aiGenerated || hasExistingMeta),
-        isPublished: Boolean(
-            img.isPublished ||
-                img.status === 'published' ||
-                (typeof window !== 'undefined' &&
-                    window.location.pathname.includes('/admin/dashboard/files'))
-        ),
+        isPublished:
+            typeof img.isPublished === 'boolean'
+                ? img.isPublished
+                : Boolean(
+                      img.status === 'published' ||
+                          (typeof window !== 'undefined' &&
+                              window.location.pathname.includes('/admin/dashboard/files'))
+                  ),
     };
     normalized._initialSnapshot = buildItemSnapshot(normalized);
     return normalized;
