@@ -21,6 +21,13 @@
         $faviconHref = !empty($websiteInfo['faviconUrl'])
             ? $websiteInfo['faviconUrl']
             : (!empty($websiteInfo['iconUrl']) ? $websiteInfo['iconUrl'] : '/favicon.svg');
+        $canonicalBase = rtrim((string) ($websiteInfo['websiteUrl'] ?? ''), '/');
+        $currentPath = '/' . ltrim((string) request()->path(), '/');
+        $canonicalUrl = !empty($seo['canonical'])
+            ? $seo['canonical']
+            : ($canonicalBase !== '' && preg_match('#^https?://#i', $canonicalBase)
+                ? ($currentPath === '/' ? $canonicalBase . '/' : $canonicalBase . $currentPath)
+                : url()->current());
     @endphp
 
     <link rel="icon" href="{{ $faviconHref }}" />
@@ -35,11 +42,13 @@
         <meta name="robots" content="noindex, nofollow" />
     @elseif(request()->is('search*'))
         <meta name="robots" content="noindex, follow" />
+    @else
+        <link rel="canonical" href="{{ $canonicalUrl }}" />
     @endif
     <meta name="description" content="{{ $pageDesc }}" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="{{ $siteTitle }}" />
-    <meta property="og:url" content="{{ url()->current() }}" />
+    <meta property="og:url" content="{{ $canonicalUrl }}" />
     <meta property="og:title" content="{{ $ogTitle }}" />
     <meta property="og:description" content="{{ $ogDesc }}" />
     @if($ogImage !== '')

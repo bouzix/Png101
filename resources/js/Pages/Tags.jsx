@@ -77,6 +77,7 @@ export default function Tags({ groupedTags = {}, totalTagsCount = 0, websiteInfo
                                         <Link
                                             key={tag}
                                             href={`/search?q=${encodeURIComponent(tag)}`}
+                                            rel="nofollow"
                                             className="p-2.5 rounded-xl bg-card-bg hover:bg-card-header-bg border border-card-border hover:border-primary-glow/50 transition-all flex items-center justify-between text-xs group"
                                         >
                                             <span className="text-foreground group-hover:text-primary-glow font-medium capitalize truncate pr-2">

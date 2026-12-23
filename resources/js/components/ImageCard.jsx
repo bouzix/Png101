@@ -11,12 +11,11 @@ function getCardTitle(image, span = 'square') {
     const maxChars = span === 'wide' ? 50 : 24;
     if (raw.length <= maxChars) return raw;
 
-    // WordPress-style smart truncation ending with "... PNG"
-    const cleaned = raw.replace(/\s*-?\s*(transparent\s+)?png(\s+image)?$/i, '').trim();
-    const slice = cleaned.slice(0, Math.max(10, maxChars - 7)).trimEnd();
+    // Smart word-boundary truncation ending with "..."
+    const slice = raw.slice(0, Math.max(10, maxChars - 3)).trimEnd();
     const lastSpace = slice.lastIndexOf(' ');
     const base = lastSpace > 8 ? slice.slice(0, lastSpace).trimEnd() : slice;
-    return `${base.replace(/[,;:\-–—]+$/, '')}... PNG`;
+    return `${base.replace(/[,;:\-–—]+$/, '')}...`;
 }
 
 const ImageCard = ({

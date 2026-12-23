@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AdminAuthMiddleware;
+use App\Http\Middleware\CanonicalHostRedirectMiddleware;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HostingInstallerRedirectMiddleware;
 use App\Http\Middleware\MaintenanceModeMiddleware;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(
             prepend: [
                 HostingInstallerRedirectMiddleware::class,
+                CanonicalHostRedirectMiddleware::class,
             ],
             append: [
                 HandleInertiaRequests::class,

@@ -1644,7 +1644,7 @@ class ConverterToolsService
             'slug' => $slug,
             'shortTitle' => $enabled[$slug]['shortTitle'] ?? $enabled[$slug]['title'],
             'title' => $enabled[$slug]['title'],
-            'description' => $enabled[$slug]['subtitle'] ?? $enabled[$slug]['description'] ?? '',
+            'description' => $enabled[$slug]['shortDesc'] ?? $enabled[$slug]['subtitle'] ?? $enabled[$slug]['description'] ?? '',
             'href' => $enabled[$slug]['url'] ?? self::getToolUrl($slug, $enabled[$slug]['category'] ?? null),
         ], $selectedSlugs);
     }

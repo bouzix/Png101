@@ -336,8 +336,8 @@ class AnalyticsService
     public static function getHomepageTopKeywords(int $limit = 10, int $days = 7): array
     {
         $limit = max(1, min($limit, 20));
-        $defaults = ['science', 'book', 'stamp', 'chart', 'macbook', 'fist', 'circuit', 'food', 'badge', 'paper'];
-        $cacheKey = 'homepage_top_keywords_7d_v2';
+        $defaults = ['logo', 'floral', 'science', 'book', 'stamp', 'badge', 'icon', 'frame', 'arrow', 'star'];
+        $cacheKey = 'homepage_top_keywords_7d_v3';
         $cacheTtlSeconds = 24 * 60 * 60;
 
         try {
@@ -368,12 +368,12 @@ class AnalyticsService
                     DB::raw('COUNT(*) as searchCount')
                 )
                 ->groupBy('query')
+                ->havingRaw('MAX(resultsCount) >= 3')
                 ->orderByDesc('searchCount')
                 ->limit(250)
                 ->get();
 
             $withResults = [];
-            $withoutResults = [];
             $seen = [];
 
             foreach ($rows as $row) {
@@ -381,24 +381,21 @@ class AnalyticsService
                 if ($word === '' || isset($seen[$word])) {
                     continue;
                 }
-                if (!preg_match('/^[\p{L}\p{N}-]{2,40}$/u', $word)) {
+                // Require at least 3 chars, letters/numbers/hyphens only, and filter out obvious typo fragments (e.g. "oom", "omm", "aaa")
+                if (!preg_match('/^[\p{L}\p{N}-]{3,32}$/u', $word)) {
+                    continue;
+                }
+                if (preg_match('/(.)\1{2,}/u', $word) || !preg_match('/\p{L}/u', $word)) {
+                    continue;
+                }
+                if (mb_strlen($word, 'UTF-8') === 3 && preg_match('/(.)\1/u', $word)) {
                     continue;
                 }
                 $seen[$word] = true;
-                if ((int) ($row->maxResults ?? 0) > 0) {
-                    $withResults[] = $word;
-                } else {
-                    $withoutResults[] = $word;
-                }
+                $withResults[] = $word;
             }
 
             $keywords = array_slice($withResults, 0, $limit);
-            foreach ($withoutResults as $word) {
-                if (count($keywords) >= $limit) {
-                    break;
-                }
-                $keywords[] = $word;
-            }
             foreach ($defaults as $word) {
                 if (count($keywords) >= $limit) {
                     break;

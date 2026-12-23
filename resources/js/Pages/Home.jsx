@@ -138,7 +138,7 @@ export default function Home({ websiteInfo = {} }) {
                         </div>
                     )}
 
-                    <div className="max-w-4xl mx-auto bg-card-bg border border-card-border rounded-2xl p-5 sm:p-8 space-y-4">
+                    <div className="w-full bg-card-bg border border-card-border rounded-2xl p-5 sm:p-8 space-y-4">
                         <h2 className="text-lg font-bold text-foreground">
                             Frequently Asked Questions
                         </h2>

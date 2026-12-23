@@ -26,7 +26,7 @@ const Hero = ({ siteName }) => {
                     websiteInfo={props?.websiteInfo}
                     siteName={resolvedSiteName}
                     size="hero"
-                    asHeading={true}
+                    asHeading={false}
                 />
             </Link>
             <SearchBar />

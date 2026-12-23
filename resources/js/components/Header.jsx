@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronDown, ArrowRight, Wand2, Sparkles, FileText } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
@@ -13,6 +13,33 @@ const Header = ({
     const resolvedSiteName = siteName || props?.websiteInfo?.websiteName || 'Png101';
     const [query, setQuery] = useState(initialQuery);
     const [isScrolledPastHero, setIsScrolledPastHero] = useState(false);
+    const [activeToolGenreIdx, setActiveToolGenreIdx] = useState(0);
+    const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
+    const toolsMenuRef = useRef(null);
+
+    useEffect(() => {
+        if (!isToolsMenuOpen) return;
+        const handleOutside = (e) => {
+            if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target)) {
+                setIsToolsMenuOpen(false);
+                setActiveToolGenreIdx(0);
+            }
+        };
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') {
+                setIsToolsMenuOpen(false);
+                setActiveToolGenreIdx(0);
+            }
+        };
+        document.addEventListener('mousedown', handleOutside);
+        document.addEventListener('touchstart', handleOutside, { passive: true });
+        document.addEventListener('keydown', handleEsc);
+        return () => {
+            document.removeEventListener('mousedown', handleOutside);
+            document.removeEventListener('touchstart', handleOutside);
+            document.removeEventListener('keydown', handleEsc);
+        };
+    }, [isToolsMenuOpen]);
 
     useEffect(() => {
         if (!showOnScrollOnly) return;
@@ -132,7 +159,7 @@ const Header = ({
                 <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                     <Link
                         href="/latest"
-                        className="header-nav-link hidden md:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-xl transition-all border border-transparent hover:border-blue-500/20"
+                        className="header-nav-link hidden md:inline-flex items-center text-xs font-semibold px-3.5 py-2 rounded-lg transition-all duration-200 border border-transparent"
                     >
                         Latest
                     </Link>
@@ -146,19 +173,56 @@ const Header = ({
                         </Link>
                     )}
 
-                    {/* Desktop-Only Super Menu Dropdown for Bonus Tools */}
-                    {props?.bonusToolsNav?.showInPublicNav && Array.isArray(props?.bonusToolsNav?.megaMenuGenres) && props.bonusToolsNav.megaMenuGenres.length > 0 && (
-                        <div className="hidden lg:block relative group/tools">
-                            <Link
-                                href="/tools"
-                                className="header-nav-link inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl transition-all border border-transparent group-hover/tools:border-blue-500/25 group-hover/tools:bg-blue-500/10 text-foreground/85 group-hover/tools:text-blue-500"
+                    {/* Tablet & Desktop Super Menu Dropdown for Bonus Tools */}
+                    {props?.bonusToolsNav?.showInPublicNav && Array.isArray(props?.bonusToolsNav?.megaMenuGenres) && props.bonusToolsNav.megaMenuGenres.length > 0 && (() => {
+                        const genres = props.bonusToolsNav.megaMenuGenres;
+                        const safeIdx = activeToolGenreIdx < genres.length ? activeToolGenreIdx : 0;
+                        const activeGenre = genres[safeIdx];
+
+                        return (
+                        <div
+                            ref={toolsMenuRef}
+                            className="hidden md:block xl:relative group/tools"
+                            onMouseEnter={() => {
+                                if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                                    setIsToolsMenuOpen(true);
+                                }
+                            }}
+                            onMouseLeave={() => {
+                                if (typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches) {
+                                    setIsToolsMenuOpen(false);
+                                    setActiveToolGenreIdx(0);
+                                }
+                            }}
+                        >
+                            <button
+                                type="button"
+                                aria-expanded={isToolsMenuOpen}
+                                aria-haspopup="menu"
+                                onClick={() => {
+                                    if (typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches) {
+                                        setIsToolsMenuOpen((prev) => {
+                                            if (prev) setActiveToolGenreIdx(0);
+                                            return !prev;
+                                        });
+                                    }
+                                }}
+                                className={`header-nav-link inline-flex items-center gap-1 text-xs font-semibold px-3.5 py-2 rounded-lg transition-all duration-200 border border-transparent cursor-pointer ${
+                                    isToolsMenuOpen ? '!bg-primary-glow !text-white shadow-md shadow-primary-glow/25' : 'text-foreground/85'
+                                }`}
                             >
                                 <span>Tools</span>
-                                <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover/tools:rotate-180" />
-                            </Link>
+                                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isToolsMenuOpen ? 'rotate-180' : ''}`} />
+                            </button>
 
-                            {/* Hover Bridge + Mega Dropdown Panel */}
-                            <div className="absolute right-0 top-full pt-3 w-[min(980px,92vw)] opacity-0 invisible translate-y-1.5 pointer-events-none group-hover/tools:opacity-100 group-hover/tools:visible group-hover/tools:translate-y-0 group-hover/tools:pointer-events-auto group-focus-within/tools:opacity-100 group-focus-within/tools:visible group-focus-within/tools:translate-y-0 group-focus-within/tools:pointer-events-auto transition-all duration-200 z-50">
+                            {/* Hover Bridge + Metro Tabbed Mega Dropdown Panel (Centered custom layout on tablet, anchored on xl+ desktop) */}
+                            <div
+                                className={`absolute inset-x-0 mx-auto top-full pt-2 w-[min(760px,94vw)] xl:inset-x-auto xl:right-0 xl:mx-0 xl:pt-3 xl:w-[min(920px,92vw)] transition-all duration-200 z-50 ${
+                                    isToolsMenuOpen
+                                        ? 'opacity-100 visible translate-y-0 pointer-events-auto'
+                                        : 'opacity-0 invisible translate-y-1.5 pointer-events-none'
+                                }`}
+                            >
                                 <div className="bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-foreground">
                                     {/* Mega-Menu Header */}
                                     <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-900/50">
@@ -178,90 +242,113 @@ const Header = ({
 
                                         <Link
                                             href="/tools"
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold shadow-sm transition-colors"
+                                            onClick={() => setIsToolsMenuOpen(false)}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-glow hover:bg-primary-glow/90 text-white text-[11px] font-bold shadow-sm transition-colors"
                                         >
                                             <span>All Tools</span>
                                             <ArrowRight className="w-3.5 h-3.5" />
                                         </Link>
                                     </div>
 
-                                    {/* Genre Columns */}
-                                    <div className="p-5 grid grid-cols-12 gap-5">
-                                        {props.bonusToolsNav.megaMenuGenres.map((genre, idx) => {
-                                            const totalGenres = props.bonusToolsNav.megaMenuGenres.length;
-                                            let colClass = 'col-span-12';
-                                            if (totalGenres === 2) {
-                                                colClass = idx === 0
-                                                    ? 'col-span-7 pr-4 border-r border-slate-200/70 dark:border-slate-800/70'
-                                                    : 'col-span-5';
-                                            } else if (totalGenres >= 3) {
-                                                const isLast = idx === totalGenres - 1;
-                                                const divider = isLast ? '' : 'pr-4 border-r border-slate-200/70 dark:border-slate-800/70';
-                                                colClass = `${idx === 0 ? 'col-span-5' : idx === 1 ? 'col-span-4' : 'col-span-3'} ${divider}`;
-                                            }
-
+                                    {/* Tablet Horizontal Tabs (md to < xl) */}
+                                    <div className="flex xl:hidden items-center gap-1.5 px-4 py-2.5 bg-slate-50/80 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800/80 overflow-x-auto">
+                                        {genres.map((genre, idx) => {
+                                            const isActive = idx === safeIdx;
                                             return (
-                                                <div
+                                                <button
                                                     key={genre.id}
-                                                    className={`${colClass} space-y-3`}
+                                                    type="button"
+                                                    onClick={() => setActiveToolGenreIdx(idx)}
+                                                    className={`flex-1 min-w-fit px-3 py-2 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer ${
+                                                        isActive
+                                                            ? 'bg-primary-glow text-white shadow-md shadow-primary-glow/25 font-bold'
+                                                            : 'text-foreground/75 hover:bg-slate-200/70 dark:hover:bg-slate-800/70 hover:text-foreground font-semibold'
+                                                    }`}
                                                 >
-                                                    <div>
-                                                        <Link
-                                                            href={genre.href || '/tools'}
-                                                            className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 hover:underline"
-                                                        >
-                                                            <span>{genre.title}</span>
-                                                            <ArrowRight className="w-3 h-3" />
-                                                        </Link>
-                                                    </div>
-
-                                                    <div
-                                                        className={`grid gap-1.5 ${
-                                                            genre.tools.length > 5 ? 'grid-cols-2' : 'grid-cols-1'
+                                                    <span className="text-[11px] uppercase tracking-wider whitespace-nowrap">
+                                                        {genre.title}
+                                                    </span>
+                                                    <span
+                                                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
+                                                            isActive
+                                                                ? 'bg-white/20 text-white'
+                                                                : 'bg-slate-200/80 dark:bg-slate-800 text-foreground/60'
                                                         }`}
                                                     >
-                                                        {genre.tools.map((tool) => (
-                                                            <Link
-                                                                key={tool.slug}
-                                                                href={tool.href}
-                                                                className="group/item flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 transition-all"
-                                                            >
-                                                                <div className="min-w-0">
-                                                                    <div className="text-xs font-semibold text-foreground group-hover/item:text-blue-500 truncate">
-                                                                        {tool.shortTitle || tool.title}
-                                                                    </div>
-                                                                    <div className="text-[10px] font-mono text-foreground/45">
-                                                                        {tool.fromFormat} &rarr; {tool.toFormat}
-                                                                    </div>
-                                                                </div>
-                                                                <ArrowRight className="w-3 h-3 text-foreground/30 group-hover/item:text-blue-500 group-hover/item:translate-x-0.5 transition-all shrink-0" />
-                                                            </Link>
-                                                        ))}
-                                                    </div>
-                                                </div>
+                                                        {genre.tools.length}
+                                                    </span>
+                                                </button>
                                             );
                                         })}
                                     </div>
 
-                                    {/* Expandable Genres Footer Roadmap Strip */}
-                                    <div className="px-5 py-2.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 flex items-center justify-between gap-3 text-[11px] text-foreground/55">
-                                        <div className="flex items-center gap-2">
-                                            <FileText className="w-3.5 h-3.5 text-foreground/40" />
-                                            <span>
-                                                Expanding suites: Document Tools (PDF &harr; Docs), Vector &amp; Social Canvas Studio
-                                            </span>
+                                    {/* Tabbed Metro Body */}
+                                    <div className="flex xl:min-h-[300px]">
+                                        {/* Desktop Left Category Tabs (xl+) */}
+                                        <div className="hidden xl:flex w-[225px] shrink-0 p-3 bg-slate-50/80 dark:bg-slate-900/60 border-r border-slate-200/80 dark:border-slate-800/80 flex-col gap-1.5">
+                                            {genres.map((genre, idx) => {
+                                                const isActive = idx === safeIdx;
+                                                return (
+                                                    <button
+                                                        key={genre.id}
+                                                        type="button"
+                                                        onClick={() => setActiveToolGenreIdx(idx)}
+                                                        className={`w-full text-left px-3.5 py-3 rounded-lg transition-all duration-200 flex items-center justify-between gap-2 cursor-pointer ${
+                                                            isActive
+                                                                ? 'bg-primary-glow text-white shadow-md shadow-primary-glow/25 font-bold'
+                                                                : 'text-foreground/75 hover:bg-slate-200/70 dark:hover:bg-slate-800/70 hover:text-foreground font-semibold'
+                                                        }`}
+                                                    >
+                                                        <span className="text-[11px] uppercase tracking-wider leading-tight">
+                                                            {genre.title}
+                                                        </span>
+                                                        <span
+                                                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
+                                                                isActive
+                                                                    ? 'bg-white/20 text-white'
+                                                                    : 'bg-slate-200/80 dark:bg-slate-800 text-foreground/60'
+                                                            }`}
+                                                        >
+                                                            {genre.tools.length}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-semibold">
-                                            <Sparkles className="w-3 h-3" />
-                                            Modular
-                                        </span>
+
+                                        {/* Metro Tile Panel */}
+                                        <div className="flex-1 p-4 xl:p-5 max-h-[68vh] overflow-y-auto">
+                                            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                                {activeGenre.tools.map((tool) => (
+                                                    <Link
+                                                        key={tool.slug}
+                                                        href={tool.href}
+                                                        onClick={() => setIsToolsMenuOpen(false)}
+                                                        className="group/tile relative flex flex-col justify-between gap-3 p-3.5 min-h-[78px] rounded-lg bg-slate-100/85 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 hover:bg-primary-glow hover:border-primary-glow hover:shadow-lg hover:shadow-primary-glow/25 hover:-translate-y-0.5 transition-all duration-200"
+                                                    >
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <span className="text-xs font-bold text-foreground group-hover/tile:text-white leading-snug transition-colors">
+                                                                {tool.shortTitle || tool.title}
+                                                            </span>
+                                                            <ArrowRight className="w-3.5 h-3.5 text-foreground/35 group-hover/tile:text-white group-hover/tile:translate-x-0.5 transition-all shrink-0 mt-0.5" />
+                                                        </div>
+                                                        <div>
+                                                            <span className="inline-block text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-900/70 text-foreground/60 group-hover/tile:bg-white/20 group-hover/tile:text-white transition-colors">
+                                                                {tool.fromFormat} &rarr; {tool.toFormat}
+                                                            </span>
+                                                        </div>
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    )}
+                        );
+                    })()}
 
-                    <ThemeToggle className="theme-toggle-btn" />
+                    <ThemeToggle size="sm" className="theme-toggle-btn !h-8 !w-8 !p-0 !rounded-lg" />
                 </div>
             </div>
         </header>

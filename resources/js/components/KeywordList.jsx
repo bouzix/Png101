@@ -31,6 +31,7 @@ const KeywordList = () => {
                 <Link
                     key={keyword}
                     href={`/search?q=${encodeURIComponent(keyword)}`}
+                    rel="nofollow"
                     className={`${getKeywordVisibilityClass(index)} cursor-pointer hover:text-primary-glow transition-colors duration-200`}
                 >
                     {keyword}

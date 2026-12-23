@@ -210,7 +210,7 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                             </svg>
                             <span>License</span>
                         </div>
-                        <span className="text-muted-text font-medium">Free For Personal Use</span>
+                        <span className="text-muted-text font-medium">Personal Use Only</span>
                     </div>
                 </div>
             </div>
@@ -411,6 +411,7 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                                 <Link
                                     key={index}
                                     href={`/search?q=${encodeURIComponent(tag)}`}
+                                    rel="nofollow"
                                     className="px-3 py-1 bg-tag-bg hover:bg-tag-bg-hover text-tag-text text-xs rounded-md cursor-pointer transition-colors border border-tag-border"
                                 >
                                     {tag}

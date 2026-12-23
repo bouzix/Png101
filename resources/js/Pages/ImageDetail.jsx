@@ -760,6 +760,7 @@ export default function ImageDetail({
 
     const is4K = (image.width && image.width >= 3840) || (image.height && image.height >= 2160);
     const isHD = (image.width && image.width >= 1920) || (image.height && image.height >= 1080);
+    const isHighRes = (image.width && image.width >= 1000) || (image.height && image.height >= 1000);
 
     return (
         <div className="min-h-screen bg-background text-foreground font-sans selection:bg-blue-500/30">
@@ -791,11 +792,11 @@ export default function ImageDetail({
                             <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-blue-500/15 text-blue-400 font-semibold uppercase tracking-wide sm:tracking-wider whitespace-nowrap">
                                 Full HD
                             </span>
-                        ) : (
+                        ) : isHighRes ? (
                             <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-blue-500/15 text-blue-400 font-semibold uppercase tracking-wide sm:tracking-wider whitespace-nowrap">
                                 High Res
                             </span>
-                        )}
+                        ) : null}
                         <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary-glow/15 text-primary-glow font-medium whitespace-nowrap">
                             Transparent PNG
                         </span>
@@ -1510,7 +1511,7 @@ export default function ImageDetail({
                                 Custom Dimensions &amp; Licensing
                             </h3>
                             <p>
-                                Resize to any exact pixel width or height before downloading while locking aspect ratio. Assets on {siteName} are provided free for personal and educational projects.
+                                Resize to any exact pixel width or height before downloading while locking aspect ratio. Assets on {siteName} are provided free for personal and educational non-commercial use only; all third-party logos, trademarks, and characters remain the property of their respective owners.
                             </p>
                         </div>
                     </div>

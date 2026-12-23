@@ -91,24 +91,30 @@ class PublicController extends Controller
             ? $rawContentUrl
             : rtrim((string) ($info['websiteUrl'] ?? ''), '/') . '/' . ltrim($rawContentUrl, '/');
 
+        $contentExt = strtolower((string) pathinfo((string) parse_url($rawContentUrl, PHP_URL_PATH), PATHINFO_EXTENSION));
+        $schemaMime = match ($contentExt) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'svg' => 'image/svg+xml',
+            default => $image->mimeType ?: 'image/png',
+        };
+        $termsUrl = rtrim((string) ($info['websiteUrl'] ?? ''), '/') . '/terms';
+
         $jsonLd = [
             '@context' => 'https://schema.org',
             '@type' => 'ImageObject',
             'contentUrl' => $absoluteContentUrl,
-            'license' => 'https://creativecommons.org/licenses/by/4.0/',
-            'acquireLicensePage' => rtrim($info['websiteUrl'], '/') . '/terms',
+            'license' => $termsUrl,
+            'acquireLicensePage' => $termsUrl,
             'creditText' => $siteName,
-            'creator' => [
-                '@type' => 'Organization',
-                'name' => $info['companyName'] ?: $siteName,
-            ],
-            'copyrightNotice' => $info['companyName'] ?: $siteName,
+            'copyrightNotice' => 'Free for personal and educational non-commercial use only. All third-party trademarks, logos, and characters belong to their respective owners.',
             'name' => $imgName,
             'description' => $image->description ?: "High-quality PNG image of {$imgName}",
             'width' => $image->width ? "{$image->width} px" : null,
             'height' => $image->height ? "{$image->height} px" : null,
-            'encodingFormat' => $image->mimeType ?: 'image/png',
-            'fileFormat' => $image->mimeType ?: 'image/png',
+            'encodingFormat' => $schemaMime,
+            'fileFormat' => $schemaMime,
             'contentSize' => $image->size ? round($image->size / 1024) . ' KB' : null,
             'caption' => $image->altText ?: $imgName,
         ];

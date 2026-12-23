@@ -765,9 +765,9 @@ export default function ConvertTool({ seo = {}, tool, preloadAsset = null }) {
                         {tool.reverseAvailable && (
                             <Link
                                 href={tool.reverseUrl || `/tools/convert/${tool.reverseSlug}`}
-                                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-card-bg border border-card-border hover:border-blue-500/45 text-xs font-bold text-foreground/85 hover:text-blue-500 transition-all shadow-sm"
+                                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-glow hover:bg-primary-glow/90 text-white text-xs font-bold transition-all duration-200 shadow-md shadow-primary-glow/25 hover:shadow-lg hover:shadow-primary-glow/35 hover:-translate-y-0.5 active:scale-[0.98]"
                             >
-                                <ArrowLeftRight className="w-3.5 h-3.5 text-blue-500" />
+                                <ArrowLeftRight className="w-3.5 h-3.5 text-white" />
                                 <span>Switch to {tool.reverseTitle}</span>
                             </Link>
                         )}

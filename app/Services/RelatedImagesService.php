@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Image;
+use Illuminate\Support\Facades\Cache;
 
 class RelatedImagesService
 {
@@ -69,9 +70,38 @@ class RelatedImagesService
 
     public static function getRankedRelatedImages(string $imageId, int $limit = 10, int $offset = 0): array
     {
+        $rankedAll = Cache::remember("related_images_v2:{$imageId}", 1800, function () use ($imageId) {
+            return self::computeRankedRelatedImages($imageId);
+        });
+
+        $total = count($rankedAll);
+        $paginated = array_slice($rankedAll, $offset, $limit);
+        if (!empty($paginated)) {
+            $pageIds = array_values(array_filter(array_column($paginated, 'id')));
+            $pageModels = !empty($pageIds)
+                ? Image::whereIn('id', $pageIds)->get(['id', 'path', 'thumbPath'])->keyBy('id')
+                : collect();
+            foreach ($paginated as &$row) {
+                $imgModel = $pageModels->get($row['id'] ?? null);
+                if ($imgModel) {
+                    $row['thumbPath'] = ImageProcessingService::ensureWebpThumbnail($imgModel);
+                }
+            }
+            unset($row);
+        }
+
+        return [
+            'images' => $paginated,
+            'total' => $total,
+            'hasMore' => ($offset + count($paginated)) < $total,
+        ];
+    }
+
+    private static function computeRankedRelatedImages(string $imageId): array
+    {
         $currentImage = Image::with(['categories.category'])->find($imageId);
         if (!$currentImage) {
-            return ['images' => [], 'total' => 0, 'hasMore' => false];
+            return [];
         }
 
         $rawCurrentTags = is_array($currentImage->tags) ? $currentImage->tags : [];
@@ -104,14 +134,51 @@ class RelatedImagesService
         }
 
         if (empty($currentTags) && empty($specificTitleTokens) && empty($currentCategoryIds)) {
-            return ['images' => [], 'total' => 0, 'hasMore' => false];
+            return [];
         }
 
-        $allPublished = Image::with(['categories.category'])
+        // Pre-filter candidates in SQL (cap at 300 lightweight rows instead of loading 16,000+ images into PHP)
+        $searchTerms = [];
+        foreach (array_slice($specificTitleTokens, 0, 5) as $tok) {
+            if (strlen($tok) >= 3) {
+                $searchTerms[$tok] = true;
+            }
+        }
+        foreach ($currentTags as $tag) {
+            if (count($searchTerms) >= 8) {
+                break;
+            }
+            if (!self::isGenericOnlyTag($tag) && strlen($tag) >= 3) {
+                $searchTerms[$tag] = true;
+            }
+        }
+        $likeTerms = array_keys($searchTerms);
+        $catIdList = array_keys($currentCategoryIds);
+
+        $candidateQuery = Image::with(['categories.category'])
             ->where('status', 'published')
-            ->where('id', '!=', $imageId)
-            ->orderByDesc('createdAt')
-            ->get();
+            ->where('id', '!=', $imageId);
+
+        if (!empty($likeTerms) || !empty($catIdList)) {
+            $candidateQuery->where(function ($q) use ($likeTerms, $catIdList) {
+                foreach ($likeTerms as $term) {
+                    $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
+                    $q->orWhere('name', 'LIKE', "%{$escaped}%")
+                      ->orWhere('tags', 'LIKE', "%{$escaped}%");
+                }
+                if (!empty($catIdList)) {
+                    $q->orWhereHas('categories', fn($cq) => $cq->whereIn('categoryId', $catIdList));
+                }
+            });
+        }
+
+        $allPublished = $candidateQuery
+            ->orderByRaw('COALESCE(publishedAt, createdAt) DESC')
+            ->limit(300)
+            ->get([
+                'id', 'name', 'shortTitle', 'filename', 'path', 'thumbPath', 'previewPath',
+                'width', 'height', 'tags', 'luminance', 'contrastBgDark', 'contrastBgLight', 'createdAt',
+            ]);
 
         $totalDocs = max(1, $allPublished->count() + 1);
         $tagDocFreq = [];
@@ -253,6 +320,7 @@ class RelatedImagesService
                 $scored[] = [
                     'id' => $img->id,
                     'name' => $img->name,
+                    'shortTitle' => $img->shortTitle,
                     'filename' => $img->filename,
                     'path' => $img->path,
                     'thumbPath' => $img->thumbPath,
@@ -275,27 +343,7 @@ class RelatedImagesService
             return strcmp((string) $b['createdAt'], (string) $a['createdAt']);
         });
 
-        $total = count($scored);
-        $paginated = array_slice($scored, $offset, $limit);
-        if (!empty($paginated)) {
-            $pageIds = array_values(array_filter(array_column($paginated, 'id')));
-            $pageModels = !empty($pageIds)
-                ? Image::whereIn('id', $pageIds)->get()->keyBy('id')
-                : collect();
-            foreach ($paginated as &$row) {
-                $imgModel = $pageModels->get($row['id'] ?? null);
-                if ($imgModel) {
-                    $row['thumbPath'] = ImageProcessingService::ensureWebpThumbnail($imgModel);
-                }
-            }
-            unset($row);
-        }
-
-        return [
-            'images' => $paginated,
-            'total' => $total,
-            'hasMore' => ($offset + count($paginated)) < $total,
-        ];
+        return array_slice($scored, 0, 120);
     }
 }
 

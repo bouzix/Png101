@@ -296,17 +296,23 @@ class GeminiService
         }
 
         $prompt = <<<PROMPT
-You are an SEO expert for a premium PNG images website.
-Analyze the provided image and generate the following metadata to maximize search visibility and user engagement.
-The content is for a PNG image site, so focus on visual elements, transparency, and usage context.{$hintsSection}
+You are an SEO and visual-description specialist for a transparent PNG library (for personal and educational non-commercial use).
+Analyze the provided image carefully and generate accurate, unique metadata.{$hintsSection}
+
+Guidelines:
+- title: Clear, accurate, natural SEO title describing the exact subject (avoid keyword stuffing).
+- shortTitle: Very short, clean 2-4 word card label ending with PNG (e.g. if title is 'Official TikTok Logo PNG Transparent - Social Media App Icon Download', shortTitle must be 'TikTok Logo PNG').
+- altText: Concise, literal accessibility description of what is visually depicted in the image.
+- description: Write 2 to 3 natural, genuinely unique sentences (45-75 words) describing the specific visual details you actually see (colors, shapes, style, typography, composition, and clean transparent cutout edges) along with practical personal or educational use cases (such as school slides, fan art, personal projects, or mockups). Do NOT use repetitive robotic openings like "Download this high-quality..." or "Perfect for A, B, and C." Never suggest commercial or professional branding use for third-party logos, brands, or copyrighted characters.
+- tags: Generate ONLY as many tags as genuinely and specifically describe this image (typically 6-15, strict maximum 30 — NEVER pad the list with filler just to add more tags). Every tag must be directly specific to what is depicted (exact subject, character, brand, franchise, object, variant/pose, or distinctive visual traits). Strictly DO NOT include vague or site-wide generic filler tags such as "digital art", "digital asset", "transparent", "transparent background", "transparent png", "transparent image", "png", "png image", "high quality", "hd", "free", "download", "clipart", "cutout", "character cutout", "graphic design", "design element", "vector style", "fan art asset", "overlay", "background", "image", "photo", "picture", "web design", "clean", or "professional", and do not append "PNG" to every tag.
 
 Required Output Format (JSON):
 {
-  "title": "A catchy, descriptive, and SEO-friendly title",
-  "shortTitle": "Very short, clean 2-4 word card title ending with PNG (e.g. if title is 'Official TikTok Logo PNG Transparent - Social Media App Icon Download', shortTitle must be 'TikTok Logo PNG')",
-  "altText": "Concise description for accessibility (similar to title)",
-  "description": "Short, engaging description of the image content",
-  "tags": ["tag1", "tag2", ... 20-30 tags]
+  "title": "...",
+  "shortTitle": "...",
+  "altText": "...",
+  "description": "...",
+  "tags": ["tag1", "tag2", ...]
 }
 PROMPT;
 
@@ -321,6 +327,50 @@ PROMPT;
         ];
     }
 
+    private const GENERIC_FILLER_TAGS = [
+        'transparent', 'transparent background', 'transparent png', 'transparent image', 'transparent cutout',
+        'png', 'png image', 'png file', 'png transparent', 'no background', 'isolated',
+        'digital art', 'digital asset', 'graphic design', 'graphic design element', 'design element',
+        'design', 'graphic', 'graphics', 'art', 'artwork', 'asset', 'illustration',
+        'clipart', 'clip art', 'cutout', 'character cutout', 'image cutout',
+        'high quality', 'high resolution', 'high res', 'hd', '4k', 'ultra hd',
+        'free', 'download', 'free download', 'free png', 'vector style',
+        'background', 'image', 'images', 'photo', 'picture', 'overlay',
+        'web design', 'clean', 'professional', 'fan art asset', 'anime graphic', 'anime edit', 'anime png',
+    ];
+
+    private static function sanitizeGeneratedMetadata(array $decoded): array
+    {
+        if (isset($decoded['tags']) && is_array($decoded['tags'])) {
+            $blocklist = array_flip(self::GENERIC_FILLER_TAGS);
+            $seen = [];
+            $cleanTags = [];
+
+            foreach ($decoded['tags'] as $rawTag) {
+                if (!is_string($rawTag)) {
+                    continue;
+                }
+                $tag = trim(preg_replace('/\s+/', ' ', $rawTag) ?? '');
+                if ($tag === '' || mb_strlen($tag, 'UTF-8') < 2) {
+                    continue;
+                }
+                $lower = mb_strtolower($tag, 'UTF-8');
+                if (isset($blocklist[$lower]) || isset($seen[$lower])) {
+                    continue;
+                }
+                $seen[$lower] = true;
+                $cleanTags[] = $tag;
+                if (count($cleanTags) >= 30) {
+                    break;
+                }
+            }
+
+            $decoded['tags'] = $cleanTags;
+        }
+
+        return $decoded;
+    }
+
     public static function generateImageMetadata(string $imageBase64, ?string $modelName = null, array $hints = []): array
     {
         $activeKey = self::getActiveApiKey();
@@ -332,7 +382,9 @@ PROMPT;
             ? self::resolveModel($modelName)
             : self::resolveModel($activeKey->modelVersion ?? '2.5');
 
-        return self::postGenerateContent($resolvedModel, $activeKey->key, self::buildMetadataParts($imageBase64, $hints));
+        return self::sanitizeGeneratedMetadata(
+            self::postGenerateContent($resolvedModel, $activeKey->key, self::buildMetadataParts($imageBase64, $hints))
+        );
     }
 
     public static function generateImageMetadataForBatch(string $imageBase64, ApiKey $apiKey, array $hints = []): array
@@ -414,7 +466,7 @@ PROMPT;
 
         return [
             'success' => true,
-            'data' => $decoded,
+            'data' => self::sanitizeGeneratedMetadata($decoded),
         ];
     }
 
