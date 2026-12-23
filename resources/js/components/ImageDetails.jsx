@@ -424,8 +424,8 @@ const ImageDetails = ({ image, onResizeApply, collections = [], partOfCollection
                             const rawTags = Array.isArray(image.tags) ? image.tags : [];
                             const cleanTags = rawTags
                                 .filter((t) => typeof t === 'string' && t.trim() && !GENERIC_TAGS.has(t.trim().toLowerCase()))
-                                .slice(0, 15);
-                            const displayTags = cleanTags.length > 0 ? cleanTags : rawTags.slice(0, 15);
+                                .slice(0, 18);
+                            const displayTags = cleanTags.length > 0 ? cleanTags : rawTags.slice(0, 18);
 
                             return displayTags.length > 0 ? (
                                 displayTags.map((tag, index) => (
