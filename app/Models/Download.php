@@ -16,11 +16,12 @@ class Download extends Model
     const UPDATED_AT = null;
 
     protected $fillable = [
-        'id', 'imageId', 'deviceType', 'country', 'countryName', 'isCustomSize', 'resolution',
+        'id', 'imageId', 'deviceType', 'country', 'countryName', 'isCustomSize', 'resolution', 'isBot',
     ];
 
     protected $casts = [
         'isCustomSize' => 'boolean',
+        'isBot' => 'boolean',
     ];
 
     public function image()

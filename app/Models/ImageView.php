@@ -15,7 +15,11 @@ class ImageView extends Model
     const CREATED_AT = 'createdAt';
     const UPDATED_AT = null;
 
-    protected $fillable = ['id', 'imageId', 'country', 'countryName', 'device'];
+    protected $fillable = ['id', 'imageId', 'country', 'countryName', 'device', 'isBot'];
+
+    protected $casts = [
+        'isBot' => 'boolean',
+    ];
 
     public function image()
     {

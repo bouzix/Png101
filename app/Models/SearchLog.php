@@ -15,10 +15,11 @@ class SearchLog extends Model
     const CREATED_AT = 'createdAt';
     const UPDATED_AT = null;
 
-    protected $fillable = ['id', 'query', 'resultsCount'];
+    protected $fillable = ['id', 'query', 'resultsCount', 'isBot'];
 
     protected $casts = [
         'resultsCount' => 'integer',
+        'isBot' => 'boolean',
     ];
 }
 

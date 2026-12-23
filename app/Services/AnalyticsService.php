@@ -277,6 +277,19 @@ class AnalyticsService
         return null;
     }
 
+    public static function isBotUserAgent(?string $userAgent): bool
+    {
+        $ua = trim((string) $userAgent);
+        if ($ua === '') {
+            return true;
+        }
+
+        return (bool) preg_match(
+            '/googlebot|google-inspectiontool|googleother|google-extended|adsbot-google|mediapartners-google|apis-google|feedfetcher-google|bingbot|bingpreview|adidxbot|msnbot|yandex|baiduspider|duckduckbot|slurp|applebot|sogou|exabot|petalbot|bytespider|claudebot|anthropic-ai|gptbot|chatgpt-user|oai-searchbot|perplexitybot|ccbot|facebookexternalhit|facebot|meta-externalagent|twitterbot|linkedinbot|pinterest|discordbot|telegrambot|whatsapp|slackbot|semrushbot|ahrefsbot|mj12bot|dotbot|screaming frog|rogerbot|seznambot|dataforseobot|amazonbot|headlesschrome|phantomjs|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|statuscake|curl\/|wget\/|python-requests|python-urllib|axios\/|node-fetch|go-http-client|scrapy|bot\b|crawler|spider|scraper/i',
+            $ua
+        );
+    }
+
     public static function recordImageView(string $imageId, ?Request $request = null): void
     {
         if (!$imageId) {
@@ -284,39 +297,48 @@ class AnalyticsService
         }
         try {
             $req = $request ?? request();
+            $ua = $req ? $req->userAgent() : null;
             $geo = $req ? self::detectCountryForRequest($req) : ['countryCode' => 'UNKNOWN', 'countryName' => 'Unknown'];
-            $device = $req ? self::detectDevice($req->userAgent()) : 'desktop';
+            $device = $req ? self::detectDevice($ua) : 'desktop';
 
             ImageView::create([
                 'imageId' => $imageId,
                 'country' => $geo['countryCode'] ?? 'UNKNOWN',
                 'countryName' => $geo['countryName'] ?? 'Unknown',
                 'device' => $device,
+                'isBot' => self::isBotUserAgent($ua),
             ]);
         } catch (\Throwable $e) {
             // Ignore
         }
     }
 
-    public static function recordSearchQuery(string $query, int $resultsCount): void
+    public static function recordSearchQuery(string $query, int $resultsCount, ?Request $request = null): void
     {
         $cleaned = strtolower(trim($query));
         if ($cleaned === '') {
             return;
         }
         try {
+            $req = $request ?? request();
+            $ua = $req ? $req->userAgent() : null;
             SearchLog::create([
                 'query' => $cleaned,
                 'resultsCount' => $resultsCount,
+                'isBot' => self::isBotUserAgent($ua),
             ]);
         } catch (\Throwable $e) {
             // Ignore
         }
     }
 
-    public static function recordDownload(array $data): void
+    public static function recordDownload(array $data, ?Request $request = null): void
     {
         try {
+            $req = $request ?? request();
+            $isBot = array_key_exists('isBot', $data)
+                ? (bool) $data['isBot']
+                : self::isBotUserAgent($req ? $req->userAgent() : null);
             Download::create([
                 'imageId' => $data['imageId'] ?: null,
                 'deviceType' => $data['deviceType'] ?? 'desktop',
@@ -324,6 +346,7 @@ class AnalyticsService
                 'countryName' => $data['countryName'] ?? 'Unknown',
                 'isCustomSize' => (bool) ($data['isCustomSize'] ?? false),
                 'resolution' => $data['resolution'] ?? null,
+                'isBot' => $isBot,
             ]);
         } catch (\Throwable $e) {
             // Ignore

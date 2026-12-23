@@ -61,6 +61,7 @@ class AnalyticsController extends Controller
         }
 
         try {
+            $includeBots = $this->parseIncludeBots($request);
             $range = $request->query('range', '7d');
             $searchRange = $request->query('searchRange', $range);
             $deviceFilter = $request->query('device');
@@ -78,17 +79,22 @@ class AnalyticsController extends Controller
             $prevStart = $dateThreshold->copy()->subSeconds($diffSeconds);
 
             $totalImages = Image::count();
-            $totalDownloads = Download::count();
+            $totalDownloads = Download::when(!$includeBots, fn($q) => $q->where('isBot', false))->count();
             $publishedImages = Image::where('status', 'published')->count();
             $draftImages = Image::where('status', 'draft')->count();
 
-            $allPublished = Image::withCount('downloads')
+            $allPublished = Image::withCount([
+                'downloads' => fn($q) => $q->when(!$includeBots, fn($dq) => $dq->where('isBot', false)),
+            ])
                 ->where('status', 'published')
                 ->get();
 
-            $periodDownloads = Download::where('createdAt', '>=', $dateThreshold)->get();
+            $periodDownloads = Download::where('createdAt', '>=', $dateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
+                ->get();
             $prevPeriodDownloadsCount = Download::where('createdAt', '>=', $prevStart)
                 ->where('createdAt', '<', $dateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->count();
 
             $filteredDownloads = $periodDownloads->filter(function ($d) use ($deviceFilter, $countryFilter) {
@@ -103,6 +109,7 @@ class AnalyticsController extends Controller
 
             $recentDownloads = DB::table('Download as d')
                 ->leftJoin('Image as i', 'd.imageId', '=', 'i.id')
+                ->when(!$includeBots, fn($q) => $q->where('d.isBot', false))
                 ->select([
                     'd.id', 'd.imageId', 'd.deviceType', 'd.country', 'd.countryName',
                     'd.isCustomSize', 'd.resolution', 'd.createdAt',
@@ -129,8 +136,10 @@ class AnalyticsController extends Controller
                     ];
                 });
 
-            $totalViews = ImageView::count();
+            $totalViews = ImageView::when(!$includeBots, fn($q) => $q->where('isBot', false))->count();
+            $botViewsInPeriod = ImageView::where('createdAt', '>=', $dateThreshold)->where('isBot', true)->count();
             $periodViewRows = ImageView::where('createdAt', '>=', $dateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->get(['imageId', 'country', 'countryName', 'device']);
 
             $viewsByImage = [];
@@ -193,6 +202,7 @@ class AnalyticsController extends Controller
 
             $recentViews = DB::table('ImageView as v')
                 ->leftJoin('Image as i', 'v.imageId', '=', 'i.id')
+                ->when(!$includeBots, fn($q) => $q->where('v.isBot', false))
                 ->select([
                     'v.id', 'v.imageId', 'v.device', 'v.country', 'v.countryName', 'v.createdAt',
                     'i.name as imageName', 'i.filename as imageFilename', 'i.path as imagePath', 'i.previewPath as imagePreviewPath',
@@ -216,12 +226,16 @@ class AnalyticsController extends Controller
                     ];
                 });
 
-            $totalSearchesCount = SearchLog::where('createdAt', '>=', $searchDateThreshold)->count();
+            $totalSearchesCount = SearchLog::where('createdAt', '>=', $searchDateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
+                ->count();
             $uniqueSearchQueriesCount = SearchLog::where('createdAt', '>=', $searchDateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->distinct('query')
                 ->count('query');
 
             $topSearches = SearchLog::where('createdAt', '>=', $searchDateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->select(
                     'query',
                     DB::raw('COUNT(*) as count'),
@@ -241,6 +255,7 @@ class AnalyticsController extends Controller
 
             $zeroResultQueries = SearchLog::where('resultsCount', 0)
                 ->where('createdAt', '>=', $searchDateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->select(
                     'query',
                     DB::raw('COUNT(*) as count'),
@@ -259,6 +274,7 @@ class AnalyticsController extends Controller
 
             $lowResultQueries = SearchLog::whereBetween('resultsCount', [1, 3])
                 ->where('createdAt', '>=', $searchDateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->select(
                     'query',
                     DB::raw('COUNT(*) as count'),
@@ -278,6 +294,7 @@ class AnalyticsController extends Controller
 
             $zeroResultSearchesCount = SearchLog::where('resultsCount', 0)
                 ->where('createdAt', '>=', $searchDateThreshold)
+                ->when(!$includeBots, fn($q) => $q->where('isBot', false))
                 ->count();
 
             $searchSummary = [
@@ -536,6 +553,8 @@ class AnalyticsController extends Controller
                     'periodDownloadsTrend' => $periodTrend,
                     'totalViews' => $totalViews,
                     'periodViews' => $periodViews,
+                    'botViewsInPeriod' => $botViewsInPeriod,
+                    'includeBots' => $includeBots,
                     'conversionRate' => $conversionRate,
                     'totalImages' => $totalImages,
                     'publishedImages' => $publishedImages,
@@ -606,6 +625,7 @@ class AnalyticsController extends Controller
             return response()->json(['error' => 'Forbidden'], 403);
         }
 
+        $includeBots = $this->parseIncludeBots($request);
         $range = $request->query('range', '7d');
         $device = $request->query('device');
         $country = $request->query('country');
@@ -614,8 +634,11 @@ class AnalyticsController extends Controller
         $diffSeconds = max(1, now()->diffInSeconds($startDate, false) * -1);
         $previousStart = $startDate->copy()->subSeconds($diffSeconds);
 
-        $dlQuery = Download::where('createdAt', '>=', $startDate);
-        $prevQuery = Download::where('createdAt', '>=', $previousStart)->where('createdAt', '<', $startDate);
+        $dlQuery = Download::where('createdAt', '>=', $startDate)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false));
+        $prevQuery = Download::where('createdAt', '>=', $previousStart)
+            ->where('createdAt', '<', $startDate)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false));
         if ($device && $device !== 'all') {
             $dlQuery->where('deviceType', $device);
             $prevQuery->where('deviceType', $device);
@@ -629,7 +652,10 @@ class AnalyticsController extends Controller
         $previousTotal = $prevQuery->count();
         $total = $dlRows->count();
 
-        $viewRows = ImageView::where('createdAt', '>=', $startDate)->orderBy('createdAt')->get(['createdAt']);
+        $viewRows = ImageView::where('createdAt', '>=', $startDate)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false))
+            ->orderBy('createdAt')
+            ->get(['createdAt']);
         $totalViews = $viewRows->count();
 
         $format = in_array($range, ['1h', '24h'], true) ? 'H:00' : 'Y-m-d';
@@ -672,10 +698,12 @@ class AnalyticsController extends Controller
             return response()->json(['error' => 'Forbidden'], 403);
         }
 
+        $includeBots = $this->parseIncludeBots($request);
         $range = $request->query('range', '7d');
         $startDate = AnalyticsService::getRangeStartDate($range);
 
         $rows = Download::where('createdAt', '>=', $startDate)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false))
             ->whereNotNull('country')
             ->select('country', 'countryName', DB::raw('COUNT(*) as count'))
             ->groupBy('country', 'countryName')
@@ -707,21 +735,28 @@ class AnalyticsController extends Controller
             return response()->json(['error' => 'Image not found'], 404);
         }
 
+        $includeBots = $this->parseIncludeBots($request);
         $range = $request->query('range', '30d');
         $dateThreshold = AnalyticsService::getRangeStartDate($range);
 
         $periodViewsCollection = ImageView::where('imageId', $image->id)
             ->where('createdAt', '>=', $dateThreshold)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false))
             ->orderByDesc('createdAt')
             ->get();
 
         $periodDownloadsCollection = Download::where('imageId', $image->id)
             ->where('createdAt', '>=', $dateThreshold)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false))
             ->orderByDesc('createdAt')
             ->get();
 
-        $totalViews = ImageView::where('imageId', $image->id)->count();
-        $totalDownloads = Download::where('imageId', $image->id)->count();
+        $totalViews = ImageView::where('imageId', $image->id)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false))
+            ->count();
+        $totalDownloads = Download::where('imageId', $image->id)
+            ->when(!$includeBots, fn($q) => $q->where('isBot', false))
+            ->count();
         $periodViews = $periodViewsCollection->count();
         $periodDownloads = $periodDownloadsCollection->count();
         $customDownloadsCount = $periodDownloadsCollection->where('isCustomSize', true)->count();
@@ -852,6 +887,15 @@ class AnalyticsController extends Controller
             'downloadDevices' => $dlDeviceCounts,
             'recentActivity' => $recentActivity,
         ]);
+    }
+
+    private function parseIncludeBots(Request $request): bool
+    {
+        $raw = $request->query('includeBots', '1');
+        if ($raw === '0' || $raw === 0 || $raw === false || strtolower((string) $raw) === 'false') {
+            return false;
+        }
+        return true;
     }
 }
 

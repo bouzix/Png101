@@ -36,6 +36,7 @@ import {
     ChevronUp,
     X,
     BarChart2,
+    Bot,
 } from 'lucide-react';
 import AdminLayout from '../../Layouts/AdminLayout';
 import { StatCard } from '../../components/ui/StatCard';
@@ -151,6 +152,24 @@ export default function AnalyticsPage() {
     const [chartTimeRange, setChartTimeRange] = useState('7d');
     const [popularTimeRange, setPopularTimeRange] = useState('7d');
     const [searchTimeRange, setSearchTimeRange] = useState('7d');
+    const [includeBots, setIncludeBots] = useState(() => {
+        if (typeof window === 'undefined') return true;
+        try {
+            return localStorage.getItem('png101_analytics_include_bots') !== '0';
+        } catch {
+            return true;
+        }
+    });
+
+    const toggleIncludeBots = () => {
+        setIncludeBots((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem('png101_analytics_include_bots', next ? '1' : '0');
+            } catch {}
+            return next;
+        });
+    };
 
     const [stats, setStats] = useState(null);
     const [chartData, setChartData] = useState(null);
@@ -166,7 +185,9 @@ export default function AnalyticsPage() {
     const fetchImageDetail = useCallback(async (imageId, range) => {
         setLoadingDetail(true);
         try {
-            const res = await fetch(`/api/analytics/image/${imageId}?range=${encodeURIComponent(range)}`);
+            const res = await fetch(
+                `/api/analytics/image/${imageId}?range=${encodeURIComponent(range)}&includeBots=${includeBots ? '1' : '0'}`
+            );
             if (res.ok) {
                 const data = await res.json();
                 setDetailData(data);
@@ -176,7 +197,7 @@ export default function AnalyticsPage() {
         } finally {
             setLoadingDetail(false);
         }
-    }, []);
+    }, [includeBots]);
 
     const openImageDetail = (img) => {
         setDetailImage(img);
@@ -253,7 +274,9 @@ export default function AnalyticsPage() {
 
     const fetchCountries = useCallback(async () => {
         try {
-            const res = await fetch(`/api/analytics/countries?range=${popularTimeRange}`);
+            const res = await fetch(
+                `/api/analytics/countries?range=${popularTimeRange}&includeBots=${includeBots ? '1' : '0'}`
+            );
             const result = await res.json();
             if (Array.isArray(result)) {
                 setAvailableCountries(result);
@@ -261,12 +284,14 @@ export default function AnalyticsPage() {
         } catch (err) {
             console.error('Failed to load countries', err);
         }
-    }, [popularTimeRange]);
+    }, [popularTimeRange, includeBots]);
 
     const fetchChart = useCallback(async () => {
         setLoadingChart(true);
         try {
-            const res = await fetch(`/api/analytics/downloads?range=${chartTimeRange}`);
+            const res = await fetch(
+                `/api/analytics/downloads?range=${chartTimeRange}&includeBots=${includeBots ? '1' : '0'}`
+            );
             const result = await res.json();
             if (result && !result.error) {
                 setChartData(result);
@@ -276,7 +301,7 @@ export default function AnalyticsPage() {
         } finally {
             setLoadingChart(false);
         }
-    }, [chartTimeRange]);
+    }, [chartTimeRange, includeBots]);
 
     const fetchStats = useCallback(async () => {
         setLoadingStats(true);
@@ -284,6 +309,7 @@ export default function AnalyticsPage() {
             const params = new URLSearchParams();
             params.set('range', popularTimeRange);
             params.set('searchRange', searchTimeRange);
+            params.set('includeBots', includeBots ? '1' : '0');
             params.set('page', page.toString());
             params.set('limit', '10');
             params.set('sortBy', filters.sortBy);
@@ -302,7 +328,7 @@ export default function AnalyticsPage() {
         } finally {
             setLoadingStats(false);
         }
-    }, [popularTimeRange, searchTimeRange, page, filters]);
+    }, [popularTimeRange, searchTimeRange, includeBots, page, filters]);
 
     useEffect(() => {
         fetchChart();
@@ -390,7 +416,40 @@ export default function AnalyticsPage() {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-1 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
+                    <div className="flex items-center gap-1.5 p-1 bg-card-header-bg border border-card-border rounded-xl shrink-0">
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={includeBots}
+                            onClick={toggleIncludeBots}
+                            title={
+                                includeBots
+                                    ? 'Bot traffic (Googlebot, Bingbot, etc.) is currently INCLUDED across all analytics. Click to hide bots and show human visitors only.'
+                                    : 'Showing human visitors only (Googlebot, Bingbot, and crawler traffic hidden). Click to include bots.'
+                            }
+                            aria-label="Toggle bot and crawler traffic in analytics"
+                            className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-bold shadow-sm inline-flex items-center gap-2 transition-all cursor-pointer ${
+                                includeBots
+                                    ? 'bg-card-bg text-foreground/80 hover:text-primary-glow'
+                                    : 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/20'
+                            }`}
+                        >
+                            <Bot className="w-3.5 h-3.5 shrink-0" />
+                            <span className="hidden sm:inline whitespace-nowrap">
+                                {includeBots ? 'Bots' : 'Humans Only'}
+                            </span>
+                            <span
+                                className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors shrink-0 ${
+                                    includeBots ? 'bg-primary-glow' : 'bg-slate-400/50 dark:bg-slate-600'
+                                }`}
+                            >
+                                <span
+                                    className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
+                                        includeBots ? 'translate-x-3.5' : 'translate-x-0.5'
+                                    }`}
+                                />
+                            </span>
+                        </button>
                         <button
                             onClick={handleRefreshAll}
                             disabled={isRefreshing}
